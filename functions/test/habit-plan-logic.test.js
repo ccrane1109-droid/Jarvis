@@ -65,7 +65,8 @@ test("an item is shaped like the other calendar items and is never overdue", () 
   const old = HP.items([x], "2026-11-12", "2026-11-17", { today: TODAY });
   assert.equal(old.length, 6);
   assert.deepEqual(old.map((i) => S.isOverdue(i, TODAY, 600)), [false, false, false, false, false, false]);
-  assert.equal(S.isOverdue(Object.assign({}, old[0], { scheduled: false }), TODAY, 600), true, "it is the scheduled flag that keeps it out of Overdue");
+  assert.equal(S.isOverdue(Object.assign({}, old[0], { scheduled: false }), TODAY, 600), false, "a habit is never overdue: the source says so, not only the scheduled flag");
+  assert.equal(S.isOverdue(Object.assign({}, old[0], { scheduled: false, source: "task" }), TODAY, 600), true, "the same item as a task with no scheduled flag would be overdue (the flag is the second guard)");
   assert.equal(S.summarize(old, { today: TODAY, nowMin: 600, weekStart: 1 }).overdue.length, 0);
   const late = HP.items([h({ planTime: "23:50", planFrom: "2026-11-01" })], "2026-11-17", "2026-11-17", { today: TODAY })[0];
   assert.equal(late.endMin, 1439, "the shown length stops at the end of the day");
@@ -183,4 +184,90 @@ test("restorePlan puts the planner fields back exactly (undo), including one-day
   const added = HP.setPlan([h({})], "h1", { time: "09:00", days: [1], from: "2026-11-16" }).habits;
   assert.deepEqual(HP.restorePlan(added, "h1", HP.fields(h({}))).habits[0], h({}));
   assert.equal(HP.restorePlan([x], "zzz", before).ok, false);
+});
+
+/* ---------------- length and one-day assignments ---------------- */
+
+test("a habit's length is optional: with one it is a range, without one it is only a start", () => {
+  const plain = HP.items([h({ planTime: "07:30", planFrom: "2026-11-01" })], TODAY, TODAY, { today: TODAY })[0];
+  assert.equal(plain.duration, 0);
+  assert.equal(plain.point, true, "no length: only its start is tested");
+  const timed = HP.items([h({ planTime: "07:30", planFrom: "2026-11-01", planDuration: 20 })], TODAY, TODAY, { today: TODAY })[0];
+  assert.deepEqual([timed.duration, timed.point, timed.time, timed.endTime, timed.startMin, timed.endMin], [20, false, "07:30", "07:50", 450, 470]);
+  assert.equal(HP.cleanDuration("45"), 45);
+  assert.deepEqual([HP.cleanDuration(4), HP.cleanDuration(481), HP.cleanDuration("x"), HP.cleanDuration(true), HP.cleanDuration("")], [0, 0, 0, 0, 0], "an impossible length is not trusted");
+  assert.equal(HP.fields({ planTime: "07:30", planDuration: 9999 }).planDuration, undefined);
+  assert.equal(HP.fields({ planDuration: 25 }).planDuration, 25, "the length is kept even on a habit with no usual time");
+});
+
+test("setDuration and setPlan keep, change and remove the length; a bad length is refused and nothing changes", () => {
+  let list = [h({ planTime: "07:30", planFrom: "2026-11-01" })];
+  list = HP.setDuration(list, "h1", 30).habits;
+  assert.equal(list[0].planDuration, 30);
+  const bad = HP.setDuration(list, "h1", 2);
+  assert.equal(bad.ok, false);
+  assert.equal(list[0].planDuration, 30);
+  assert.equal(HP.setDuration(list, "h1", "").habits[0].planDuration, undefined, "empty takes it off");
+  const changed = HP.setPlan(list, "h1", { time: "08:00", days: [1, 2], from: "2026-11-01", duration: 15 });
+  assert.equal(changed.habits[0].planDuration, 15);
+  assert.equal(HP.setPlan(list, "h1", { time: "08:00", days: [1], from: "2026-11-01" }).habits[0].planDuration, 30, "not mentioning it leaves it alone");
+  assert.equal(HP.setPlan(list, "h1", { time: "08:00", days: [1], from: "2026-11-01", duration: 0 }).habits[0].planDuration, undefined);
+  assert.equal(HP.setPlan(list, "h1", { time: "08:00", days: [1], from: "2026-11-01", duration: 3 }).ok, false);
+});
+
+test("a habit with no usual time can be given a time on one day only; that day is then on the planner and no other", () => {
+  const list = [h({})];
+  const r = HP.assignOn(list, "h1", TODAY, "17:00");
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.habits[0].planMoves, { [TODAY]: "17:00" });
+  const items = HP.items(r.habits, "2026-11-16", "2026-11-22", { today: TODAY });
+  assert.equal(items.length, 1, "only the assigned day");
+  assert.deepEqual([items[0].date, items[0].time, items[0].assigned, items[0].moved], [TODAY, "17:00", true, false]);
+  assert.equal(HP.timeOn(r.habits[0], TODAY), "17:00");
+  assert.equal(HP.timeOn(r.habits[0], "2026-11-19"), "", "other days have no time");
+  assert.equal(HP.plan(r.habits[0]), null, "the habit is still not on the planner as a recurring habit");
+  const back = HP.clearMove(r.habits, "h1", TODAY);
+  assert.equal(back.habits[0].planMoves, undefined);
+  assert.deepEqual(HP.items(back.habits, "2026-11-16", "2026-11-22", { today: TODAY }), []);
+  assert.equal(list[0].planMoves, undefined, "the original is untouched");
+});
+
+test("moving one occurrence of a planned habit leaves every other day and the usual time alone", () => {
+  const list = [h({ planTime: "07:30", planFrom: "2026-11-01" })];
+  const r = HP.assignOn(list, "h1", TODAY, "19:00");
+  assert.equal(r.habits[0].planTime, "07:30");
+  const week = HP.items(r.habits, "2026-11-16", "2026-11-22", { today: TODAY });
+  assert.deepEqual(week.map((x) => x.date + " " + x.time), ["2026-11-16 07:30", "2026-11-17 07:30", "2026-11-18 19:00", "2026-11-19 07:30", "2026-11-20 07:30", "2026-11-21 07:30", "2026-11-22 07:30"]);
+  assert.equal(week[2].moved, true);
+  assert.equal(HP.assignOn(list, "h1", TODAY, "7pm").ok, false);
+  assert.equal(HP.assignOn(list, "nope", TODAY, "19:00").ok, false);
+});
+
+test("completing one occurrence completes only that day", () => {
+  let list = [h({ planTime: "07:30", planFrom: "2026-11-01" })];
+  list = HL.setDone(list, "h1", TODAY, true, TODAY).habits;
+  const week = HP.items(list, "2026-11-17", "2026-11-19", { today: TODAY });
+  assert.deepEqual(week.map((x) => x.completed), [false, true, false]);
+});
+
+test("a planned habit can be given a time on a day it is not usually on, and that day can be taken off again", () => {
+  const list = [h({ planTime: "07:30", planDays: [1, 3], planFrom: "2026-11-01", targetDays: 2 })];      // Mondays and Wednesdays
+  const r = HP.assignOn(list, "h1", "2026-11-17", "18:00");                                           // a Tuesday
+  assert.equal(r.ok, true);
+  const week = HP.items(r.habits, "2026-11-16", "2026-11-22", { today: TODAY });
+  assert.deepEqual(week.map((x) => x.date + " " + x.time + (x.assigned ? " assigned" : "") + (x.moved ? " moved" : "")), ["2026-11-16 07:30", "2026-11-17 18:00 assigned", "2026-11-18 07:30"]);
+  // moving the extra day to the usual time keeps it (it is still an extra day); a usual day moved back to its time has no move left
+  assert.equal(HP.assignOn(r.habits, "h1", "2026-11-17", "07:30").habits[0].planMoves["2026-11-17"], "07:30");
+  const usual = HP.assignOn(r.habits, "h1", "2026-11-16", "09:00");
+  assert.equal(HP.items(usual.habits, "2026-11-16", "2026-11-16", {})[0].moved, true);
+  assert.equal(HP.clearMove(usual.habits, "h1", "2026-11-16").habits[0].planMoves["2026-11-16"], undefined);
+  // taking the extra day off puts it back to "not on that day"
+  const back = HP.clearMove(r.habits, "h1", "2026-11-17");
+  assert.deepEqual(HP.items(back.habits, "2026-11-16", "2026-11-18", {}).map((x) => x.date), ["2026-11-16", "2026-11-18"]);
+  assert.equal(back.habits[0].planMoves, undefined);
+  // a habit with a time but no chosen days (done 3 a week) can be given a time on one day too
+  const flex = [h({ targetDays: 3, planTime: "08:00" })];
+  assert.equal(HP.items(flex, "2026-11-16", "2026-11-22", {}).length, 0);
+  const one = HP.assignOn(flex, "h1", "2026-11-19", "17:00");
+  assert.deepEqual(HP.items(one.habits, "2026-11-16", "2026-11-22", {}).map((x) => x.date + " " + x.time), ["2026-11-19 17:00"]);
 });

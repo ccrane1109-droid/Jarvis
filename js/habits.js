@@ -538,6 +538,7 @@
   function setPlanForm(h) {
     const p = h && HP ? HP.plan(h) : null, sc = h && HS ? HS.scheduleOf(h) : null;
     $("habitPlanTime").value = p ? p.time : "";
+    $("habitPlanDuration").value = h && HP && HP.durationOf(h) ? HP.durationOf(h) : "";
     $("habitPlanDays").innerHTML = dayChipsHtml(sc && sc.mode === "days" ? sc.days : p ? p.days : []);
     syncPlanForm();
   }
@@ -551,20 +552,26 @@
   }
   // -> { ok, time, days, from } | { ok: false, error }. A habit with no time is off the planner (its days, if chosen, are still kept).
   function readPlanForm(existing) {
-    const time = $("habitPlanTime").value, days = planFormDays();
-    if (!time) return { ok: true, time: "", days: days };
+    const time = $("habitPlanTime").value, days = planFormDays(), rawLen = $("habitPlanDuration").value.trim();
+    if (rawLen !== "" && (!HP || !HP.cleanDuration(rawLen))) return { ok: false, error: "Choose a length from 5 to 480 minutes, or leave it empty." };
+    const duration = rawLen === "" ? 0 : HP.cleanDuration(rawLen);
+    if (!time) return { ok: true, time: "", days: days, duration: duration };
     if (!HP || !HP.isTime(time)) return { ok: false, error: "Choose a time for the planner." };
     if (!days.length) return { ok: false, error: "Choose at least one day for the planner." };
     const cur = existing && HP.plan(existing);
-    return { ok: true, time: time, days: days, from: cur && cur.from ? cur.from : window.JarvisCore.todayISODate() };
+    return { ok: true, time: time, days: days, duration: duration, from: cur && cur.from ? cur.from : window.JarvisCore.todayISODate() };
   }
   // Puts the form's choice on the habit record (the same fields the planner's Add Habit writes).
   function applyPlanToHabit(h, plan) {
     if (!HP) return;
+    const keepDays = !HP.plan(h) && !plan.time ? HP.fields({ planMoves: h.planMoves }).planMoves : null;   // days given a time one by one stay when a habit with no usual time is edited
     const r = plan.time ? HP.setPlan([h], h.id, plan) : HP.clearPlan([h], h.id);
     if (!r.ok) return;
-    ["planTime", "planDays", "planFrom", "planMoves"].forEach(function (k) { delete h[k]; });
+    ["planTime", "planDays", "planFrom", "planMoves", "planDuration"].forEach(function (k) { delete h[k]; });
     Object.assign(h, HP.fields(r.habits[0]));
+    if (keepDays) h.planMoves = keepDays;
+    const dur = HP.cleanDuration(plan.duration);        // the form's length (empty takes it off), whether or not the habit has a time
+    if (dur) h.planDuration = dur; else delete h.planDuration;
     // days with no time: the habit is for those days but is not on the planner
     if (!plan.time && plan.days && plan.days.length && plan.days.length < 7) h.planDays = HP.cleanDays(plan.days);
   }
@@ -1396,6 +1403,12 @@
   function unplanHabit(id) { return changeHabits(function (list) { return HP.clearPlan(list, id); }); }
   // A different time on one day only; the habit's usual time and days are not touched.
   function moveHabitDay(id, date, time) { return changeHabits(function (list) { return HP.moveOn(list, id, date, time); }); }
+  // Give ONE day of a habit a time: a habit with a usual time is moved for that day only; a habit with no time is put on that day at that time.
+  // Its usual days, its time and every other day stay as they were. clearHabitAssignment takes that day's time off again (back to the usual time, or to "no time").
+  function assignHabitDay(id, date, time) { return changeHabits(function (list) { return HP.assignOn(list, id, date, time); }); }
+  function clearHabitAssignment(id, date) { return changeHabits(function (list) { return HP.clearMove(list, id, date); }); }
+  // How long a habit takes (minutes, 5 to 480; empty takes it off).
+  function setHabitDuration(id, minutes) { return changeHabits(function (list) { return HP.setDuration(list, id, minutes); }); }
 
 
   /* ---- one occurrence, one tick: links between tasks and habits, and duplicate suggestions (planning-core-logic.js) ----
@@ -1484,9 +1497,9 @@
     const day = /^\d{4}-\d{2}-\d{2}$/.test(date || "") ? date : window.JarvisCore.todayISODate(), today = window.JarvisCore.todayISODate();
     if (!HS) return null;
     const t = HS.today(habits, day, today);
-    const plain = function (r) { return { id: r.habit.id, name: r.habit.name, state: r.state, done: r.done, skipped: r.skipped, count: r.count, target: r.target, time: r.time, week: r.week || null, editable: HL.canEdit(day, today) && r.state !== "skipped" }; };
+    const plain = function (r) { return { id: r.habit.id, name: r.habit.name, state: r.state, done: r.done, skipped: r.skipped, count: r.count, target: r.target, time: r.time, duration: HP ? HP.durationOf(r.habit) : 0, assigned: HP ? HP.isAssigned(r.habit, day) : false, week: r.week || null, editable: HL.canEdit(day, today) && r.state !== "skipped" }; };
     return { date: day, groups: { morning: t.groups.morning.map(plain), afternoon: t.groups.afternoon.map(plain), evening: t.groups.evening.map(plain), anytime: t.groups.anytime.map(plain) }, flexible: t.flexible.map(plain), paused: t.paused.map(plain), counts: t.counts };
   }
 
-  window.JarvisHabits = { skipHabitDay: skipHabitDay, pauseHabit: pauseHabit, resumeHabit: resumeHabit, archiveHabit: archiveHabit, unarchiveHabit: unarchiveHabit, getTodayDetail: getTodayDetail, editHabit: editHabit, duplicateCheck: duplicateCheck, duplicateScan: duplicateScan, linkTaskToHabit: linkTaskToHabit, linkTasksToHabit: linkTasksToHabit, unlinkTask: unlinkTask, keepSeparate: keepSeparate, habitAllowsLink: habitAllowsLink, getSnapshotInfo: getSnapshotInfo, addHabit: addHabit, getHabits: getHabits, setHabitDay: setHabitDay, stepHabitDay: stepHabitDay, planHabit: planHabit, restoreHabitPlan: restoreHabitPlan, unplanHabit: unplanHabit, moveHabitDay: moveHabitDay, init: init, getSummary: getSummary, getToday: getToday, toggleToday: toggleToday, onSubTabChange: onSubTabChange, getTasks: getTasks, commitTasks: commitTasks, getSelectedDate: getSelectedDate, addTask: addTask, selectDate: selectDate, getGoals: function () { return goals; }, commitGoals: commitGoals, releaseGoalTasks: releaseGoalTasks };
+  window.JarvisHabits = { skipHabitDay: skipHabitDay, pauseHabit: pauseHabit, resumeHabit: resumeHabit, archiveHabit: archiveHabit, unarchiveHabit: unarchiveHabit, getTodayDetail: getTodayDetail, editHabit: editHabit, duplicateCheck: duplicateCheck, duplicateScan: duplicateScan, linkTaskToHabit: linkTaskToHabit, linkTasksToHabit: linkTasksToHabit, unlinkTask: unlinkTask, keepSeparate: keepSeparate, habitAllowsLink: habitAllowsLink, getSnapshotInfo: getSnapshotInfo, addHabit: addHabit, getHabits: getHabits, setHabitDay: setHabitDay, stepHabitDay: stepHabitDay, planHabit: planHabit, restoreHabitPlan: restoreHabitPlan, unplanHabit: unplanHabit, moveHabitDay: moveHabitDay, assignHabitDay: assignHabitDay, clearHabitAssignment: clearHabitAssignment, setHabitDuration: setHabitDuration, init: init, getSummary: getSummary, getToday: getToday, toggleToday: toggleToday, onSubTabChange: onSubTabChange, getTasks: getTasks, commitTasks: commitTasks, getSelectedDate: getSelectedDate, addTask: addTask, selectDate: selectDate, getGoals: function () { return goals; }, commitGoals: commitGoals, releaseGoalTasks: releaseGoalTasks };
 })();

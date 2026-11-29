@@ -120,7 +120,7 @@ test("weekly priorities: high-priority things still to come this week", () => {
 test("a ticked item is never late, and an empty schedule is just empty", () => {
   const s = sum(items([]));
   assert.deepEqual([s.today, s.nextUp, s.nextTask, s.overdue, s.deadlines, s.priorities], [[], null, null, [], [], []]);
-  assert.deepEqual(s.counts, { today: 0, eventsToday: 0, openToday: 0, overdue: 0, deadlines: 0, priorities: 0 });
+  assert.deepEqual(s.counts, { today: 0, eventsToday: 0, openToday: 0, habitsToday: 0, habitsDoneToday: 0, overdue: 0, deadlines: 0, priorities: 0 });
   assert.equal(S.summarize(null, { today: TODAY, nowMin: 0 }).counts.today, 0);
 });
 
@@ -197,4 +197,28 @@ test("a task you scheduled for a day is never overdue; only a deadline task is, 
   assert.deepEqual(titles(sum(today).overdue), ["Deadline earlier"]);
   assert.equal(S.isOverdue({ point: true, completed: false, date: "2026-11-01", allDay: true, scheduled: true }, TODAY, NOW), false);
   assert.equal(S.isOverdue({ point: true, completed: false, date: "2026-11-01", allDay: true }, TODAY, NOW), true, "an item that does not say it is scheduled (an event of the Task kind) is judged as before");
+});
+
+// A habit occurrence the way schedule-service.js draws it (habit-plan-logic.js items()).
+const habit = (o) => Object.assign({ key: "habit:h1@" + TODAY, id: "h1", occDate: TODAY, source: "habit", title: "Stretch", kind: "habit", category: "other", priority: "medium", completed: false, point: true,
+  allDay: false, date: TODAY, endDate: TODAY, time: "07:00", endTime: "07:30", startMin: 420, endMin: 450, readOnly: false, scheduled: true, conflict: false }, o || {});
+
+test("habits are on today's schedule and in its counts, but are never overdue, the next task, a deadline or a priority", () => {
+  const past = habit({ key: "habit:h1@2026-11-01", occDate: "2026-11-01", date: "2026-11-01", endDate: "2026-11-01" });          // a missed day
+  const tomorrow = habit({ key: "habit:h1@2026-11-05", occDate: "2026-11-05", date: "2026-11-05", endDate: "2026-11-05" });
+  const done = habit({ key: "habit:h2@" + TODAY, id: "h2", title: "Water", completed: true, startMin: 480, time: "08:00" });
+  const ranged = habit({ key: "habit:h3@" + TODAY, id: "h3", title: "Run", point: false, startMin: 600, endMin: 660, time: "10:00", endTime: "11:00", duration: 60 });
+  const ev = items(mk([{ title: "Team call", time: "11:00", endTime: "12:00" }]));
+  const s = sum(ev.concat([habit(), past, tomorrow, done, ranged]));
+  assert.deepEqual(titles(s.today).sort(), ["Run", "Stretch", "Team call", "Water"], "today's habits are in today's list");
+  assert.deepEqual([s.overdue.length, s.deadlines.length, s.priorities.length, s.nextTask], [0, 0, 0, null], "a missed or future habit is not a task");
+  assert.equal(s.nextUp.item.title, "Team call", "next up is an event or block, not a habit");
+  assert.deepEqual([s.counts.eventsToday, s.counts.openToday, s.counts.habitsToday, s.counts.habitsDoneToday, s.counts.today], [1, 0, 3, 1, 4]);
+  assert.equal(S.isOverdue(past, TODAY, NOW), false);
+  assert.equal(S.briefingLine(s, TODAY, C.timeLabel).indexOf("overdue"), -1);
+});
+
+test("a skipped habit day is on the schedule but is not counted", () => {
+  const s = sum([habit({ skipped: true }), habit({ key: "habit:h2@" + TODAY, id: "h2", title: "Read", startMin: 500, time: "08:20" })]);
+  assert.equal(s.counts.habitsToday, 1);
 });

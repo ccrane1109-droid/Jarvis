@@ -3,6 +3,11 @@
 Create a habit once (Habits), give it a time, and it shows up on your Day planner and Calendar on its days. Ticking it
 anywhere is the same tick everywhere.
 
+> **Update:** the Day planner, the Calendar **and the Home Upcoming Schedule** now read one shared schedule, and habits can have a
+> length, be given a time for one day from the Day planner or Home, and be rescheduled one occurrence at a time. See
+> [scheduling-sync.md](scheduling-sync.md) for how that works and what changed. The rest of this page still describes the habit's
+> plan fields and the Calendar behaviour.
+
 ```
 Day planner, Wednesday
  7:30 AM  ⟳ Stretch                          ( )     ⟳ = a habit (tasks have no mark)

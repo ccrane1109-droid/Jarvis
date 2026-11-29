@@ -551,6 +551,7 @@
     let body = editing ? '<p class="cdp-sheet-habit"><strong>' + esc(editing.name) + '</strong></p><input type="hidden" name="habit" value="' + esc(editing.id) + '">' :
       A.fSelect("habit", "Habit", list.map(function (x) { return [x.id, x.name + (HPl.onPlanner(x) ? " (on your planner)" : "")]; }), first.id);
     body += A.fSelect("time", "Time", timeChoices(d0.time).slice(1), d0.time);
+    body += A.fText("duration", "Length in minutes (optional)", HPl.durationOf(first) || "", { type: "number", mode: "numeric", hint: "How long it takes, so the Day planner, Calendar and Home show it and warn when something overlaps it. Leave it empty if it has no set length." });
     body += '<div class="form-row"><fieldset class="cdp-days"><legend>Days</legend>' + dayChipsHtml(d0.days) + '<p class="field-hint" data-hint="days">' + esc(daysHint(first, d0)) + '</p><p class="sp-err hidden" data-err="days" role="alert"></p></fieldset></div>';
     body += A.fText("from", "Starts", d0.from, { type: "date", hint: "It shows on these days from this day on. Ticking it here ticks it in Habits, and the other way round." });
     if (editing && d0.planned) body += '<div class="form-row"><button type="button" class="btn btn-danger" data-sheet-act="remove">Remove from planner</button><p class="field-hint">The habit, its streak and everything you have ticked stay in Habits.</p></div>';
@@ -560,6 +561,7 @@
       if (!root.querySelector('[name="time"]').value) { const op = document.createElement("option"); op.value = d.time; op.textContent = label(d.time); root.querySelector('[name="time"]').appendChild(op); root.querySelector('[name="time"]').value = d.time; }
       Array.prototype.forEach.call(root.querySelectorAll('[name="days"]'), function (c) { c.checked = d.days.indexOf(Number(c.value)) !== -1; });
       root.querySelector('[name="from"]').value = d.from;
+      root.querySelector('[name="duration"]').value = HPl.durationOf(rec) || "";
       const hint = root.querySelector('[data-hint="days"]'); if (hint) hint.textContent = daysHint(rec, d);
     }
     A.openSheet({
@@ -577,7 +579,7 @@
     const h = habits(), rec = h.getHabits().filter(function (x) { return x.id === v.habit; })[0];
     if (!rec) return { ok: false, message: "That habit isn't there any more." };
     const before = HPl.fields(rec), wasPlanned = HPl.onPlanner(rec);
-    const r = h.planHabit(rec.id, { time: v.time, days: (v.days || []).map(Number), from: v.from });
+    const r = h.planHabit(rec.id, { time: v.time, days: (v.days || []).map(Number), from: v.from, duration: String(v.duration || "").trim() });
     if (!r.ok) return Object.keys(r.errors || {}).length ? { ok: false, errors: r.errors } : { ok: false, message: r.error };
     const now = h.getHabits().filter(function (x) { return x.id === rec.id; })[0], p = HPl.plan(now), fd = firstDay(now, p.from);
     if (host.changed) host.changed();
@@ -773,6 +775,6 @@
   }
 
   window.JarvisCalPlanner = {
-    attach: attach, overbooked: overbooked, glanceHtml: glanceHtml, dayHtml: dayHtml, weekHtml: weekHtml, weekPrioHtml: weekPrioHtml, openAdd: openAdd, saveDay: saveDay, pickTop: pickTop, openTopTask: openTopTask, openTask: openTaskSheet, openHabit: openHabitSheet, habitsShown: habitsShown, setHabitsShown: setHabitsShown, openCategories: openCategories, openHours: openHours, flush: flush
+    dayWindow: dayWindow, attach: attach, overbooked: overbooked, glanceHtml: glanceHtml, dayHtml: dayHtml, weekHtml: weekHtml, weekPrioHtml: weekPrioHtml, openAdd: openAdd, saveDay: saveDay, pickTop: pickTop, openTopTask: openTopTask, openTask: openTaskSheet, openHabit: openHabitSheet, habitsShown: habitsShown, setHabitsShown: setHabitsShown, openCategories: openCategories, openHours: openHours, flush: flush
   };
 })();
