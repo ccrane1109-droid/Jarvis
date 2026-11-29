@@ -3,9 +3,15 @@
 
    The rules are in dayplan-logic.js. This file only draws them and passes taps to them.
 
+   What is on the day comes from the shared schedule (schedule-service.js), the same list the Calendar and Home draw: your tasks,
+   your habits with a time (green, in their hour, with how long they take), and your events and time blocks (for context, so you
+   don't plan on top of them). Habits with no time are in the section at the top, and can be given a time from there. Overlaps
+   and free time are worked out once, in schedule-core-logic.js, so all three screens say the same.
+
    What you plan here is an ordinary task with a time, the same task the To-Do list shows. The list of
    tasks is not copied: it is read from, and handed back to, habits.js (JarvisHabits.getTasks /
-   commitTasks), so ticking in either place ticks both and Discipline and backup see the same thing.
+   commitTasks), so ticking in either place ticks both and Discipline and backup see the same thing. A habit is ticked,
+   moved or skipped for THIS day only (its record for that date); its usual time and days are not touched.
 
    One form is open at a time (adding to an hour, editing an item, or giving a not-scheduled task an
    hour). Deleting is not asked about: it happens, and an Undo bar stays for a few seconds.
@@ -22,12 +28,16 @@
   let ui = null;        // the open form: { mode: "add" | "edit" | "schedule", hour, id, text, time, error }
   let undo = null;      // { fn, timer }
   let renderedHour = -1, renderedToday = "";
+  let habitsOpen = true;  // the "Habits without a time" section
+  let byKey = {};         // key -> schedule item, for what is drawn
 
   function $(id) { return document.getElementById(id); }
   function core() { return window.JarvisCore; }
   function habits() { return window.JarvisHabits; }
   function esc(s) { return core().escapeHtml(s); }
   function tasks() { return habits().getTasks(); }
+  function sch() { return window.JarvisSchedule || null; }
+  const HABIT_GREEN = "#33d17a";
   function today() { return core().todayISODate(); }
   function date() { return habits().getSelectedDate() || today(); }
   function panelActive() { const p = $("habits-plan"); return !!(p && p.classList.contains("active") && p.offsetParent !== null); }
@@ -50,14 +60,24 @@
     const relative = d === t || d === HL.addDays(t, -1) || d === HL.addDays(t, 1);
     return HL.parseISO(d).toLocaleDateString("en-US", relative ? { weekday: "long", month: "short", day: "numeric" } : { month: "long", day: "numeric", year: "numeric" });
   }
-  function summaryText(list, d) {
-    const s = D.summary(list, d);
-    if (!s.total) return "Nothing planned for this day yet. Tap Add in any hour to plan it.";
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  // One line for the day, from the same counts Home and the Calendar use: how much is done, the habits, overlaps and free time.
+  function summaryText(list, d, day) {
+    if (!day) {
+      const t = D.summary(list, d);
+      if (!t.total) return "Nothing planned for this day yet. Tap Add in any hour to plan it.";
+      return (t.planned ? t.plannedDone + " of " + t.planned + " planned done" : "Nothing is on the plan yet") + (t.unscheduled ? " \u00b7 " + t.unscheduled + " not scheduled yet" : "");
+    }
+    const c = day.counts, un = D.summary(list, d).unscheduled, flexN = day.untimed.filter(function (x) { return x.flexible; }).length, dueN = day.untimed.length - flexN;
+    if (!c.total && !un && !flexN) return "Nothing planned for this day yet. Tap Add in any hour to plan it.";
     const parts = [];
-    if (s.planned) parts.push(s.plannedDone + " of " + s.planned + " planned done");
-    else parts.push("Nothing is on the plan yet");
-    if (s.unscheduled) parts.push(s.unscheduled + " not scheduled yet");
-    return parts.join(" · ");
+    parts.push(c.total ? c.done + " of " + c.total + " done" : "Nothing is on the plan yet");
+    if (c.habits.total) parts.push(window.JarvisScheduleCore.habitsLine(c));
+    if (dueN) parts.push(plural(dueN, "habit", "habits") + " without a time");
+    if (un) parts.push(un + " not scheduled yet");
+    if (c.overlaps) parts.push(plural(c.overlaps, "overlap", "overlaps"));
+    if (day.freeMin !== null && day.freeMin !== undefined && day.timeline) parts.push(window.JarvisDayPlannerLogic.hm(day.freeMin) + " free");
+    return parts.join(" \u00b7 ");
   }
 
   /* ---------------- drawing ---------------- */
@@ -84,32 +104,100 @@
     return '<button type="button" class="dp-check' + (t.completed ? " done" : "") + '" data-dp="tick" data-id="' + esc(t.id) + '" aria-pressed="' + !!t.completed + '" aria-label="' + (t.completed ? "Done: " : "Mark done: ") + esc(t.text) + '">' + (t.completed ? "&#10003;" : "") + '</button>';
   }
 
-  function itemHtml(t) {
+  function clashHtml(it) {
+    return it && it.conflict && !it.completed && it.conflictWith && it.conflictWith.length ? '<span class="dp-clash">Overlaps ' + esc(it.conflictWith.join(", ")) + '</span>' : "";
+  }
+  function itemHtml(t, it) {
     if (ui && ui.mode === "edit" && ui.id === t.id) return '<li class="dp-item dp-editing" data-id="' + esc(t.id) + '">' + formHtml(ui) + '</li>';
     const label = D.timeLabel(t.time);
     return (
-      '<li class="dp-item' + (t.completed ? " is-done" : "") + '" data-id="' + esc(t.id) + '">' +
+      '<li class="dp-item' + (t.completed ? " is-done" : "") + (it && it.conflict && !t.completed ? " is-clash" : "") + '" data-id="' + esc(t.id) + '">' +
         checkHtml(t) +
-        '<button type="button" class="dp-text" data-dp="edit" data-id="' + esc(t.id) + '" aria-label="Edit ' + esc(t.text) + ', ' + esc(label) + '">' +
-          '<span class="dp-time">' + esc(label) + '</span><span class="dp-what">' + esc(t.text) + '</span>' +
+        '<button type="button" class="dp-text" data-dp="edit" data-id="' + esc(t.id) + '" aria-label="' + esc(label + " " + t.text + (it && it.conflict && !t.completed ? " Overlaps " + it.conflictWith.join(", ") : "") + ", edit") + '">' +
+          '<span class="dp-time">' + esc(label) + '</span> <span class="dp-what">' + esc(t.text) + ' ' + clashHtml(it) + '</span>' +
         '</button>' +
       '</li>'
     );
   }
 
+  // How long, for wording: "7:00 AM to 7:45 AM · 45 min" or just "7:00 AM".
+  function whenText(it) { return D.timeLabel(it.time) + (it.duration || (it.source !== "habit" && !it.point && it.endTime) ? " to " + D.timeLabel(it.endTime) : ""); }
+
+  // A habit with a time: green, its own occurrence for this day. The tick, move, skip and edit are for this day only.
+  function habitHtml(it) {
+    const label = whenText(it), key = esc(it.key);
+    const tick = it.editable === false
+      ? '<button type="button" class="dp-check" disabled aria-label="' + esc(it.title) + ' can be ticked on its day"></button>'
+      : '<button type="button" class="dp-check' + (it.completed ? " done" : "") + '" data-dp="htick" data-key="' + key + '" aria-pressed="' + !!it.completed + '" aria-label="' + (it.completed ? "Done: " : "Mark done: ") + esc(it.title) + '">' + (it.completed ? "&#10003;" : "") + '</button>';
+    const notes = [];
+    notes.push("Habit" + (it.target > 1 ? " \u00b7 " + it.count + " of " + it.target : "") + (it.duration ? " \u00b7 " + it.duration + " min" : "") + (it.moved ? " \u00b7 moved for this day" : "") + (it.assigned ? " \u00b7 only this day" : "") + (it.skipped ? " \u00b7 skipped" : ""));
+    return '<li class="dp-item is-habit' + (it.completed ? " is-done" : "") + (it.skipped ? " is-skipped" : "") + (it.conflict && !it.completed ? " is-clash" : "") + '" data-key="' + key + '" style="--cc:' + HABIT_GREEN + '">' + tick +
+      '<button type="button" class="dp-text" data-dp="hmenu" data-key="' + key + '" aria-haspopup="dialog" aria-label="' + esc(D.timeLabel(it.time) + " " + it.title + " " + notes.join("") + (it.conflict && !it.completed ? " Overlaps " + it.conflictWith.join(", ") : "") + ", options") + '">' +
+        '<span class="dp-time">' + esc(D.timeLabel(it.time)) + '</span> <span class="dp-what">' + esc(it.title) + ' <span class="dp-sub">' + esc(notes.join("")) + '</span> ' + clashHtml(it) + '</span>' +
+      '</button></li>';
+  }
+
+  // Events and time blocks: here so you can see them and not plan on top of them. Ticking a time block that holds a task ticks that task.
+  function ctxHtml(it) {
+    const label = whenText(it), kind = it.source === "plan" ? "Time block" : "Event", key = esc(it.key);
+    const tickable = it.source === "plan" || (it.source === "event" && it.point && !it.readOnly);
+    const tick = tickable ? '<button type="button" class="dp-check' + (it.completed ? " done" : "") + '" data-dp="ctick" data-key="' + key + '" aria-pressed="' + !!it.completed + '" aria-label="' + (it.completed ? "Done: " : "Mark done: ") + esc(it.title) + '">' + (it.completed ? "&#10003;" : "") + '</button>' : '<span class="dp-check-gap" aria-hidden="true"></span>';
+    return '<li class="dp-item is-ctx' + (it.completed ? " is-done" : "") + (it.conflict && !it.completed ? " is-clash" : "") + '" data-key="' + key + '">' + tick +
+      '<button type="button" class="dp-text" data-dp="copen" data-key="' + key + '" aria-label="' + esc(D.timeLabel(it.time) + " " + it.title + " " + kind + (it.endTime && !it.point ? " \u00b7 until " + D.timeLabel(it.endTime) : "") + (it.conflict && !it.completed ? " Overlaps " + it.conflictWith.join(", ") : "") + ", open") + '">' +
+        '<span class="dp-time">' + esc(D.timeLabel(it.time)) + '</span> <span class="dp-what">' + esc(it.title) + ' <span class="dp-sub">' + esc(kind + (it.endTime && !it.point ? " \u00b7 until " + D.timeLabel(it.endTime) : "")) + '</span> ' + clashHtml(it) + '</span>' +
+      '</button></li>';
+  }
+
+  function entryHtml(it) {
+    if (it.source === "habit") return habitHtml(it);
+    if (it.source === "task") return itemHtml({ id: it.id, text: it.title, time: it.time, completed: it.completed }, it);
+    return ctxHtml(it);
+  }
+
   function hourHtml(slot, nowHour) {
     const adding = ui && ui.mode === "add" && ui.hour === slot.hour;
-    const editing = !!ui && ui.mode === "edit" && slot.items.some(function (t) { return t.id === ui.id; });
+    const editing = !!ui && ui.mode === "edit" && slot.entries.some(function (t) { return t.source === "task" && t.id === ui.id; });
     const isNow = slot.hour === nowHour;
     return (
       '<section class="dp-hour' + (isNow ? " is-now" : "") + (adding || editing ? " has-form" : "") + '" id="dpHour' + slot.hour + '" aria-labelledby="dpH' + slot.hour + '" data-hour="' + slot.hour + '">' +
         '<h3 class="dp-hour-label" id="dpH' + slot.hour + '">' + esc(slot.label) + (isNow ? '<span class="dp-now">Now</span>' : "") + '</h3>' +
         '<div class="dp-hour-body">' +
-          (slot.items.length ? '<ul class="dp-items">' + slot.items.map(itemHtml).join("") + '</ul>' : "") +
+          (slot.entries.length ? '<ul class="dp-items">' + slot.entries.map(entryHtml).join("") + '</ul>' : "") +
           (adding ? formHtml(ui) : '<button type="button" class="dp-add" data-dp="add" data-hour="' + slot.hour + '" aria-label="Add something at ' + esc(slot.label) + '">+ Add</button>') +
         '</div>' +
       '</section>'
     );
+  }
+
+  // The hours, midnight first: every timed thing on the day in the hour it starts (one that began on an earlier day sits at midnight).
+  function buildSlots(day, d) {
+    const out = [];
+    for (let h = 0; h < 24; h++) out.push({ hour: h, label: D.hourLabel(h), entries: [] });
+    byKey = {};
+    (day ? day.items : []).forEach(function (it) {
+      if (it.source === "goal" || it.allDay || typeof it.startMin !== "number") return;
+      byKey[it.key] = it;
+      out[it.date < d ? 0 : Math.min(23, Math.floor(it.startMin / 60))].entries.push(it);
+    });
+    out.forEach(function (sl) { sl.entries.sort(function (a, b) { return a.startMin - b.startMin || (a.title < b.title ? -1 : 1); }); });
+    return out;
+  }
+
+  // Habits due today with no time, and the ones done some days a week with no day fixed. Giving one a time moves it into its hour.
+  function habitsCardHtml(day) {
+    const list = day ? day.untimed : [];
+    return list.map(function (x) {
+      byKey[x.key] = x;
+      const sub = x.flexible ? (x.week ? x.week.done + " of " + x.week.target + " this week \u00b7 any day" : "Any day this week") : (x.target > 1 ? x.count + " of " + x.target : "Due this day");
+      const tick = x.editable && !x.skipped
+        ? '<button type="button" class="dp-check' + (x.completed ? " done" : "") + '" data-dp="htick" data-key="' + esc(x.key) + '" aria-pressed="' + !!x.completed + '" aria-label="' + (x.completed ? "Done: " : "Mark done: ") + esc(x.title) + '">' + (x.completed ? "&#10003;" : "") + '</button>'
+        : '<button type="button" class="dp-check" disabled aria-label="' + esc(x.title) + (x.skipped ? " is skipped" : " can be ticked on its day") + '"></button>';
+      return '<div class="dp-pool-item dp-habit-row is-habit' + (x.completed ? " is-done" : "") + (x.skipped ? " is-skipped" : "") + '" data-key="' + esc(x.key) + '" style="--cc:' + HABIT_GREEN + '">' +
+        '<div class="dp-pool-row">' + tick +
+          '<span class="dp-what">' + esc(x.title) + '<span class="dp-sub">' + esc("Habit \u00b7 " + sub + (x.duration ? " \u00b7 " + x.duration + " min" : "") + (x.skipped ? " \u00b7 skipped" : "")) + '</span></span>' +
+          (x.skipped ? "" : '<button type="button" class="btn btn-secondary dp-pick" data-dp="hassign" data-key="' + esc(x.key) + '" aria-label="Add to a time, ' + esc(x.title) + '">Add to a time</button>') +
+        '</div></div>';
+    }).join("");
   }
 
   function poolHtml(list) {
@@ -146,16 +234,29 @@
 
     $("dpTitle").textContent = dayTitle(d);
     $("dpDate").textContent = dayLine(d);
-    $("dpSummary").textContent = summaryText(list, d);
+    const S = sch(), day = S ? S.day(d) : null;
+    $("dpSummary").textContent = summaryText(list, d, day);
     const jump = $("dpToday");
     jump.classList.remove("hidden");
     jump.textContent = isToday ? "Go to now" : "Jump to today";
 
+    const hc = $("dpHabitsCard");
+    if (hc) {
+      const n = day ? day.untimed.length : 0;
+      hc.classList.toggle("hidden", !n);
+      $("dpHabitsTitle").textContent = "Habits without a time (" + n + ")";
+      const tg = $("dpHabitsToggle"); tg.setAttribute("aria-expanded", String(habitsOpen));
+      $("dpHabits").classList.toggle("hidden", !habitsOpen);
+    }
+    const slots = buildSlots(day, d);
+    if ($("dpHabitsRows")) $("dpHabitsRows").innerHTML = habitsCardHtml(day);
     const pool = D.unscheduled(list, d);
     $("dpPoolCard").classList.toggle("hidden", !pool.length);
     $("dpPool").innerHTML = poolHtml(pool);
 
-    $("dpHours").innerHTML = D.slots(list, d).map(function (s) { return hourHtml(s, nowHour); }).join("");
+    // all-day events; a task with no time is in "Not scheduled yet", not here as well
+    const allDay = day ? day.allDay.filter(function (x) { return x.source !== "goal" && x.source !== "task"; }) : [];
+    $("dpHours").innerHTML = (allDay.length ? '<p class="dp-allday"><span class="dp-allday-l">All day</span> ' + esc(allDay.map(function (x) { return x.title; }).join(" \u00b7 ")) + '</p>' : "") + slots.map(function (sl) { return hourHtml(sl, nowHour); }).join("");
   }
 
   function scrollToHour(h, smooth) {
@@ -289,6 +390,79 @@
     });
   }
 
+  /* ---------------- habits and other things on the day ---------------- */
+
+  function dayWord(d) { return HL.parseISO(d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }); }
+  function keySel(prefix, key) { return prefix + '[data-key="' + key.replace(/"/g, "") + '"]'; }
+
+  // Tick a habit, a time block or a point event for this day (one rule, JarvisSchedule.toggle). A habit is ticked for ITS day only.
+  function tickKey(key, sel) {
+    const it = byKey[key], S = sch();
+    if (!it || !S) { render(); return; }
+    const was = !!it.completed, r = S.toggle(it);
+    if (!r.ok) { core().showToast(r.error); render(); return; }
+    render();
+    focusSoon(keySel(sel, key));
+    announce((was ? "Not done: " : "Done: ") + it.title + ".");
+  }
+
+  function afterHabitChange(message, saved, it) {
+    render();
+    focusSoon(keySel('.dp-text', it.key));
+    if (saved) showUndo(message, function () { const r = sch().restoreHabit(it.id, saved); if (!r.ok) core().showToast(r.error); render(); });
+    else announce(message);
+  }
+
+  // Give a habit with no time a time, on this day only or every day it is due (from the shared sheet).
+  function assignHabit(key, opener) {
+    const it = byKey[key], U = window.JarvisScheduleUI, S = sch();
+    if (!it || !U || !S) return;
+    const saved = S.snapshotHabit(it.id), rec = S.habitRecord(it.id);
+    U.openAssign({ id: it.id, title: it.title, date: it.occDate, duration: it.duration || (rec && window.JarvisHabitPlan ? window.JarvisHabitPlan.durationOf(rec) : 0), flexible: !!it.flexible, mode: "assign", opener: opener,
+      onDone: function (m) { render(); const row = document.querySelector('#dpHours .dp-text[data-key^="habit:' + it.id + '@"]'); if (row) row.focus(); showUndo(m, function () { const r = S.restoreHabit(it.id, saved); if (!r.ok) core().showToast(r.error); render(); }); } });
+  }
+
+  // What can be done to one occurrence of a habit: move it, skip it, put it back, edit the habit. Only this day is touched.
+  function habitMenu(key, opener) {
+    const it = byKey[key], S = sch();
+    if (!it || !S) return;
+    const rows = [{ key: "move", label: "Move to another time", sub: "Only " + dayWord(it.occDate) + ". Its usual time and days stay" }];
+    if (it.moved) rows.push({ key: "usual", label: "Back to its usual time", sub: "Takes the move off this day" });
+    if (it.assigned) rows.push({ key: "off", label: "Take it off this day", sub: "It was only put on this day" });
+    rows.push({ key: "skip", label: it.skipped ? "Don\u2019t skip this day" : "Skip this day", sub: it.skipped ? "Counts as due again" : "Not counted as missed" });
+    rows.push({ key: "edit", label: "Edit habit", sub: "Name, days, time and length" });
+    rows.push({ key: "calendar", label: "Open in Calendar" });
+    window.JarvisMenu.open({
+      title: it.title, opener: opener, rows: rows,
+      onPick: function (k) {
+        const saved = S.snapshotHabit(it.id);
+        if (k === "move") {
+          const U = window.JarvisScheduleUI;
+          if (U) U.openAssign({ id: it.id, title: it.title, date: it.occDate, time: it.time, duration: it.duration || 0, mode: "move", moved: it.moved, assigned: it.assigned, opener: opener,
+            onDone: function (m) { afterHabitChange(m, saved, it); } });
+        } else if (k === "usual" || k === "off") {
+          const r = S.clearHabit(it.id, it.occDate);
+          if (!r.ok) { core().showToast(r.error); render(); return; }
+          afterHabitChange(k === "usual" ? "Back to its usual time." : "Taken off " + dayWord(it.occDate) + ".", saved, it);
+        } else if (k === "skip") {
+          const r = S.skipHabit(it.id, it.occDate, !it.skipped);
+          if (!r.ok) { core().showToast(r.error); render(); return; }
+          render(); focusSoon(keySel('.dp-text', it.key)); announce(it.skipped ? it.title + " is due again." : it.title + " skipped for " + dayWord(it.occDate) + ".");
+        } else if (k === "edit") {
+          if (habits().editHabit) habits().editHabit(it.id);
+        } else if (k === "calendar") {
+          const b = $("navBtnCalendar"); if (b) b.click(); if (window.JarvisCalendar && window.JarvisCalendar.goTo) window.JarvisCalendar.goTo(it.occDate, "day");
+        }
+      }
+    });
+  }
+
+  function openContext(key) {
+    const it = byKey[key], c = window.JarvisCalendar;
+    if (!it || !c) return;
+    if (it.source === "event" && c.openEvent) c.openEvent(it.id, it.occDate); else if (c.openItem) c.openItem(it);
+  }
+
   function step(delta) {
     ui = null;
     habits().selectDate(HL.addDays(date(), delta));   // fires jarvis-habits-day-changed, which draws this tab again
@@ -316,13 +490,20 @@
     else if (act === "cancel") closeForm(true);
     else if (act === "unschedule") unschedule();
     else if (act === "delete") del();
+    else if (act === "htick") tickKey(el.getAttribute("data-key"), ".dp-check");
+    else if (act === "ctick") tickKey(el.getAttribute("data-key"), ".dp-check");
+    else if (act === "hmenu") habitMenu(el.getAttribute("data-key"), el);
+    else if (act === "hassign") assignHabit(el.getAttribute("data-key"), el);
+    else if (act === "copen") openContext(el.getAttribute("data-key"));
+    else if (act === "habits-toggle") { habitsOpen = !habitsOpen; render(); focusSoon("#dpHabitsToggle"); }
     else if (act === "undo") { const u = undo; hideUndo(); if (u) { u.fn(); announce("Undone."); } }
   }
 
   function onShow() {
     ui = null;
     render();
-    scrollToHour(D.startHour(tasks(), date(), today(), Date.now()), false);
+    const S = sch(), day = S ? S.day(date()) : null, first = day ? day.items.filter(function (x) { return !x.allDay && typeof x.startMin === "number" && x.source !== "goal"; }).sort(function (a, b) { return a.startMin - b.startMin; })[0] : null;
+    scrollToHour(date() === today() ? D.currentHour(Date.now()) : first ? Math.floor(first.startMin / 60) : 7, false);
   }
 
   function init() {
@@ -338,6 +519,8 @@
     const oc = $("dpOpenCal");
     if (oc) oc.addEventListener("click", function () { const d = date(), b = $("navBtnCalendar"); if (b) b.click(); if (window.JarvisCalendar && window.JarvisCalendar.goTo) window.JarvisCalendar.goTo(d, "day"); });
     document.addEventListener("jarvis-habits-day-changed", function () { ui = null; if (panelActive()) render(); });
+    // anything that changes the schedule (a tick or move in Calendar or Home, an event or block added, a habit edited) redraws this day
+    if (sch()) sch().onChange(function () { if (panelActive()) render(); });
     // The "Now" marker moves on at the top of the hour.
     window.setInterval(function () {
       if (!panelActive() || document.hidden || ui) return;

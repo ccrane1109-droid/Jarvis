@@ -3492,6 +3492,30 @@ button.hs-day:hover { background: var(--card-hover); }
 @media (max-width: 900px) { .dp-undo { bottom: calc(78px + env(safe-area-inset-bottom)); } }
 @media (max-width: 360px) { .dp-hour { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } }
 /* while a form is open in an hour it gets the whole width, with the hour above it */
+/* Day planner: habits are green (as on the Calendar and Home), events and time blocks are shown for context, an overlap is said in words */
+.dp-check:disabled { cursor: default; opacity: 0.55; }
+.dp-check-gap { flex: none; width: 44px; height: 44px; }
+.dp-sub { display: block; font-size: 12px; font-weight: 400; color: var(--text-dim); }
+.dp-clash { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--yellow); }
+.dp-item.is-habit .dp-text { border-left: 3px solid var(--green); }
+.dp-item.is-habit .dp-time, .dp-habit-row .dp-sub { color: var(--green); }
+.dp-item.is-habit .dp-sub { color: var(--text-dim); }
+.dp-item.is-ctx .dp-text { background: transparent; border-style: dashed; border-left: 3px solid var(--accent-dim); }
+.dp-item.is-ctx .dp-time { color: var(--text-dim); }
+.dp-item.is-clash .dp-text { border-color: var(--yellow); }
+.dp-item.is-skipped .dp-what, .dp-habit-row.is-skipped .dp-what { opacity: 0.6; }
+.dp-allday { margin: 0 0 8px; padding: 8px 12px; font-size: 14px; color: var(--text-dim); overflow-wrap: anywhere; }
+.dp-allday-l { font-weight: 700; color: var(--text); margin-right: 6px; }
+.dp-habits-h { margin: 0; }
+.dp-habits-toggle { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0; background: transparent; border: 0; color: inherit; font: inherit; font-weight: inherit; text-align: left; cursor: pointer; }
+.dp-habits-toggle:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.dp-chev { flex: none; width: 10px; height: 10px; border-right: 2px solid var(--text-dim); border-bottom: 2px solid var(--text-dim); transform: rotate(45deg); margin-bottom: 4px; }
+[aria-expanded="true"] > .dp-chev { transform: rotate(-135deg); margin-bottom: -4px; }
+.dp-habits-list.hidden { display: none; }
+.dp-habit-row .dp-check::before { border-color: var(--green); }
+.dp-habit-row .dp-check.done::before { background: var(--green); border-color: var(--green); }
+.dp-item.is-habit .dp-check::before { border-color: var(--green); }
+.dp-item.is-habit .dp-check.done::before { background: var(--green); border-color: var(--green); }
 .dp-hour.has-form { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .dp-hour.has-form .dp-hour-label { padding-top: 4px; flex-direction: row; align-items: center; gap: 8px; }
 
@@ -3739,6 +3763,14 @@ button.hs-day:hover { background: var(--card-hover); }
 .hm-allday .hm-hl { padding-top: 16px; }
 .hm-earlier { display: block; width: calc(100% - 32px); min-height: 44px; margin: 4px 16px; padding: 0 12px; text-align: left; background: var(--bg-elevated); border: 1px solid var(--card-border); border-radius: 10px; color: var(--text-dim); font: inherit; font-size: 14px; cursor: pointer; }
 .hm-dayplan .hm-row { padding-right: 0; }
+/* habits on Home: green, like on the Calendar and the Day planner; an overlap is said in words, not only colour */
+.hm-row.is-habit .hm-bar { background: var(--green); }
+.hm-row.is-clash .hm-sub { color: var(--yellow); }
+.hm-habits .hm-row { padding-right: 12px; }
+.hm-addtime { flex: none; min-height: 44px; margin-left: 4px; padding: 0 12px; background: transparent; border: 1px solid var(--card-border); border-radius: 10px; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hm-addtime:hover { border-color: var(--green); }
+.hm-addtime:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+@media (max-width: 360px) { .hm-addtime { padding: 0 8px; font-size: 12px; } }
 @media (max-width: 360px) { .hm-hour { grid-template-columns: 52px minmax(0, 1fr) auto; } .hm-hl { padding-left: 12px; } }
 
 /* ---------------- Calendar: the Content view ---------------- */

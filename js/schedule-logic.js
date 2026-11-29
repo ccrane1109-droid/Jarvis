@@ -50,8 +50,9 @@
   function overlapsDay(it, d) { return it.date <= d && it.endDate >= d; }
   // A task or milestone with a date that nobody has ticked, and whose day (or time, today) has passed.
   // A task you scheduled for a day (made in the Day Planner and so on) is an activity, not a deadline: it is never overdue (see task-kind-logic.js).
+  // A habit is never overdue either: a habit you did not get to on its day is a missed day in the Habits screen, not a task that piles up.
   function isOverdue(it, today, nowMin) {
-    if (!it.point || it.completed || it.scheduled) return false;
+    if (!it.point || it.completed || it.scheduled || it.source === "habit") return false;
     if (it.date < today) return C.diffDays(it.date, today) <= LOOKBACK_DAYS;
     return it.date === today && !it.allDay && it.startMin < nowMin;
   }
@@ -76,12 +77,12 @@
     let nextUp = null;
     for (let i = 0; i < todays.length; i++) {
       const it = todays[i];
-      if (it.allDay || it.point || it.completed || it.date !== today) continue;
+      if (it.allDay || it.point || it.completed || it.date !== today || it.source === "habit" || it.skipped) continue;     // habits have their own rows; "next up" is an event or a block
       if (it.startMin <= nowMin && nowMin < it.endMin) { nextUp = { item: it, state: "now" }; break; }
       if (it.startMin >= nowMin) { nextUp = { item: it, state: "next" }; break; }
     }
 
-    const open = list.filter(function (it) { return it.point && !it.completed && !overdueKeys[it.key] && it.date >= today; });
+    const open = list.filter(function (it) { return it.point && it.source !== "habit" && !it.completed && !overdueKeys[it.key] && it.date >= today; });
     const nextTask = open.slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : rank(a.priority) - rank(b.priority) || (a.allDay ? 1 : 0) - (b.allDay ? 1 : 0) || (a.startMin || 0) - (b.startMin || 0); })[0] || null;
 
     const last = C.addDays(today, DEADLINE_DAYS);
@@ -89,7 +90,7 @@
 
     const week = C.rangeFor("week", today, weekStart);
     const priorities = list.filter(function (it) {
-      return it.priority === "high" && !it.completed && !overdueKeys[it.key] && it.endDate >= today && it.date <= week.to;
+      return it.source !== "habit" && it.priority === "high" && !it.completed && !overdueKeys[it.key] && it.endDate >= today && it.date <= week.to;
     }).filter(function (it) {
       return !(it.date === today && !it.allDay && (it.point ? it.startMin < nowMin : it.endMin <= nowMin));
     }).sort(byDay);
@@ -98,8 +99,10 @@
       today: todays, nextUp: nextUp, nextTask: nextTask, overdue: overdue, deadlines: deadlines, priorities: priorities,
       counts: {
         today: todays.length,
-        eventsToday: todays.filter(function (it) { return !it.point; }).length,
-        openToday: todays.filter(function (it) { return it.point && !it.completed; }).length,
+        eventsToday: todays.filter(function (it) { return !it.point && it.source !== "habit"; }).length,
+        openToday: todays.filter(function (it) { return it.point && !it.completed && it.source !== "habit"; }).length,
+        habitsToday: todays.filter(function (it) { return it.source === "habit" && !it.skipped; }).length,
+        habitsDoneToday: todays.filter(function (it) { return it.source === "habit" && !it.skipped && it.completed; }).length,
         overdue: overdue.length, deadlines: deadlines.length, priorities: priorities.length
       }
     };

@@ -9,7 +9,9 @@
      planTime   "HH:MM"  its usual time. A habit with no planTime is not on the planner (this is how every older habit reads)
      planDays   [0..6]   the weekdays it is planned on (0 = Sunday). Left out on a habit that is done 7 days a week: every day
      planFrom   date     the first day it is on the planner, so days before you added it do not suddenly show it as missed
-     planMoves  { "YYYY-MM-DD": "HH:MM" }   a different time on one day only. The usual time and days are not touched
+     planMoves  { "YYYY-MM-DD": "HH:MM" }   a different time on one day only. The usual time and days are not touched. On a habit with
+                no usual time it puts that one day at that time (an assignment: the habit is not on the planner on other days)
+     planDuration  minutes   how long it takes (5 to 480). Optional. Without it a habit has no length and is only a point in time
 
    What is on a day is worked out when it is asked for, from those fields. No occurrence is ever stored, so a habit can not
    appear twice on a day, switching between days can not make copies, and a habit that was not done is never "overdue": it is
@@ -58,6 +60,10 @@
     return out;
   }
 
+  // A length in minutes from 5 to 480, else 0 (none).
+  function cleanDuration(v) { if (v === "" || v === null || v === undefined || typeof v === "boolean") return 0; const n = Math.round(Number(v)); return isFinite(n) && n >= 5 && n <= 480 ? n : 0; }
+  function durationOf(h) { return h ? cleanDuration(h.planDuration) : 0; }
+
   // The plan fields of a saved habit that are valid, and only those: what a habit keeps when it is loaded. A damaged field is dropped, a good one is kept.
   function fields(raw) {
     const out = {};
@@ -68,6 +74,8 @@
     if (isDate(raw.planFrom)) out.planFrom = raw.planFrom;
     const moves = cleanMoves(raw.planMoves);
     if (Object.keys(moves).length) out.planMoves = moves;
+    const dur = cleanDuration(raw.planDuration);
+    if (dur) out.planDuration = dur;
     return out;
   }
 
@@ -80,20 +88,22 @@
   }
   function onPlanner(h) { return !!plan(h); }
 
-  // Is the habit planned on this day?
+  // Is the habit planned on this day? Either by its usual days, or because that one day was given a time (an assignment, for a habit with no usual time).
+  function usualDay(h, date) { const p = plan(h); return !!p && isDate(date) && p.days.indexOf(weekday(date)) !== -1 && (!p.from || date >= p.from); }
   function occursOn(h, date) {
-    const p = plan(h);
-    if (!p || !isDate(date)) return false;
-    return p.days.indexOf(weekday(date)) !== -1 && (!p.from || date >= p.from);
+    if (!isDate(date)) return false;
+    return usualDay(h, date) || !!(h && typeof h === "object" && cleanMoves(h.planMoves)[date]);
   }
-  // The time on that day: the one-day move if there is one, otherwise its usual time. "" when it is not on the planner.
+  // The time on that day: the one-day move or assignment if there is one, otherwise its usual time. "" when it has no time that day.
   function timeOn(h, date) {
+    const moves = cleanMoves(h && h.planMoves);
+    if (moves[date]) return moves[date];
     const p = plan(h);
-    if (!p) return "";
-    const moves = cleanMoves(h.planMoves);
-    return moves[date] || p.time;
+    return p ? p.time : "";
   }
-  function isMoved(h, date) { const p = plan(h); return !!p && !!cleanMoves(h.planMoves)[date] && cleanMoves(h.planMoves)[date] !== p.time; }
+  function isMoved(h, date) { const p = plan(h); return !!p && usualDay(h, date) && !!cleanMoves(h.planMoves)[date] && cleanMoves(h.planMoves)[date] !== p.time; }
+  // A day that is not one of the habit's usual days (it has none) but was given a time, one day at a time.
+  function isAssigned(h, date) { return !usualDay(h, date) && !!cleanMoves(h && h.planMoves)[date]; }
 
   // "Every day", "Weekdays", "Weekends" or "Mon, Wed, Fri".
   function daysLabel(days) {
@@ -114,17 +124,20 @@
     const last = addDays(from, MAX_RANGE_DAYS) < to ? addDays(from, MAX_RANGE_DAYS) : to;
     const seen = {};
     habits.forEach(function (h) {
-      if (!h || typeof h.id !== "string" || !h.id || !h.name || !plan(h) || seen[h.id]) return;
+      if (!h || typeof h.id !== "string" || !h.id || !h.name || seen[h.id]) return;
+      if (!plan(h) && !Object.keys(cleanMoves(h.planMoves)).length) return;
       seen[h.id] = true;
+      const dur = durationOf(h);
       for (let d = from; d <= last; d = addDays(d, 1)) {
         if (!occursOn(h, d)) continue;
-        const time = timeOn(h, d), s = minutesOf(time), target = HL.dailyTarget(h), count = HL.countOn(h, d);
+        const time = timeOn(h, d), s = minutesOf(time), target = HL.dailyTarget(h), count = HL.countOn(h, d), end = Math.min(1439, s + (dur || SHOWN_MIN));
         out.push({
           key: "habit:" + h.id + "@" + d, id: h.id, occDate: d, source: "habit", title: String(h.name), description: "", kind: "habit", category: "other", priority: "medium",
-          recurring: false, linked: null, status: "", reminders: [], completed: HL.isDone(h, d), point: true, tz: "",
-          allDay: false, date: d, endDate: d, time: time, endTime: timeOf(Math.min(1439, s + SHOWN_MIN)), startMin: s, endMin: Math.min(1439, s + SHOWN_MIN), startMs: null, endMs: null,
+          recurring: false, linked: null, status: "", reminders: [], completed: HL.isDone(h, d), point: !dur, tz: "",
+          allDay: false, date: d, endDate: d, time: time, endTime: timeOf(end), startMin: s, endMin: end, startMs: null, endMs: null,
           readOnly: false, scheduled: true,       // scheduled: never overdue (see task-kind-logic.js / schedule-logic.js)
-          count: count, target: target, moved: isMoved(h, d), editable: HL.canEdit(d, today), days: plan(h).days.slice()
+          duration: dur,                          // minutes, 0 when the habit has no length (then it is drawn as SHOWN_MIN and only its start is tested for overlaps)
+          count: count, target: target, moved: isMoved(h, d), assigned: isAssigned(h, d), editable: HL.canEdit(d, today), days: plan(h) ? plan(h).days.slice() : []
         });
       }
     });
@@ -139,7 +152,7 @@
 
   /* ---------------- changing the plan ---------------- */
 
-  const PLAN_KEYS = ["planTime", "planDays", "planFrom", "planMoves"];
+  const PLAN_KEYS = ["planTime", "planDays", "planFrom", "planMoves", "planDuration"];
   function find(habits, id) { return Array.isArray(habits) ? habits.filter(function (h) { return h && h.id === id; })[0] || null : null; }
   function swap(habits, id, fn) { return habits.map(function (h) { return h && h.id === id ? fn(h) : h; }); }
   function without(h, keys) { const o = Object.assign({}, h); keys.forEach(function (k) { delete o[k]; }); return o; }
@@ -154,7 +167,13 @@
     if (!isDate(i.from)) errors.from = "Choose the first day.";
     if (Object.keys(errors).length) return { ok: false, habits: habits, errors: errors, error: errors.time || errors.days || errors.from };
     const patch = { planTime: i.time, planDays: days, planFrom: i.from };
-    return { ok: true, habits: swap(habits, id, function (x) { return Object.assign({}, x, patch); }), errors: {} };
+    let dropDuration = false;
+    if (i.duration !== undefined) {
+      const dur = cleanDuration(i.duration);
+      if (i.duration !== "" && i.duration !== null && Number(i.duration) !== 0 && !dur) return { ok: false, habits: habits, errors: { duration: "Choose 5 to 480 minutes, or leave the length empty." }, error: "Choose 5 to 480 minutes, or leave the length empty." };
+      if (dur) patch.planDuration = dur; else dropDuration = true;
+    }
+    return { ok: true, habits: swap(habits, id, function (x) { const n = Object.assign({}, x, patch); return dropDuration ? without(n, ["planDuration"]) : n; }), errors: {} };
   }
 
   // Puts a habit's planner fields back exactly as they were (undo). `saved` is what fields() gave before the change ({} = it was not on the planner).
@@ -175,10 +194,10 @@
     if (!h) return { ok: false, habits: habits, error: "That habit isn't there any more." };
     if (!isTime(time)) return { ok: false, habits: habits, error: "That isn't a time." };
     if (!occursOn(h, date)) return { ok: false, habits: habits, error: "That habit isn't planned for that day." };
-    const p = plan(h);
+    const p = plan(h) || { time: "" };
     return { ok: true, habits: swap(habits, id, function (x) {
       const moves = cleanMoves(x.planMoves);
-      if (time === p.time) delete moves[date]; else moves[date] = time;
+      if (usualDay(x, date) && time === p.time) delete moves[date]; else moves[date] = time;     // back to its usual time takes the move off; an extra day keeps its time
       const keys = Object.keys(moves).sort();
       while (keys.length > MAX_MOVES) delete moves[keys.shift()];
       return Object.keys(moves).length ? Object.assign({}, x, { planMoves: moves }) : without(x, ["planMoves"]);
@@ -186,12 +205,38 @@
   }
   function clearMove(habits, id, date) {
     const h = find(habits, id);
-    return h ? moveOn(habits, id, date, plan(h) ? plan(h).time : "") : { ok: false, habits: habits, error: "That habit isn't there any more." };
+    if (!h) return { ok: false, habits: habits, error: "That habit isn't there any more." };
+    if (usualDay(h, date)) return moveOn(habits, id, date, plan(h).time);
+    const moves = cleanMoves(h.planMoves);       // a day that is not one of its usual days (or a habit with no usual time): take that one day's time off
+    delete moves[date];
+    return { ok: true, habits: swap(habits, id, function (x) { return Object.keys(moves).length ? Object.assign({}, x, { planMoves: moves }) : without(x, ["planMoves"]); }) };
+  }
+  // Gives one day of a habit a time. On one of its usual days that is a move for that day only; on any other day (or for a habit with no usual time) it puts the habit on that day only. Its usual days and time are not touched.
+  function assignOn(habits, id, date, time) {
+    const h = find(habits, id);
+    if (!h) return { ok: false, habits: habits, error: "That habit isn't there any more." };
+    if (!isDate(date)) return { ok: false, habits: habits, error: "That isn't a day." };
+    if (!isTime(time)) return { ok: false, habits: habits, error: "That isn't a time." };
+    if (usualDay(h, date)) return moveOn(habits, id, date, time);
+    return { ok: true, habits: swap(habits, id, function (x) {
+      const moves = cleanMoves(x.planMoves);
+      moves[date] = time;
+      const keys = Object.keys(moves).sort();
+      while (keys.length > MAX_MOVES) delete moves[keys.shift()];
+      return Object.assign({}, x, { planMoves: moves });
+    }) };
+  }
+  // How long it takes, in minutes (5 to 480); 0 or empty takes the length off.
+  function setDuration(habits, id, minutes) {
+    if (!find(habits, id)) return { ok: false, habits: habits, error: "That habit isn't there any more." };
+    const dur = cleanDuration(minutes);
+    if (minutes !== "" && minutes !== null && minutes !== undefined && Number(minutes) !== 0 && !dur) return { ok: false, habits: habits, error: "Choose 5 to 480 minutes, or leave the length empty." };
+    return { ok: true, habits: swap(habits, id, function (x) { return dur ? Object.assign({}, x, { planDuration: dur }) : without(x, ["planDuration"]); }) };
   }
 
   return {
     SHOWN_MIN: SHOWN_MIN, DAY_SHORT: DAY_SHORT, ALL_DAYS: ALL_DAYS, isDate: isDate, isTime: isTime, weekday: weekday, minutesOf: minutesOf, timeOf: timeOf,
-    cleanDays: cleanDays, cleanMoves: cleanMoves, fields: fields, plan: plan, onPlanner: onPlanner, occursOn: occursOn, timeOn: timeOn, isMoved: isMoved, daysLabel: daysLabel,
+    cleanDays: cleanDays, cleanMoves: cleanMoves, cleanDuration: cleanDuration, durationOf: durationOf, isAssigned: isAssigned, assignOn: assignOn, setDuration: setDuration, fields: fields, plan: plan, onPlanner: onPlanner, occursOn: occursOn, timeOn: timeOn, isMoved: isMoved, daysLabel: daysLabel,
     items: items, dayTotals: dayTotals, setPlan: setPlan, restorePlan: restorePlan, clearPlan: clearPlan, moveOn: moveOn, clearMove: clearMove
   };
 });

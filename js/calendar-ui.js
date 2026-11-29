@@ -3,10 +3,10 @@
 
    The rules are in calendar-logic.js; this file draws them and passes taps, keys and drags to them.
 
-   Planned habits (a habit with a time on the planner, see habit-plan-logic.js) are shown here too, worked out from the habit
-   records themselves (jarvisHabits, owned by habits.js): ticking one, or changing its time for one day, goes through habits.js,
-   so the Habits screen, this Calendar and the Day planner always show the same thing. They are drawn here and on the Day
-   planner only (not on Home), never as tasks, and never overdue.
+   What is on a day is NOT worked out here: schedule-service.js (JarvisSchedule) builds the one list of items (events, tasks, time
+   blocks, goal dates and planned habits, with overlaps marked) that this Calendar, the Day planner (Habits > Plan) and the Home
+   Upcoming Schedule all read, and ticks and reschedules them. This file registers what only the Calendar holds (its events, its time
+   zone and how to tick an event) and draws the list. Planned habits are never tasks and never overdue.
 
    Saved in two keys (see calendar-logic.js): jarvisCalendarEvents and jarvisCalendarSettings, both in the
    merge-based cloud backup. Your ordinary tasks (jarvisTasks, owned by habits.js) are shown here as items
@@ -23,6 +23,7 @@
   const C = window.JarvisCalendarLogic;
   const S = window.JarvisScheduleLogic;
   const HPl = window.JarvisHabitPlan;
+  const SCH = window.JarvisSchedule;
   const EV_KEY = "jarvisCalendarEvents", SET_KEY = "jarvisCalendarSettings";
   const SNAP = 15, UNDO_MS = 8000, TASK_COLOR = "#7d8fb3", HABIT_COLOR = "#33d17a";
   const ZONES = ["America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Mexico_City", "America/Sao_Paulo",
@@ -109,68 +110,19 @@
   /* ---------------- what is on screen ---------------- */
 
   function sortItems(a, b) { return (a.allDay ? 0 : 1) - (b.allDay ? 0 : 1) || (a.startMin || 0) - (b.startMin || 0) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0); }
-  // Time blocks (the plan's jarvisPlanBlocks), changed here in the Calendar. A block that holds a task stands in for that task's bare time:
-  // it shows the task's words and its start and end, and ticking it ticks the task.
-  function planItems(from, to) {
-    const P = window.JarvisPlanStore, PW = window.JarvisPlanWeekLogic;
-    if (!P || !PW || !PW.calendarItems) return [];
-    try { P.init(); const h = habits(); return PW.calendarItems({ blocks: P.all("blocks"), ingredients: P.all("ingredients"), tasks: h ? h.getTasks() : [], editable: true }, from, to); } catch (e) { return []; }
-  }
-  // Which older tasks (no saved kind) are tied to a Strategy item and so keep their deadline; see task-kind-logic.js.
-  function planLinked() {
-    const P = window.JarvisPlanStore, TKm = window.JarvisTaskKind;
-    try { if (P && TKm) { P.init(); return TKm.linkedTo(P.all("links")); } } catch (e) { /* Strategy can't be read: older tasks are then scheduled */ }
-    return null;
-  }
-  // Goal deadlines and milestone dates. A milestone that has its own task is left out here, because that task is already on the calendar.
-  function goalItems(h, from, to) {
-    const GLg = window.JarvisGoalsLogic, goals = h && h.getGoals ? h.getGoals() : [];
-    if (GLg && GLg.calendarItems && h) return GLg.calendarItems(goals, h.getTasks(), from, to);
-    return S ? S.goalItems(goals, from, to) : [];
-  }
-  // Habits that have a time on the planner, drawn from the habit records themselves (nothing is copied): one per habit per planned day.
-  function habitItems(h, from, to, force) {
-    if (!h || !h.getHabits || !HPl || (!force && !habitsShown())) return [];
-    try { return HPl.items(h.getHabits(), from, to, { today: today() }); } catch (e) { return []; }
-  }
-  // A Meal Prep session is ONE Calendar event. If you also put it on your to-do list for the day, that task (it carries mealPrepId) is not drawn
-  // here as a second copy while its event is on the calendar; it stays in the Day plan's task list, where it can be ticked.
-  function visibleTasks(h) {
-    const live = {};
-    events.forEach(function (e) { if (e && !e.deletedAt && e.linked && e.linked.type === "mealprep") live[e.linked.id] = true; });
-    return h.getTasks().filter(function (t) { return !(t && t.mealPrepId && live[t.mealPrepId]); });
-  }
+  // The list itself comes from the shared schedule service, so the Calendar, the Day planner and Home can never disagree about a day.
+  // Habits are left out here only if you hid them on the Calendar (forceHabits shows them anyway, for the Overview and the assistant).
   function allItems(from, to, keepLinked, forceHabits) {
-    const h = habits(), blocks = planItems(from, to), inBlock = {};
-    blocks.forEach(function (it) { if (it.taskId) inBlock[it.taskId + "@" + it.date] = true; });
-    const tasks = h ? C.taskItems(visibleTasks(h), from, to, { linked: planLinked() }).filter(function (it) { return !inBlock[it.id + "@" + it.date]; }) : [];
-    let items = C.expand(events, from, to, zone()).concat(tasks, goalItems(h, from, to), blocks, habitItems(h, from, to, forceHabits));
-    // a task that stands for a habit on its day is the same occurrence as that habit: drawn once (planning-core-logic.js)
-    if (window.JarvisPlanningCore && h && !keepLinked) { const byId = {}; h.getTasks().forEach(function (t) { if (t && t.habitId) byId[t.id] = t; }); items = window.JarvisPlanningCore.unifyItems(items, byId); }
-    // What overlaps what, for every kind of thing on the day. mark[key] lists the titles it overlaps (so a row can say "Overlaps Team call").
-    //  * events with a length overlapping each other (the Calendar's own rule), and time blocks overlapping each other or an event;
-    //  * NEW: a task or a habit with a time that starts inside an event or time block, and two of them starting at the same minute.
-    //    A task or habit has no length of its own, so only its start is tested: nothing is guessed about how long it takes.
-    const mark = {};
-    const flag = function (x, y) { (mark[x.key] = mark[x.key] || []); if (mark[x.key].indexOf(y.title) === -1) mark[x.key].push(y.title); };
-    const both = function (x, y) { flag(x, y); flag(y, x); };
-    C.findConflicts(items).forEach(function (c) { both(c.a, c.b); });
-    // time blocks overlapping each other, or a timed event on the same day (the event rules above only know events)
-    const bl = blocks.filter(function (b) { return !b.completed; }), evs = items.filter(function (e) { return e.source === "event" && !e.allDay && !e.point && e.date === e.endDate && !e.completed && typeof e.startMin === "number"; });
-    const clash = function (x, y) { return x.date === y.date && x.startMin < y.endMin && y.startMin < x.endMin; };
-    bl.forEach(function (b) {
-      bl.forEach(function (o) { if (o !== b && clash(b, o)) flag(b, o); });
-      evs.forEach(function (e) { if (clash(b, e)) both(b, e); });
-    });
-    const ranged = bl.concat(evs).filter(function (r) { return r.endMin > r.startMin; });
-    const points = items.filter(function (p) { return !p.allDay && !p.completed && typeof p.startMin === "number" && (p.source === "task" || p.source === "habit"); });
-    points.forEach(function (p, i) {
-      ranged.forEach(function (r) { if (r.date === p.date && p.startMin >= r.startMin && p.startMin < r.endMin) both(p, r); });
-      for (let j = i + 1; j < points.length; j++) { const q = points[j]; if (q.date === p.date && q.startMin === p.startMin) both(p, q); }
-    });
-    items.forEach(function (it) { it.conflict = !!mark[it.key]; it.conflictWith = mark[it.key] ? mark[it.key].slice(0, 3) : []; });
-    return items;
+    return SCH.items(from, to, { keepLinked: keepLinked, habits: forceHabits ? true : habitsShown() });
   }
+  // What the service needs from the Calendar: its events, its time zone, and how to tick an event.
+  SCH.register({
+    events: function () { return events; }, zone: zone, today: today,
+    toggleEvent: function (it) {
+      const res = C.setDone(events, it.id, it.occDate, !it.completed, ctx());
+      return res.ok && commit(res.events) ? { ok: true } : { ok: false, error: "" };
+    }
+  });
   function planner() { return window.JarvisCalPlanner || null; }
   // The day a new thing goes on: the day you are looking at.
   function addDate() { return view === "day" ? anchor : (selected && C.isDate(selected) ? selected : anchor); }
@@ -516,13 +468,14 @@
   }
   function habitSheetHtml(m) {
     const it = m.item, h = habits(), rec = h ? h.getHabits().filter(function (x) { return x.id === it.id; })[0] : null, p = rec && HPl ? HPl.plan(rec) : null;
-    const when = dayName(it.date, { weekday: "long", month: "short", day: "numeric" }) + " \u00b7 " + C.timeLabel(it.time) + (p ? " \u00b7 " + HPl.daysLabel(p.days) : "") + (it.moved ? " \u00b7 moved for this day" : "");
+    const when = dayName(it.date, { weekday: "long", month: "short", day: "numeric" }) + " \u00b7 " + C.timeLabel(it.time) + (it.duration ? " to " + C.timeLabel(it.endTime) + " (" + it.duration + " min)" : "") + (p ? " \u00b7 " + HPl.daysLabel(p.days) : "") + (it.moved ? " \u00b7 moved for this day" : "") + (it.assigned ? " \u00b7 only this day" : "") + (it.conflict ? " \u00b7 overlaps " + it.conflictWith.join(", ") : "");
     let html = '<div class="cal-field"><span class="cal-lab">Habit</span><p><strong class="cal-habit-name">' + HABIT_ICON + esc(it.title) + '</strong></p><p class="field-hint">' + esc(when) + (it.completed ? " \u00b7 done" : "") + '</p></div>';
     if (it.target > 1) html += '<div class="cal-field"><span class="cal-lab" id="calH_cnt_l">Count for this day</span><div class="stepper-row" role="group" aria-labelledby="calH_cnt_l">' +
       '<button type="button" class="stepper-btn" data-cal="habit-step" data-d="-1" aria-label="One less"' + (it.editable ? "" : " disabled") + '>&minus;</button><span class="habit-card-count-value" role="status">' + it.count + ' of ' + it.target + '</span>' +
       '<button type="button" class="stepper-btn" data-cal="habit-step" data-d="1" aria-label="One more"' + (it.editable ? "" : " disabled") + '>+</button></div></div>';
     html += '<div class="cal-field"><label for="calH_time">Time on this day</label><div class="cal-inline"><select id="calH_time">' + selOpts(timeOptions(it.time), it.time) + '</select><button type="button" class="btn btn-secondary" data-cal="habit-time">Set time</button></div>' +
       (it.moved && p ? '<button type="button" class="cal-more" data-cal="habit-reset">Back to its usual time (' + esc(C.timeLabel(p.time)) + ')</button>' : "") +
+      (it.assigned ? '<button type="button" class="cal-more" data-cal="habit-reset">Take it off this day</button>' : "") +
       '<p class="field-hint">This changes this day only. Its usual time and days are in Edit schedule.</p></div>';
     if (!it.editable) html += '<p class="field-hint">This day hasn\u2019t happened yet, so it can\u2019t be ticked.</p>';
     html += '<div class="cal-actions">' + (it.editable ? '<button type="button" class="btn btn-primary" data-cal="habit-toggle">' + (it.target > 1 ? (it.completed ? "Mark not done" : "Mark all done") : (it.completed ? "Mark not done" : "Mark done")) + '</button>' : "") +
@@ -700,60 +653,27 @@
     }, 0);
   }
   function tick(key) { tickCore(key); focusTick(key); }
+  // Ticking is one rule for every screen (schedule-service.js): a task, a time block, a habit (that day's record only), a goal date or an event.
   function tickCore(key) {
     const it = itemMap[key];
     if (!it) return;
-    if (it.source === "task") {
-      const h = habits(); if (!h) return;
-      h.commitTasks(h.getTasks().map(function (t) { return t.id === it.id ? Object.assign({}, t, { completed: !t.completed }) : t; }));
-      render(); notify(); announce((it.completed ? "Not done: " : "Done: ") + it.title + "."); return;
-    }
-    if (it.source === "plan") { tickBlock(it); return; }
-    if (it.source === "habit") { tickHabit(it); return; }
-    if (it.source === "goal") {
-      const G = window.JarvisGoals; if (!G || !it.milestoneId || !G.tickMilestone) return;
-      const r = G.tickMilestone(it.goalId, it.milestoneId);
-      if (r.ok) { render(); notify(); announce((r.done ? "Done: " : "Not done: ") + r.text + "."); } else { core().showToast("That couldn't be saved."); render(); }
-      return;
-    }
-    if (it.readOnly) return;
-    const res = C.setDone(events, it.id, it.occDate, !it.completed, ctx());
-    if (res.ok && commit(res.events)) { render(); announce((it.completed ? "Not done: " : "Done: ") + it.title + "."); }
-  }
-  // A habit: ticking it is that day's completion in the Habits screen (the same record, written once per day), so the two always agree.
-  // A habit with a daily count is filled to its target, or emptied; the + and - are in its popup.
-  function tickHabit(it) {
-    const h = habits(); if (!h) return;
-    if (!it.editable) { core().showToast("That day hasn't happened yet."); return; }
-    const r = h.setHabitDay(it.id, it.occDate, !it.completed);
-    if (!r.ok) { core().showToast(r.error); render(); return; }
-    render(); announce((it.completed ? "Not done: " : "Done: ") + it.title + ".");
+    if (it.readOnly && it.source === "event") return;
+    const r = SCH.toggle(it);
+    if (!r.ok) { if (r.error) core().showToast(r.error); render(); return; }
+    render(); if (it.source !== "event" && it.source !== "habit") notify();
+    announce((it.completed ? "Not done: " : "Done: ") + it.title + ".");
   }
   // A different time for one day only. The habit's usual time and days stay as they are.
   function setHabitTime(it, time, note) {
-    const h = habits(); if (!h) return false;
-    const before = it.time, r = h.moveHabitDay(it.id, it.occDate, time);
+    const before = it.time, r = SCH.moveHabit(it.id, it.occDate, time);
     if (!r.ok) { core().showToast(r.error); render(); return false; }
     render();
     showUndo("Moved \u201c" + it.title + "\u201d to " + C.timeLabel(time) + " on " + dayName(it.occDate, { month: "short", day: "numeric" }) + " only." + (note || ""), function () {
-      const u = h.moveHabitDay(it.id, it.occDate, before);
+      const u = SCH.moveHabit(it.id, it.occDate, before);
       if (!u.ok) core().showToast(u.error);
       render(); announce("Undone.");
     });
     return true;
-  }
-  // A time block: if it holds a task, ticking it ticks that task (the same task the To-Do list shows); otherwise it marks that showing of the block done.
-  function tickBlock(it) {
-    const h = habits(), P = window.JarvisPlanStore, PW = window.JarvisPlanWeekLogic;
-    if (it.taskId) {
-      if (!h) return;
-      h.commitTasks(h.getTasks().map(function (t) { return t.id === it.taskId ? Object.assign({}, t, { completed: !t.completed }) : t; }));
-    } else {
-      if (!P || !PW) return;
-      const r = PW.setBlockDone(P.all("blocks"), it.id, it.occDate, !it.completed, {});
-      if (!r.ok || !P.replace("blocks", r.blocks)) { core().showToast("That couldn't be saved."); render(); return; }
-    }
-    render(); notify(); announce((it.completed ? "Not done: " : "Done: ") + it.title + ".");
   }
 
 
@@ -1033,8 +953,14 @@
     if (act === "habit-time" || act === "habit-reset") {
       const it = modal.item, h = habits(); if (!h) return;
       const rec = h.getHabits().filter(function (x) { return x.id === it.id; })[0], p = rec && HPl ? HPl.plan(rec) : null;
-      const time = act === "habit-reset" ? (p ? p.time : "") : ($("calH_time") ? $("calH_time").value : "");
-      if (!time || time === it.time) { if (act === "habit-time") core().showToast("That is already its time on this day."); return; }
+      if (act === "habit-reset") {                  // back to its usual time, or (for a day it was only put on) off that day
+        const r = SCH.clearHabit(it.id, it.occDate);
+        closeModal(false);
+        if (!r.ok) core().showToast(r.error);
+        render(); announce(it.assigned ? "Taken off this day." : "Back to its usual time."); return;
+      }
+      const time = $("calH_time") ? $("calH_time").value : "";
+      if (!time || time === it.time) { core().showToast("That is already its time on this day."); return; }
       closeModal(false); setHabitTime(it, time); focusSoon('[data-key="' + it.key + '"]', true); return;
     }
     if (act === "habit-edit") { const it = modal.item; closeModal(false); if (planner() && planner().openHabit) planner().openHabit({ id: it.id, date: it.occDate }); return; }

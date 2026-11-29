@@ -1,9 +1,11 @@
 /* ==========================================================================
    JARVIS — Home: the Upcoming Schedule card and quick actions.
 
-   Draws what schedule-logic.js works out from the same items the Calendar shows (events, your tasks, and the
-   dates of your goals). Nothing is saved here: ticking, opening and creating all go through the Calendar,
-   so Home never disagrees with it. The Daily Briefing reads its one-line summary from here too.
+   Draws what schedule-logic.js works out from the same items the Calendar and the Day planner show: they all come from
+   schedule-service.js (events, your tasks, time blocks, goal dates and planned habits), so the three screens can't disagree.
+   Habits with a time sit in the hour list with everything else, in order; habits with no time are in their own section.
+   Habits are never overdue, never the "next task" and never a deadline. Nothing is saved here: ticking goes through
+   JarvisSchedule.toggle, opening goes through the Calendar. The Daily Briefing reads its one-line summary from here too.
    ========================================================================== */
 
 (function () {
@@ -21,18 +23,21 @@
   function core() { return window.JarvisCore; }
   function esc(s) { return core().escapeHtml(s); }
   function cal() { return window.JarvisCalendar && window.JarvisCalendar.itemsBetween ? window.JarvisCalendar : null; }
+  function sch() { return window.JarvisSchedule || null; }
+  const HABIT_GREEN = "#33d17a";
   function panelActive() { const p = $("panel-home"); return !!(p && p.classList.contains("active") && p.offsetParent !== null); }
   function announce(text) { const el = $("hmLive"); if (el) { el.textContent = ""; window.setTimeout(function () { el.textContent = text; }, 30); } }
-  function colorOf(it) { return it.source === "task" ? "#7d8fb3" : (it.color || COLORS[it.category] || "#9aa3b8"); }
+  function colorOf(it) { return it.source === "task" ? "#7d8fb3" : it.source === "habit" ? HABIT_GREEN : (it.color || COLORS[it.category] || "#9aa3b8"); }
 
   function clock() {
     const z = cal().zone(), w = C.instantToWall(Date.now(), z);
     return { zone: z, today: w.date, nowMin: C.minutesOf(w.time), hour: Number(w.time.slice(0, 2)) };
   }
   function compute() {
-    const c = clock(), k = cal(), st = k.getSettings();
-    const items = k.itemsBetween(C.addDays(c.today, -S.LOOKBACK_DAYS), C.addDays(c.today, 30));
-    return { clock: c, summary: S.summarize(items, { today: c.today, nowMin: c.nowMin, weekStart: st.weekStart }) };
+    const c = clock(), k = cal(), st = k.getSettings(), SC = sch();
+    const items = SC.items(C.addDays(c.today, -S.LOOKBACK_DAYS), C.addDays(c.today, 30));
+    const untimed = SC.untimedHabits(c.today);
+    return { clock: c, untimed: untimed, counts: SC.core.counts(items, c.today, untimed), summary: S.summarize(items, { today: c.today, nowMin: c.nowMin, weekStart: st.weekStart }) };
   }
 
   /* ---------------- drawing ---------------- */
@@ -44,15 +49,19 @@
     if (o.when) sub.push(o.when);
     if (o.timeInSub && !it.allDay) sub.push(C.timeLabel(it.time) + (it.point || !it.endTime ? "" : " \u2013 " + C.timeLabel(it.endTime)));
     if (it.source === "task") sub.push("Task");
+    else if (it.source === "habit") { sub.push("Habit" + (it.target > 1 ? " \u00b7 " + it.count + " of " + it.target : "") + (it.duration ? " \u00b7 " + it.duration + " min" : "") + (it.moved ? " \u00b7 moved for today" : "") + (it.skipped ? " \u00b7 skipped" : "")); }
     else if (it.source === "goal") sub.push("Goal");
     else if (it.source === "plan") sub.push("Time block" + (it.categoryName ? " \u00b7 " + it.categoryName : ""));
     else { const cat = C.categoryInfo(it.category).label; if (it.kind !== "event" && C.kindInfo(it.kind).label !== cat) sub.push(C.kindInfo(it.kind).label); sub.push(cat); }
-    const tickable = it.source === "task" || (it.source === "event" && it.point);
+    if (it.conflict && !it.completed && it.conflictWith && it.conflictWith.length) sub.push("Overlaps " + it.conflictWith.join(", "));
+    const tickable = it.source === "task" || (it.source === "event" && it.point) || (it.source === "habit" && it.editable !== false && !it.skipped);
     const state = o.state === "now" ? '<span class="hm-badge">On now</span>' : "";
-    return '<div class="hm-row' + (it.passed ? " is-passed" : "") + '" style="--cc:' + colorOf(it) + '">' +
-      '<button type="button" class="hm-open" data-hm="open" data-key="' + esc(it.key) + '" aria-label="' + esc(it.title + ", " + (o.when ? o.when + ", " : "") + time + (it.completed ? ", done" : "")) + '">' +
-        '<span class="hm-time">' + esc(o.hideTime ? "" : time) + '</span><span class="hm-bar"></span>' +
-        '<span class="hm-main"><span class="hm-rtitle' + (it.completed ? " is-done" : "") + '">' + esc(it.title) + '</span><span class="hm-sub">' + esc(sub.join(" · ")) + '</span></span>' + state +
+    // the button's name starts with exactly what is written on it (time, title, the line under it), so what you hear matches what you see
+    const said = [o.hideTime ? "" : time, it.title, sub.join(" \u00b7 "), o.state === "now" ? "On now" : ""].filter(Boolean).join(" ") + (it.completed ? ", done" : "");
+    return '<div class="hm-row' + (it.passed ? " is-passed" : "") + (it.source === "habit" ? " is-habit" : "") + (it.conflict && !it.completed ? " is-clash" : "") + '" style="--cc:' + colorOf(it) + '">' +
+      '<button type="button" class="hm-open" data-hm="open" data-key="' + esc(it.key) + '" aria-label="' + esc(said) + '">' +
+        '<span class="hm-time">' + esc(o.hideTime ? "" : time) + '</span> <span class="hm-bar"></span> ' +
+        '<span class="hm-main"><span class="hm-rtitle' + (it.completed ? " is-done" : "") + '">' + esc(it.title) + '</span> <span class="hm-sub">' + esc(sub.join(" · ")) + '</span></span> ' + state +
       '</button>' +
       (tickable ? '<button type="button" class="hm-tick' + (it.completed ? " done" : "") + '" data-hm="tick" data-key="' + esc(it.key) + '" aria-pressed="' + !!it.completed + '" aria-label="' + (it.completed ? "Done: " : "Mark done: ") + esc(it.title) + '">' + (it.completed ? "&#10003;" : "") + '</button>' : "") +
     '</div>';
@@ -88,12 +97,36 @@
     return html;
   }
 
+  // Habits that are due today but have no time. They are not in the hour list above, so none is drawn twice; a habit that gets a time moves up into its hour.
+  function habitsHtml(r) {
+    const list = r.untimed || [];
+    if (!list.length) return "";
+    const due = list.filter(function (x) { return !x.flexible; }), flex = list.filter(function (x) { return x.flexible; });
+    const doneN = due.filter(function (x) { return x.completed; }).length;
+    const row = function (x) {
+      const sub = x.flexible ? (x.week ? x.week.done + " of " + x.week.target + " this week" : "Any day this week") : (x.target > 1 ? x.count + " of " + x.target + " today" : "Due today");
+      const tick = x.editable && !x.skipped
+        ? '<button type="button" class="hm-tick' + (x.completed ? " done" : "") + '" data-hm="tick" data-key="' + esc(x.key) + '" aria-pressed="' + !!x.completed + '" aria-label="' + (x.completed ? "Done: " : "Mark done: ") + esc(x.title) + '">' + (x.completed ? "&#10003;" : "") + '</button>' : "";
+      const line = "Habit \u00b7 " + sub + (x.skipped ? " \u00b7 skipped" : "");
+      return '<div class="hm-row is-habit' + (x.skipped ? " is-passed" : "") + '" style="--cc:' + HABIT_GREEN + '">' +
+        '<button type="button" class="hm-open" data-hm="open" data-key="' + esc(x.key) + '" aria-label="' + esc(x.title + " " + line + (x.completed ? ", done" : "")) + '">' +
+          '<span class="hm-time"></span> <span class="hm-bar"></span> <span class="hm-main"><span class="hm-rtitle' + (x.completed ? " is-done" : "") + '">' + esc(x.title) + '</span> <span class="hm-sub">' + esc(line) + '</span></span></button>' +
+        tick +
+        (x.skipped ? "" : '<button type="button" class="hm-addtime" data-hm="habit-time" data-key="' + esc(x.key) + '" aria-label="Add to a time, ' + esc(x.title) + '">Add to a time</button>') +
+      '</div>';
+    };
+    return section("Habits without a time", due.length ? doneN + "/" + due.length : null, list.map(row).join(""), "hm-habits");
+  }
+
   function scheduleHtml(r) {
-    const s = r.summary, today = r.clock.today, all = s.counts.today + s.counts.overdue + s.deadlines.length + s.priorities.length + (s.nextTask ? 1 : 0);
+    const s = r.summary, today = r.clock.today, all = s.counts.today + (r.untimed ? r.untimed.length : 0) + s.counts.overdue + s.deadlines.length + s.priorities.length + (s.nextTask ? 1 : 0);
     let html = "";
 
     // today, hour by hour
     html += section("Today", s.today.length ? s.today.length : null, dayHtml(r), "hm-dayplan");
+
+    // habits that are due today but have no time (a habit with a time is already in the hour list above)
+    html += habitsHtml(r);
 
     // next task
     if (s.nextTask) html += section("Next task", null, rowHtml(s.nextTask, { when: S.whenLabel(s.nextTask.date, today), hideTime: s.nextTask.allDay }), "hm-next");
@@ -131,11 +164,13 @@
     const r = compute();
     last = { summary: r.summary, byKey: {} };
     const note = function (it) { last.byKey[it.key] = it; };
+    (r.untimed || []).forEach(note);
     r.summary.today.forEach(note); r.summary.overdue.forEach(note); r.summary.deadlines.forEach(note); r.summary.priorities.forEach(note); if (r.summary.nextTask) note(r.summary.nextTask);
     $("hmGreeting").textContent = greeting(r.clock.hour);
     $("hmDate").textContent = C.fmtDate(r.clock.today, { weekday: "long", month: "long", day: "numeric" });
-    const n = r.summary.counts, parts = [];
-    parts.push(n.today + " today");
+    const n = r.summary.counts, parts = [], hl = sch().core.habitsLine(r.counts);
+    parts.push(r.counts.total + " today");
+    if (hl) parts.push(hl);
     if (n.overdue) parts.push(n.overdue + " overdue");
     $("hmCounts").textContent = parts.join(" · ");
     $("hmCounts").classList.toggle("is-late", n.overdue > 0);
@@ -158,13 +193,20 @@
     if (act === "earlier") { showEarlier = !showEarlier; render(); const again = document.querySelector('#hmScheduleBody [data-hm="earlier"]'); if (again) again.focus(); return; }
     if (act === "calendar") { openCalendar("agenda"); return; }
     if (!it) return;
+    if (act === "habit-time") {
+      const U = window.JarvisScheduleUI, rec = sch().habitRecord(it.id);
+      if (U) U.openAssign({ id: it.id, title: it.title, date: it.occDate, duration: it.duration || (window.JarvisHabitPlan && rec ? window.JarvisHabitPlan.durationOf(rec) : 0), flexible: !!it.flexible, mode: "assign", opener: el, onDone: function (m) { render(); announce(m); } });
+      return;
+    }
     if (act === "tick") {
-      const key = it.key;
-      cal().toggleItem(it); render(); announce((it.completed ? "Not done: " : "Done: ") + it.title + ".");
+      const key = it.key, r = sch().toggle(it);
+      if (!r.ok) { core().showToast(r.error); render(); return; }
+      render(); announce((it.completed ? "Not done: " : "Done: ") + it.title + ".");
       const again = document.querySelector('#hmScheduleBody [data-hm="tick"][data-key="' + key + '"]'); if (again) again.focus();
       return;
     }
     if (act === "open") {
+      if (it.untimed) { const H = window.JarvisHabits, nb = $("navBtnHabits"); if (nb) nb.click(); if (H && H.editHabit) H.editHabit(it.id); return; }     // a habit with no time yet opens in the Habits editor
       if (it.source === "event") cal().openEvent(it.id, it.occDate); else cal().openItem(it);
     }
   }
@@ -180,8 +222,8 @@
   function init() {
     if (!$("panel-home") || !C || !S) return;
     $("hmScheduleBody").addEventListener("click", onClick);
-    document.addEventListener("jarvis-calendar-changed", function () { if (panelActive()) render(); });
-    document.addEventListener("jarvis-habits-day-changed", function () { if (panelActive()) render(); });
+    // One subscription for everything that can change the schedule: tasks, habits (a tick on the Habits screen too), events, time blocks, goals.
+    sch().onChange(function () { if (panelActive()) render(); });
     // A once-a-minute redraw keeps "now" and "overdue" right, but never while you are using a button here.
     window.setInterval(function () {
       if (!panelActive() || document.hidden) return;
