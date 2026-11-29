@@ -113,8 +113,8 @@
     return (
       '<li class="dp-item' + (t.completed ? " is-done" : "") + (it && it.conflict && !t.completed ? " is-clash" : "") + '" data-id="' + esc(t.id) + '">' +
         checkHtml(t) +
-        '<button type="button" class="dp-text" data-dp="edit" data-id="' + esc(t.id) + '" aria-label="Edit ' + esc(t.text) + ', ' + esc(label) + (it && it.conflict && !t.completed ? ', overlaps ' + esc(it.conflictWith.join(", ")) : "") + '">' +
-          '<span class="dp-time">' + esc(label) + '</span><span class="dp-what">' + esc(t.text) + clashHtml(it) + '</span>' +
+        '<button type="button" class="dp-text" data-dp="edit" data-id="' + esc(t.id) + '" aria-label="' + esc(label + " " + t.text + (it && it.conflict && !t.completed ? " Overlaps " + it.conflictWith.join(", ") : "") + ", edit") + '">' +
+          '<span class="dp-time">' + esc(label) + '</span> <span class="dp-what">' + esc(t.text) + ' ' + clashHtml(it) + '</span>' +
         '</button>' +
       '</li>'
     );
@@ -132,8 +132,8 @@
     const notes = [];
     notes.push("Habit" + (it.target > 1 ? " \u00b7 " + it.count + " of " + it.target : "") + (it.duration ? " \u00b7 " + it.duration + " min" : "") + (it.moved ? " \u00b7 moved for this day" : "") + (it.assigned ? " \u00b7 only this day" : "") + (it.skipped ? " \u00b7 skipped" : ""));
     return '<li class="dp-item is-habit' + (it.completed ? " is-done" : "") + (it.skipped ? " is-skipped" : "") + (it.conflict && !it.completed ? " is-clash" : "") + '" data-key="' + key + '" style="--cc:' + HABIT_GREEN + '">' + tick +
-      '<button type="button" class="dp-text" data-dp="hmenu" data-key="' + key + '" aria-haspopup="dialog" aria-label="' + esc(it.title + ", habit, " + label + (it.duration ? ", " + it.duration + " minutes" : "") + (it.conflict && !it.completed ? ", overlaps " + it.conflictWith.join(", ") : "") + ", options") + '">' +
-        '<span class="dp-time">' + esc(D.timeLabel(it.time)) + '</span><span class="dp-what">' + esc(it.title) + '<span class="dp-sub">' + esc(notes.join("")) + '</span>' + clashHtml(it) + '</span>' +
+      '<button type="button" class="dp-text" data-dp="hmenu" data-key="' + key + '" aria-haspopup="dialog" aria-label="' + esc(D.timeLabel(it.time) + " " + it.title + " " + notes.join("") + (it.conflict && !it.completed ? " Overlaps " + it.conflictWith.join(", ") : "") + ", options") + '">' +
+        '<span class="dp-time">' + esc(D.timeLabel(it.time)) + '</span> <span class="dp-what">' + esc(it.title) + ' <span class="dp-sub">' + esc(notes.join("")) + '</span> ' + clashHtml(it) + '</span>' +
       '</button></li>';
   }
 
@@ -143,8 +143,8 @@
     const tickable = it.source === "plan" || (it.source === "event" && it.point && !it.readOnly);
     const tick = tickable ? '<button type="button" class="dp-check' + (it.completed ? " done" : "") + '" data-dp="ctick" data-key="' + key + '" aria-pressed="' + !!it.completed + '" aria-label="' + (it.completed ? "Done: " : "Mark done: ") + esc(it.title) + '">' + (it.completed ? "&#10003;" : "") + '</button>' : '<span class="dp-check-gap" aria-hidden="true"></span>';
     return '<li class="dp-item is-ctx' + (it.completed ? " is-done" : "") + (it.conflict && !it.completed ? " is-clash" : "") + '" data-key="' + key + '">' + tick +
-      '<button type="button" class="dp-text" data-dp="copen" data-key="' + key + '" aria-label="' + esc(it.title + ", " + kind.toLowerCase() + ", " + label + (it.conflict && !it.completed ? ", overlaps " + it.conflictWith.join(", ") : "") + ", open") + '">' +
-        '<span class="dp-time">' + esc(D.timeLabel(it.time)) + '</span><span class="dp-what">' + esc(it.title) + '<span class="dp-sub">' + esc(kind + (it.endTime && !it.point ? " \u00b7 until " + D.timeLabel(it.endTime) : "")) + '</span>' + clashHtml(it) + '</span>' +
+      '<button type="button" class="dp-text" data-dp="copen" data-key="' + key + '" aria-label="' + esc(D.timeLabel(it.time) + " " + it.title + " " + kind + (it.endTime && !it.point ? " \u00b7 until " + D.timeLabel(it.endTime) : "") + (it.conflict && !it.completed ? " Overlaps " + it.conflictWith.join(", ") : "") + ", open") + '">' +
+        '<span class="dp-time">' + esc(D.timeLabel(it.time)) + '</span> <span class="dp-what">' + esc(it.title) + ' <span class="dp-sub">' + esc(kind + (it.endTime && !it.point ? " \u00b7 until " + D.timeLabel(it.endTime) : "")) + '</span> ' + clashHtml(it) + '</span>' +
       '</button></li>';
   }
 
@@ -195,7 +195,7 @@
       return '<div class="dp-pool-item dp-habit-row is-habit' + (x.completed ? " is-done" : "") + (x.skipped ? " is-skipped" : "") + '" data-key="' + esc(x.key) + '" style="--cc:' + HABIT_GREEN + '">' +
         '<div class="dp-pool-row">' + tick +
           '<span class="dp-what">' + esc(x.title) + '<span class="dp-sub">' + esc("Habit \u00b7 " + sub + (x.duration ? " \u00b7 " + x.duration + " min" : "") + (x.skipped ? " \u00b7 skipped" : "")) + '</span></span>' +
-          (x.skipped ? "" : '<button type="button" class="btn btn-secondary dp-pick" data-dp="hassign" data-key="' + esc(x.key) + '" aria-label="Add ' + esc(x.title) + ' to a time">Add to a time</button>') +
+          (x.skipped ? "" : '<button type="button" class="btn btn-secondary dp-pick" data-dp="hassign" data-key="' + esc(x.key) + '" aria-label="Add to a time, ' + esc(x.title) + '">Add to a time</button>') +
         '</div></div>';
     }).join("");
   }

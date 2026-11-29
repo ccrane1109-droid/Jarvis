@@ -56,10 +56,12 @@
     if (it.conflict && !it.completed && it.conflictWith && it.conflictWith.length) sub.push("Overlaps " + it.conflictWith.join(", "));
     const tickable = it.source === "task" || (it.source === "event" && it.point) || (it.source === "habit" && it.editable !== false && !it.skipped);
     const state = o.state === "now" ? '<span class="hm-badge">On now</span>' : "";
+    // the button's name starts with exactly what is written on it (time, title, the line under it), so what you hear matches what you see
+    const said = [o.hideTime ? "" : time, it.title, sub.join(" \u00b7 "), o.state === "now" ? "On now" : ""].filter(Boolean).join(" ") + (it.completed ? ", done" : "");
     return '<div class="hm-row' + (it.passed ? " is-passed" : "") + (it.source === "habit" ? " is-habit" : "") + (it.conflict && !it.completed ? " is-clash" : "") + '" style="--cc:' + colorOf(it) + '">' +
-      '<button type="button" class="hm-open" data-hm="open" data-key="' + esc(it.key) + '" aria-label="' + esc(it.title + ", " + (o.when ? o.when + ", " : "") + time + (it.completed ? ", done" : "")) + '">' +
-        '<span class="hm-time">' + esc(o.hideTime ? "" : time) + '</span><span class="hm-bar"></span>' +
-        '<span class="hm-main"><span class="hm-rtitle' + (it.completed ? " is-done" : "") + '">' + esc(it.title) + '</span><span class="hm-sub">' + esc(sub.join(" · ")) + '</span></span>' + state +
+      '<button type="button" class="hm-open" data-hm="open" data-key="' + esc(it.key) + '" aria-label="' + esc(said) + '">' +
+        '<span class="hm-time">' + esc(o.hideTime ? "" : time) + '</span> <span class="hm-bar"></span> ' +
+        '<span class="hm-main"><span class="hm-rtitle' + (it.completed ? " is-done" : "") + '">' + esc(it.title) + '</span> <span class="hm-sub">' + esc(sub.join(" · ")) + '</span></span> ' + state +
       '</button>' +
       (tickable ? '<button type="button" class="hm-tick' + (it.completed ? " done" : "") + '" data-hm="tick" data-key="' + esc(it.key) + '" aria-pressed="' + !!it.completed + '" aria-label="' + (it.completed ? "Done: " : "Mark done: ") + esc(it.title) + '">' + (it.completed ? "&#10003;" : "") + '</button>' : "") +
     '</div>';
@@ -105,11 +107,12 @@
       const sub = x.flexible ? (x.week ? x.week.done + " of " + x.week.target + " this week" : "Any day this week") : (x.target > 1 ? x.count + " of " + x.target + " today" : "Due today");
       const tick = x.editable && !x.skipped
         ? '<button type="button" class="hm-tick' + (x.completed ? " done" : "") + '" data-hm="tick" data-key="' + esc(x.key) + '" aria-pressed="' + !!x.completed + '" aria-label="' + (x.completed ? "Done: " : "Mark done: ") + esc(x.title) + '">' + (x.completed ? "&#10003;" : "") + '</button>' : "";
+      const line = "Habit \u00b7 " + sub + (x.skipped ? " \u00b7 skipped" : "");
       return '<div class="hm-row is-habit' + (x.skipped ? " is-passed" : "") + '" style="--cc:' + HABIT_GREEN + '">' +
-        '<button type="button" class="hm-open" data-hm="open" data-key="' + esc(x.key) + '" aria-label="' + esc(x.title + ", habit, no time yet" + (x.completed ? ", done" : "")) + '">' +
-          '<span class="hm-time"></span><span class="hm-bar"></span><span class="hm-main"><span class="hm-rtitle' + (x.completed ? " is-done" : "") + '">' + esc(x.title) + '</span><span class="hm-sub">' + esc("Habit \u00b7 " + sub + (x.skipped ? " \u00b7 skipped" : "")) + '</span></span></button>' +
+        '<button type="button" class="hm-open" data-hm="open" data-key="' + esc(x.key) + '" aria-label="' + esc(x.title + " " + line + (x.completed ? ", done" : "")) + '">' +
+          '<span class="hm-time"></span> <span class="hm-bar"></span> <span class="hm-main"><span class="hm-rtitle' + (x.completed ? " is-done" : "") + '">' + esc(x.title) + '</span> <span class="hm-sub">' + esc(line) + '</span></span></button>' +
         tick +
-        (x.skipped ? "" : '<button type="button" class="hm-addtime" data-hm="habit-time" data-key="' + esc(x.key) + '" aria-label="Add ' + esc(x.title) + ' to a time">Add to a time</button>') +
+        (x.skipped ? "" : '<button type="button" class="hm-addtime" data-hm="habit-time" data-key="' + esc(x.key) + '" aria-label="Add to a time, ' + esc(x.title) + '">Add to a time</button>') +
       '</div>';
     };
     return section("Habits without a time", due.length ? doneN + "/" + due.length : null, list.map(row).join(""), "hm-habits");
