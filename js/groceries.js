@@ -1098,6 +1098,42 @@
     renderAll();
     return { ok: true };
   }
+  // Puts a recipe's ingredients on the list, scaled to `servings` (default: the recipe's own). The same ingredient already on the list is
+  // combined into one line when the units match (a weight with a weight, a volume with a volume); what you already have at home is taken off;
+  // an ingredient with no amount is added as 1. -> { ok, added, combined, have, total, names } | { ok: false, error }
+  function addRecipeToList(recipe, servings) {
+    if (!recipe || !Array.isArray(recipe.ingredients) || !recipe.ingredients.length) return { ok: false, error: "That recipe has no ingredients." };
+    const per = Math.max(1, Math.round(Number(recipe.servings) || 1)), want = Number(servings) > 0 ? Number(servings) : per, ratio = want / per;
+    const label = String(recipe.name || "Recipe").slice(0, 60);
+    const prev = groceryList.map(function (it) { return Object.assign({}, it, { neededFor: (it.neededFor || []).slice() }); });
+    let added = 0, combined = 0, have = 0;
+    const names = [];
+    recipe.ingredients.forEach(function (ing) {
+      const n = String(ing && ing.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
+      if (!n) return;
+      const q = parseQuantityString(ing.quantity);
+      let amount = q.amount * ratio, unit = q.unit;
+      const onHand = pantry[keyFor(n)];
+      if (onHand) { const c = convertQuantity(onHand.quantity, onHand.unit, unit); if (c !== null) amount = amount - c; }
+      if (amount <= 0.0001) { have++; return; }
+      amount = Math.round(amount * 100) / 100;
+      const hit = groceryList.find(function (it) { return keyFor(it.name) === keyFor(n) && !it.excluded && convertQuantity(1, unit, it.unit) !== null; });
+      if (hit) {
+        hit.quantity = Math.round((hit.quantity + convertQuantity(amount, unit, hit.unit)) * 100) / 100;
+        hit.userEdited = true; hit.purchased = false;       // it is now a line you own: the meal plan's own sums leave it alone
+        hit.neededFor = (hit.neededFor || []).filter(function (x) { return x !== label; }).concat([label]);
+        combined++;
+      } else {
+        groceryList.push({ id: window.JarvisCore.uid("grocery"), name: n, category: guessCategory(n), quantity: amount, unit: unit, purchased: false, manual: true, excluded: false, userEdited: false, neededFor: [label], addedAt: Date.now() });
+        added++;
+      }
+      names.push(n);
+    });
+    if (!added && !combined) return { ok: true, added: 0, combined: 0, have: have, total: recipe.ingredients.length, names: [] };
+    if (!saveList()) { groceryList = prev; return { ok: false, error: REFUSED }; }
+    renderAll();
+    return { ok: true, added: added, combined: combined, have: have, total: recipe.ingredients.length, names: names };
+  }
   function removeListItem(id) {
     const prev = groceryList;
     if (!prev.some(function (it) { return it.id === id; })) return { ok: false, error: "That item isn't on the list any more." };
@@ -1136,7 +1172,7 @@
     api: {
       plan: function () { return copyOf(mealPlan); }, list: function () { return copyOf(groceryList); }, pantry: function () { return copyOf(pantry); }, prefs: function () { return copyOf(prefs); },
       units: UNIT_LIST.slice(), categories: CATEGORIES.slice(), formatQty: formatQty,
-      commitPlan: commitPlan, setPurchased: setPurchased, addItem: addListItem, removeItem: removeListItem, alreadyHave: haveListItem,
+      commitPlan: commitPlan, setPurchased: setPurchased, addItem: addListItem, addRecipe: addRecipeToList, removeItem: removeListItem, alreadyHave: haveListItem,
       setPantry: setPantryItem, removePantry: removePantryEntry, consume: consumeIngredients, refresh: function () { recomputeGroceryList(); renderAll(); }
     },
     init: init,

@@ -78,7 +78,7 @@
   function ingRowHtml(i, n) {
     const A = k.A(), v = function (x) { return x ? esc(x) : ""; };
     const linked = !!(i.label && i.amount && FLOW() && FLOW().linkNote(i));
-    return '<div class="mp-ing" data-est="' + (i.est ? 1 : 0) + '" data-fiber="' + (Number(i.fiber) || 0) + '"' + (linked ? ' data-link="' + esc(JSON.stringify({ foodId: i.foodId || "", label: i.label, amount: i.amount })) + '"' : '') + '>' +
+    return '<div class="mp-ing" data-est="' + (i.est ? 1 : 0) + '" data-fiber="' + (Number(i.fiber) || 0) + '"' + (i.note ? ' data-note="' + esc(i.note) + '"' : '') + (linked ? ' data-link="' + esc(JSON.stringify({ foodId: i.foodId || "", label: i.label, amount: i.amount })) + '"' : '') + '>' +
       '<div class="mp-ing-h"><span class="mp-ing-n">Ingredient ' + n + (i.est ? ' <em class="mp-est">estimated</em>' : '') + '</span><button type="button" class="btn-icon danger" data-sheet-act="rm-ing" aria-label="Remove ingredient ' + n + '">&times;</button></div>' +
       '<div class="form-row"><label>Name<input type="text" class="mp-i-name" maxlength="80" value="' + v(i.name) + '" list="mpFoodNames" autocomplete="off" placeholder="e.g. Ground turkey"></label></div>' +
       (linked ? '<p class="ff-link"><span>' + esc(FLOW().linkNote(i)) + '</span><button type="button" class="btn-icon" data-sheet-act="ing-amount">Change amount</button></p>' : '') +
@@ -92,7 +92,7 @@
   function readRows(root) {
     return Array.prototype.map.call(root.querySelectorAll(".mp-ing"), function (r) {
       const q = function (c) { return r.querySelector(c); };
-      const o = { name: q(".mp-i-name").value, quantity: q(".mp-i-qty").value, state: q(".mp-i-state").value, calories: q(".mp-i-cal").value, protein: q(".mp-i-pro").value, carbs: q(".mp-i-carb").value, fat: q(".mp-i-fat").value, fiber: r.getAttribute("data-fiber"), est: r.getAttribute("data-est") === "1" };
+      const o = { note: r.getAttribute("data-note") || "", name: q(".mp-i-name").value, quantity: q(".mp-i-qty").value, state: q(".mp-i-state").value, calories: q(".mp-i-cal").value, protein: q(".mp-i-pro").value, carbs: q(".mp-i-carb").value, fat: q(".mp-i-fat").value, fiber: r.getAttribute("data-fiber"), est: r.getAttribute("data-est") === "1" };
       // A linked row's numbers are worked out from its label and amount (exact), not read back from the rounded boxes.
       const link = linkOf(r);
       if (link && FAM()) {

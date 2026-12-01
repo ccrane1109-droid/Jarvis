@@ -30,10 +30,12 @@ test("what is typed into the amount box: numbers, fractions, units; a bare numbe
   assert.deepEqual(A.parseEntry("1/2", "serving"), { value: 0.5, unit: "serving" });
   assert.deepEqual(A.parseEntry("1 1/2", "serving"), { value: 1.5, unit: "serving" });
   assert.deepEqual(A.parseEntry("½", "serving"), { value: 0.5, unit: "serving" });
-  assert.deepEqual(A.parseEntry("1½ cup", "serving"), null, "a cup is never guessed at");
+  assert.deepEqual(A.parseEntry("1½ cup", "serving"), { value: 1.5, unit: "cup" }, "a cup is a volume: exact in millilitres, never turned into grams");
+  assert.deepEqual(A.parseEntry("2 tbsp"), { value: 2, unit: "tbsp" }); assert.deepEqual(A.parseEntry("1 tsp"), { value: 1, unit: "tsp" });
+  assert.deepEqual(A.parseEntry("1/2 tablespoon"), { value: 0.5, unit: "tbsp" }); assert.deepEqual(A.parseEntry("3 teaspoons"), { value: 3, unit: "tsp" });
   assert.deepEqual(A.parseEntry("150", "g"), { value: 150, unit: "g" }, "a bare number takes the chosen unit");
   assert.deepEqual(A.parseEntry("150"), { error: "unit" }, "and with no unit chosen it says so");
-  assert.equal(A.parseEntry("1 cup", "g"), null, "a word that is not a weight or volume is refused, not read as grams");
+  assert.equal(A.parseEntry("1 scoop", "g"), null, "a word that is not a weight or volume is refused, not read as grams");
   assert.equal(A.parseEntry(""), null);
   assert.equal(A.parseEntry("abc"), null);
   assert.equal(A.parseEntry("0", "g"), null, "nothing is not an amount");
@@ -94,13 +96,14 @@ test("amount to servings and back: grams, ounces, servings; grams and millilitre
   assert.equal(A.factorFor(g, { value: 0, unit: "g" }).reason, "amount");
   assert.equal(A.factorFor(g, { value: NaN, unit: "g" }).reason, "amount");
   assert.equal(A.factorFor(g, null).reason, "amount");
-  assert.equal(A.factorFor(g, { value: 5, unit: "cup" }).reason, "unit");
+  assert.equal(A.factorFor(g, { value: 5, unit: "cup" }).reason, "units", "a cup is a volume: a gram food has no density to turn it into grams");
+  assert.equal(A.factorFor(g, { value: 5, unit: "scoop" }).reason, "unit");
   assert.equal(A.factorFor(g, { value: 100000, unit: "g" }).reason, "range", "1,800 servings is a typing mistake");
   assert.equal(A.factorFor(g, { value: 0.01, unit: "g" }).reason, "range");
   assert.equal(A.factorFor(g, { value: 5000, unit: "g" }).unusual, true, "91 servings is allowed but flagged");
   assert.equal(A.factorFor(g, { value: 100, unit: "g" }).unusual, false);
-  assert.deepEqual(A.unitsFor(g), ["g", "oz", "serving"]);
-  assert.deepEqual(A.unitsFor(ml), ["ml", "floz", "serving"]);
+  assert.deepEqual(A.unitsFor(g), ["g", "oz", "lb", "serving"]);
+  assert.deepEqual(A.unitsFor(ml), ["ml", "floz", "cup", "tbsp", "tsp", "serving"]);
   assert.deepEqual(A.unitsFor(null), ["serving"]);
 });
 
@@ -110,7 +113,7 @@ test("equivalents and switching units carry the amount over without drifting", (
   assert.deepEqual(eq.map((e) => e.unit), ["serving", "g", "oz"]);
   assert.deepEqual([eq[0].value, eq[1].value], [2, 110]);
   close(eq[2].value, 110 / A.G_PER_OZ, 1e-5);
-  assert.deepEqual(A.equivalents(A.baseOf(juice()), 1).map((e) => e.unit), ["serving", "ml", "floz"]);
+  assert.deepEqual(A.equivalents(A.baseOf(juice()), 1).map((e) => e.unit), ["serving", "ml", "floz", "cup"]);
   assert.deepEqual(A.equivalents(null, 3), [{ unit: "serving", value: 3 }], "no baseline: servings only, nothing invented");
   assert.deepEqual(A.equivalents(g, 0), []);
   assert.deepEqual(A.convertEntry(g, { value: 110, unit: "g" }, "serving"), { value: 2, unit: "serving" });
@@ -176,7 +179,7 @@ test("portions: your default, else the last amount, else one serving; custom por
   assert.deepEqual([rm.portions.length, rm.defaultPortionId], [11, ""], "removing the default clears it");
   assert.equal(A.removePortion(many, "q4").defaultPortionId, "q3");
   // stored data is cleaned: bad entries dropped
-  assert.deepEqual(A.cleanPortions([{ id: "a", name: "Ok", unit: "g", value: 5 }, { id: "a", name: "Dup", unit: "g", value: 5 }, { id: "b", name: "", unit: "g", value: 5 }, { id: "c", name: "Bad", unit: "cup", value: 5 }, null, "x", { name: "No id", unit: "g", value: 1 }]), [{ id: "a", name: "Ok", unit: "g", value: 5 }]);
+  assert.deepEqual(A.cleanPortions([{ id: "a", name: "Ok", unit: "g", value: 5 }, { id: "a", name: "Dup", unit: "g", value: 5 }, { id: "b", name: "", unit: "g", value: 5 }, { id: "c", name: "Bad", unit: "scoop", value: 5 }, null, "x", { name: "No id", unit: "g", value: 1 }]), [{ id: "a", name: "Ok", unit: "g", value: 5 }]);
   assert.deepEqual(A.cleanPortions("nope"), []);
   assert.deepEqual(A.cleanEntry({ unit: "g", value: 12.5 }), { unit: "g", value: 12.5 });
   assert.equal(A.cleanEntry({ unit: "g", value: -1 }), null);
@@ -313,4 +316,28 @@ test("an ingredient made from a food in servings is told as the weight those ser
   assert.deepEqual(A.ingredientQuantities([bars], 3), [{ name: "Bars", whole: "3 servings", each: "1 serving" }], "no weight on the label: stays in servings");
   const drink = { name: "Drink", amount: { value: 2, unit: "serving" }, label: { serving: "1 cup (240 mL)", values: { calories: 100 } } };
   assert.deepEqual(A.ingredientQuantities([drink], 2), [{ name: "Drink", whole: "480 mL", each: "240 mL" }]);
+});
+
+test("cups, tablespoons and teaspoons are exact volumes for a millilitre food, and are refused for a gram food", () => {
+  const ml = A.baseOf(juice());                          // 1 serving = 240 mL
+  close(A.factorFor(ml, { value: 1, unit: "cup" }).factor, A.ML_PER_CUP / 240, 1e-9);
+  close(A.factorFor(ml, { value: 2, unit: "tbsp" }).factor, 2 * A.ML_PER_TBSP / 240, 1e-9);
+  close(A.factorFor(ml, { value: 3, unit: "tsp" }).factor, 3 * A.ML_PER_TSP / 240, 1e-9);
+  close(16 * A.ML_PER_TBSP, A.ML_PER_CUP, 1e-9); close(3 * A.ML_PER_TSP, A.ML_PER_TBSP, 1e-9); close(8 * A.ML_PER_FLOZ, A.ML_PER_CUP, 1e-9);
+  const c = A.compute(juice(), { value: 1, unit: "cup" });
+  assert.equal(c.ok, true);
+  close(c.exact.calories, 110 * A.ML_PER_CUP / 240, 1e-6); assert.equal(c.values.calories, 108, "shown rounded once");
+  assert.deepEqual(A.convertEntry(ml, { value: 240, unit: "ml" }, "cup").unit, "cup");
+  close(A.convertEntry(ml, { value: 240, unit: "ml" }, "cup").value, 240 / A.ML_PER_CUP, 1e-5);
+  assert.equal(A.convertEntry(A.baseOf(granola()), { value: 55, unit: "g" }, "cup"), null, "grams never become cups");
+  assert.equal(A.compute(granola(), { value: 1, unit: "cup" }).ok, false, "a gram food has no density, so a cup of it is not worked out");
+  assert.equal(A.describeEntry({ value: 2, unit: "tbsp" }), "2 tbsp");
+  assert.equal(A.unitAllowed(ml, "tsp"), true); assert.equal(A.unitAllowed(A.baseOf(granola()), "tsp"), false);
+});
+
+test("pounds are a weight for a gram food", () => {
+  const g = A.baseOf(granola());                         // 1 serving = 55 g
+  close(A.factorFor(g, { value: 1, unit: "lb" }).factor, A.G_PER_LB / 55, 1e-9);
+  assert.equal(A.equivalents(g, 10).some((e) => e.unit === "lb"), true, "550 g is over half a pound: pounds are shown");
+  assert.equal(A.equivalents(g, 2).some((e) => e.unit === "lb"), false, "110 g is not worth saying in pounds");
 });

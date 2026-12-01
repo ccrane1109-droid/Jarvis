@@ -126,7 +126,8 @@
   // What a saved food (or a logged entry) remembers beyond its numbers. All optional, so foods saved before this are unchanged.
   //   favorite, lastUsedAt, useCount      for the library (favorites, recently used)
   //   lastPortion, portions, defaultPortionId   the amounts you use: the last one, named ones, and which is offered first
-  //   source ("scan" | "manual"), needsCheck [fields]   where it came from, and numbers that were flagged and not confirmed
+  //   source ("scan" | "manual" | "typical"), needsCheck [fields]   where it came from, and numbers that were flagged and not confirmed
+  //   noNutrition (true when no numbers were entered), estimated (true when the numbers are typical values, not a label or typed)
   //   foodId, amount   on a logged entry: the saved food it came from and the amount you had ({ value, unit })
   function sanitizeFoodExtras(raw, item) {
     const FA = window.JarvisFoodAmount;
@@ -134,7 +135,9 @@
     if (typeof raw.lastUsedAt === "number" && isFinite(raw.lastUsedAt) && raw.lastUsedAt > 0) item.lastUsedAt = raw.lastUsedAt;
     if (typeof raw.useCount === "number" && isFinite(raw.useCount) && raw.useCount > 0) item.useCount = Math.floor(raw.useCount);
     if (typeof raw.updatedAt === "number" && isFinite(raw.updatedAt) && raw.updatedAt > 0) item.updatedAt = raw.updatedAt;
-    if (raw.source === "scan" || raw.source === "manual") item.source = raw.source;
+    if (raw.source === "scan" || raw.source === "manual" || raw.source === "typical") item.source = raw.source;
+    if (raw.noNutrition === true) item.noNutrition = true;      // no numbers were entered for it: shown as such, never guessed
+    if (raw.estimated === true) item.estimated = true;          // numbers filled from the typical-values list, not from a label or typed
     if (typeof raw.foodId === "string" && raw.foodId) item.foodId = raw.foodId.slice(0, 60);
     if (Array.isArray(raw.needsCheck)) {
       const known = MACRO_FIELDS.concat(MICRO_FIELDS);
@@ -159,7 +162,7 @@
     const item = {
       id: raw.id || core.uid("food"),
       name: String(raw.name || "").slice(0, 80),
-      serving: String(raw.serving || "").slice(0, 40),
+      serving: String(raw.serving || "").slice(0, 60),     // as long as a label's own serving text (60), so a food and its label never disagree
       isFruitVeg: !!raw.isFruitVeg,
       createdAt: raw.createdAt || Date.now()
     };
@@ -1040,16 +1043,18 @@
 
   function resetFoodForm() {
     foodFormEditId = null;
-    ["foodName", "foodServing", "foodCalories", "foodProtein", "foodCarbs", "foodFat", "foodFiber",
+    ["foodName", "foodAmount", "foodCalories", "foodProtein", "foodCarbs", "foodFat", "foodFiber",
       "foodSodium", "foodCalcium", "foodIron", "foodPotassium", "foodVitaminC", "foodVitaminD"].forEach(function (id) {
       const el = $(id); if (el) el.value = "";
     });
     $("foodIsFruitVeg").checked = false;
     $("foodNameMatchHint").classList.add("hidden");
+    if (window.JarvisFoodCreate && window.JarvisFoodCreate.reset) window.JarvisFoodCreate.reset();
     renderFoodForm();
   }
 
   function handleFoodFormSubmit(e) {
+    if (window.JarvisFoodCreate && window.JarvisFoodCreate.submit) { e.preventDefault(); window.JarvisFoodCreate.submit(); return; }
     e.preventDefault();
     const core = window.JarvisCore;
     const name = $("foodName").value.trim();
@@ -1059,7 +1064,7 @@
 
     const raw = {
       name: name,
-      serving: $("foodServing").value.trim(),
+      serving: $("foodServing") ? $("foodServing").value.trim() : "",
       calories: calories, protein: $("foodProtein").value, carbs: $("foodCarbs").value,
       fat: $("foodFat").value, fiber: $("foodFiber").value,
       sodium: $("foodSodium").value, calcium: $("foodCalcium").value, iron: $("foodIron").value,
@@ -1139,9 +1144,9 @@
         '<div class="food-item-main">' +
           '<div class="food-item-title-row">' +
             '<span class="food-item-title">' + core.escapeHtml(item.name) + fvTag + '</span>' +
-            '<span class="food-item-cal">' + Math.round(item.calories) + ' cal</span>' +
+            '<span class="food-item-cal">' + (item.noNutrition ? 'no nutrition' : Math.round(item.calories) + ' cal') + '</span>' +
           '</div>' +
-          '<div class="food-item-meta">' + core.escapeHtml(item.serving || "1 serving") + ' &middot; P ' + item.protein + 'g &middot; C ' + item.carbs + 'g &middot; F ' + item.fat + 'g &middot; Fiber ' + item.fiber + 'g</div>' +
+          '<div class="food-item-meta">' + core.escapeHtml(item.serving || "1 serving") + (item.noNutrition ? ' &middot; nutrition not entered' : ' &middot; P ' + item.protein + 'g &middot; C ' + item.carbs + 'g &middot; F ' + item.fat + 'g &middot; Fiber ' + item.fiber + 'g' + (item.estimated ? ' &middot; estimated' : '')) + '</div>' +
         '</div>' +
         '<div class="food-item-menu-wrap">' +
           '<button type="button" class="food-item-menu-btn" data-meal="' + meal + '" data-id="' + core.escapeHtml(item.id) + '" aria-label="Food options">&#8942;</button>' +
@@ -1266,13 +1271,14 @@
       foodFormEditId = { meal: meal, id: id };
       $("foodFormMealSelect").value = meal;
       $("foodName").value = item.name;
-      $("foodServing").value = item.serving;
-      MACRO_FIELDS.forEach(function (f) { $("food" + capitalize(f)).value = item[f]; });
+      MACRO_FIELDS.forEach(function (f) { $("food" + capitalize(f)).value = item.noNutrition ? "" : item[f]; });
       MICRO_FIELDS.forEach(function (f) {
         const el = $("food" + capitalize(f));
         if (el) el.value = item[f] !== undefined ? item[f] : "";
       });
       $("foodIsFruitVeg").checked = !!item.isFruitVeg;
+      if (window.JarvisFoodCreate && window.JarvisFoodCreate.beginEdit) window.JarvisFoodCreate.beginEdit(item, meal, id);
+      else if ($("foodServing")) $("foodServing").value = item.serving;
       renderFoodForm();
       renderFoodLog();
       return;
@@ -1425,7 +1431,7 @@
   function savedFoodLine(f) {
     const FA = window.JarvisFoodAmount, v = FA ? FA.valuesOf(f) : f;
     const num = function (k) { return Math.round((v[k] || 0) * 10) / 10; };
-    return { per: (f.label && f.label.serving) || f.serving || "1 serving", macros: Math.round(v.calories || 0) + " cal · P " + num("protein") + "g · C " + num("carbs") + "g · F " + num("fat") + "g" };
+    return { per: (f.label && f.label.serving) || f.serving || "1 serving", macros: f.noNutrition ? "No nutrition entered" : Math.round(v.calories || 0) + " cal · P " + num("protein") + "g · C " + num("carbs") + "g · F " + num("fat") + "g" + (f.estimated ? " · estimated" : "") };
   }
 
   function savedFoodMatches(f, q) {
@@ -1844,11 +1850,34 @@
     MACRO_FIELDS.concat(MICRO_FIELDS).forEach(function (f) {
       if (isNonNegativeNumber(match[f])) $("food" + capitalize(f)).value = match[f];
     });
-    const servingInput = $("foodServing");
-    if (match.serving && servingInput && !servingInput.value.trim()) servingInput.value = match.serving;
+    if (window.JarvisFoodCreate && window.JarvisFoodCreate.useSaved) window.JarvisFoodCreate.useSaved(match);
+    else { const servingInput = $("foodServing"); if (match.serving && servingInput && !servingInput.value.trim()) servingInput.value = match.serving; }
     $("foodNameMatchHint").classList.add("hidden");
     window.JarvisCore.showToast('Filled in nutrients saved for "' + match.name + '".');
   }
+
+  // What is typed in the Foods > Recipe form is kept (this device only) until the recipe is saved or the form is cancelled, so a refresh,
+  // a call, or the browser reloading the page doesn't lose the ingredients and their quantities.
+  function recipeDraftSave() {
+    const D = window.JarvisFoodDrafts;
+    if (!D || recipeBuilder.editId) return;
+    const name = ($("recipeName") || {}).value || "", steps = ($("recipeInstructions") || {}).value || "";
+    const rows = recipeBuilder.ingredients.map(function (i) { const o = { name: i.name || "", quantity: i.quantity || "", calories: i.calories || "", protein: i.protein || "", carbs: i.carbs || "", fat: i.fat || "", fiber: i.fiber || "" }; if (i.est) o.est = true; if (i.state) o.state = i.state; return o; });
+    const any = name.trim() || steps.trim() || rows.some(function (r) { return r.name.trim() || String(r.quantity).trim() || r.calories || r.protein || r.carbs || r.fat; });
+    if (!any) { D.clear("recipeForm"); return; }
+    D.save("recipeForm", { name: name, servings: ($("recipeServings") || {}).value || "1", instructions: steps, ingredients: rows });
+  }
+  function recipeDraftRestore() {
+    const D = window.JarvisFoodDrafts, d = D && D.load("recipeForm");
+    if (!d || recipeBuilder.editId || !Array.isArray(d.ingredients) || !d.ingredients.length) return false;
+    recipeBuilder = { editId: null, ingredients: d.ingredients.slice(0, 80).map(function (i) { return Object.assign({ name: "", quantity: "", calories: "", protein: "", carbs: "", fat: "", fiber: "" }, i); }) };
+    $("recipeName").value = String(d.name || "").slice(0, 70);
+    $("recipeInstructions").value = String(d.instructions || "");
+    $("recipeServings").value = String(d.servings || "1");
+    renderIngredientRows();
+    return true;
+  }
+  function cancelRecipeForm() { if (window.JarvisFoodDrafts) window.JarvisFoodDrafts.clear("recipeForm"); resetRecipeForm(); }
 
   function resetRecipeForm() {
     recipeBuilder = { editId: null, ingredients: [{ name: "", quantity: "", calories: "", protein: "", carbs: "", fat: "", fiber: "" }] };
@@ -1869,9 +1898,12 @@
     const name = $("recipeName").value.trim();
     const servings = Number($("recipeServings").value);
     if (!name) { core.showToast("Give the recipe a name."); return; }
-    if (!core.isPositiveNumber(servings)) { core.showToast("Servings must be a positive number."); return; }
+    if (!core.isPositiveNumber(servings) || Math.round(servings) < 1) { core.showToast("Servings must be a whole number, 1 or more."); return; }
+    // a row with an amount or numbers but no name would be dropped without a word: say so instead
+    const nameless = recipeBuilder.ingredients.filter(function (ing) { return !String(ing.name || "").trim() && (String(ing.quantity || "").trim() || Number(ing.calories) || Number(ing.protein) || Number(ing.carbs) || Number(ing.fat)); });
+    if (nameless.length) { core.showToast("Give each ingredient a name, or remove the row (" + nameless.length + " ha" + (nameless.length === 1 ? "s" : "ve") + " an amount but no name)."); return; }
     const cleanIngredients = recipeBuilder.ingredients
-      .filter(function (ing) { return ing.name.trim(); })
+      .filter(function (ing) { return String(ing.name || "").trim(); })
       .map(function (ing) {
         const clean = {
           name: ing.name.trim(), quantity: (ing.quantity || "").trim(),
@@ -1897,16 +1929,18 @@
     const recipe = Object.assign({}, prevRecipe || {}, {
       id: recipeBuilder.editId || core.uid("recipe"),
       name: name, instructions: $("recipeInstructions").value.trim(),
-      servings: Math.round(servings), ingredients: cleanIngredients,
+      servings: Math.max(1, Math.round(servings)), ingredients: cleanIngredients,
       createdAt: prevRecipe ? prevRecipe.createdAt || Date.now() : Date.now(), updatedAt: Date.now()
     });
+    const before = recipes.slice();
     if (recipeBuilder.editId) {
       const idx = recipes.findIndex(function (r) { return r.id === recipeBuilder.editId; });
       if (idx !== -1) recipes[idx] = recipe;
     } else {
       recipes.push(recipe);
     }
-    saveRecipes();
+    if (!saveRecipes()) { recipes = before; core.showToast(REFUSED); return; }      // nothing is reported as saved unless the browser kept it
+    if (window.JarvisFoodDrafts) window.JarvisFoodDrafts.clear("recipeForm");
     resetRecipeForm();
     renderRecipes();
     core.showToast("Recipe saved.");
@@ -2277,6 +2311,7 @@
         if (key === "scan") { startFlow({ mode: "save", start: "scan" }); return; }
         if (key === "saved") { window._savedFoodEditId = null; renderSavedFoodForm(); }
         showFoodForm(key);
+        if (key === "recipe" && recipeDraftRestore()) window.JarvisCore.showToast("Picked up where you left off.");
         const el = $(key === "saved" ? "savedFoodName" : "recipeName");
         if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
       }
@@ -2399,6 +2434,8 @@
   }
 
   function renderModalRecipesList() {
+    // the Recipe tab draws its own list (with Edit, Duplicate, Meal prep, Grocery list) when js/recipe-import-ui.js is there
+    if (window.JarvisRecipeUI && window.JarvisRecipeUI.renderList) { window.JarvisRecipeUI.renderList($("modalRecipesList"), getRecipesCopy()); return; }
     $("modalRecipesList").innerHTML = recipes.length
       ? recipes.map(function (r) {
           const result = computeRecipeTotals(r.ingredients);
@@ -2592,6 +2629,8 @@
     const isRecipe = food.source === "recipe";
     const serving = isRecipe ? FA.describeEntry(entry) : c.serving;
     const raw = Object.assign({ name: isRecipe ? food.name + " (" + serving + ")" : food.name, serving: serving, isFruitVeg: !!food.isFruitVeg }, c.values);
+    if (!isRecipe && food.noNutrition === true) raw.noNutrition = true;
+    if (!isRecipe && food.estimated === true) raw.estimated = true;
     if (!isRecipe) {
       // The logged line keeps the label it was worked out from and the amount, so its amount can be changed later without a rescan.
       raw.label = food.label || { serving: food.serving || "1 serving", values: FA.valuesOf(food) };
@@ -2652,6 +2691,100 @@
     if (!saveSavedFoods()) { savedFoods = prev; return { ok: false, error: REFUSED }; }
     renderSavedFoods();
     return { ok: true, existed: false };
+  }
+
+  /* ---------------- the Create tab (js/food-create-ui.js draws it; this stores what it makes) ---------------- */
+
+  // What the type-ahead search looks through: your saved foods, what you logged lately, your recipes (one serving). The typical-values list is
+  // read by the search itself. Nothing here is copied anywhere.
+  function searchSources() {
+    const FA = window.JarvisFoodAmount;
+    return {
+      saved: savedFoods.filter(function (f) { return f && typeof f.name === "string"; }).map(function (f) {
+        return { id: f.id, name: f.name, serving: (f.label && f.label.serving) || f.serving || "", calories: FA ? FA.valuesOf(f).calories : f.calories, noNutrition: !!f.noNutrition, favorite: !!f.favorite };
+      }),
+      recent: getRecentFoods(40).map(function (it) { return { id: it.id, name: it.name, serving: it.serving, calories: it.calories }; }),
+      recipes: recipes.filter(function (r) { return r && r.name; }).map(function (r) {
+        const per = FA ? FA.perPortion(FA.recipeExact(r.ingredients).totals, r.servings) : null;
+        return { id: r.id, name: r.name, servings: r.servings, calories: per ? per.calories : 0 };
+      })
+    };
+  }
+
+  // A saved food with no numbers at all ("I know the food and how much, not its nutrition"). The same name and serving is not saved twice.
+  function saveNoNutritionFood(name, serving, isFruitVeg) {
+    const same = savedFoods.find(function (f) { return String(f.name).trim().toLowerCase() === name.toLowerCase() && String(f.serving || "").trim().toLowerCase() === serving.toLowerCase(); });
+    if (same) return { ok: true, existed: true, food: copyOf(same) };
+    const item = sanitizeFoodItem({ name: name, serving: serving, isFruitVeg: !!isFruitVeg, noNutrition: true, source: "manual", updatedAt: Date.now() });
+    const prev = savedFoods;
+    savedFoods = savedFoods.concat([item]);
+    if (!saveSavedFoods()) { savedFoods = prev; return { ok: false, error: REFUSED }; }
+    renderSavedFoods();
+    return { ok: true, existed: false, created: true, food: copyOf(item) };
+  }
+
+  // One food made in the Create tab. Nutrition is optional: with no numbers the line says "no nutrition entered" and counts for nothing.
+  // spec { name, meal, serving, label? (the amount as a label: { serving, size?, values }), values { calories.. }, isFruitVeg, estimated, save, edit: { meal, id } | null }
+  // -> { ok, item, saved: { created, updated, existed, food } | null, message } | { ok: false, error }
+  function createFood(spec) {
+    const core = window.JarvisCore, FA = window.JarvisFoodAmount, sp = spec || {};
+    const name = String(sp.name || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!name) return { ok: false, error: "Give the food a name." };
+    if (MEALS.indexOf(sp.meal) === -1) return { ok: false, error: "Pick a meal." };
+    const serving = String(sp.serving || "").replace(/\s+/g, " ").trim().slice(0, 60) || "1 serving";
+    const values = {};
+    MACRO_FIELDS.concat(MICRO_FIELDS).forEach(function (f) {
+      const v = sp.values ? sp.values[f] : undefined;
+      if (v === "" || v === null || v === undefined || !isNonNegativeNumber(v)) return;
+      values[f] = Number(v);
+    });
+    const hasNumbers = Object.keys(values).length > 0;
+    const label = hasNumbers ? sanitizeLabel(Object.assign({ serving: serving }, sp.label || {}, { values: values })) : null;
+    if (hasNumbers && !label) return { ok: false, error: "Those numbers can't be saved. Check them." };
+    const raw = { name: name, serving: serving, isFruitVeg: !!sp.isFruitVeg, source: sp.estimated ? "typical" : "manual" };
+    MACRO_FIELDS.concat(MICRO_FIELDS).forEach(function (f) { if (values[f] !== undefined) raw[f] = values[f]; });
+    if (!hasNumbers) raw.noNutrition = true;
+    if (sp.estimated && hasNumbers) raw.estimated = true;
+    if (label) { raw.label = label; raw.amount = { value: 1, unit: "serving" }; }
+
+    // keep it for next time: a food with numbers keeps them as its label (so other amounts can be logged later); one without keeps just its name and amount
+    let saved = null;
+    if (sp.save && !sp.edit) {
+      if (label && FA) {
+        const r = saveScannedFood({ name: name, label: label, isFruitVeg: !!sp.isFruitVeg, source: "manual", needsCheck: [] });
+        if (!r.ok) return { ok: false, error: r.error };
+        if (sp.estimated) updateSavedFood(r.food.id, { estimated: true });
+        saved = { created: !!r.created, updated: !r.created && !!r.changed, existed: !r.created && !r.changed, food: r.food };
+      } else {
+        const r = saveNoNutritionFood(name, serving, !!sp.isFruitVeg);
+        if (!r.ok) return { ok: false, error: r.error };
+        saved = { created: !!r.created, updated: false, existed: !!r.existed, food: r.food };
+      }
+      if (saved.food && saved.food.id) raw.foodId = saved.food.id;
+    }
+
+    const today = core.todayISODate(), day = getDay(today);
+    let item;
+    if (sp.edit) {
+      const oldMeal = sp.edit.meal, list = day.meals[oldMeal] || [];
+      const idx = list.findIndex(function (it) { return it.id === sp.edit.id; });
+      if (idx === -1) return { ok: false, error: "That line isn't in the log any more." };
+      const old = list[idx];
+      raw.id = old.id; raw.createdAt = old.createdAt;
+      keepSourceIfUntouched(old, raw);          // the label, amount and saved food stay only while its serving and numbers are untouched
+      item = sanitizeFoodItem(raw);
+      day.meals[oldMeal] = list.filter(function (it) { return it.id !== old.id; });
+      day.meals[sp.meal].push(item);
+      if (!saveLog()) { day.meals[sp.meal].pop(); day.meals[oldMeal] = list; return { ok: false, error: REFUSED }; }
+    } else {
+      item = sanitizeFoodItem(raw);
+      day.meals[sp.meal].push(item);
+      if (!saveLog()) { day.meals[sp.meal].pop(); return { ok: false, error: REFUSED }; }
+      if (window.JarvisGroceries && typeof window.JarvisGroceries.onSimpleFoodLogged === "function") window.JarvisGroceries.onSimpleFoodLogged(name, serving);
+    }
+    renderFoodLog();
+    renderDashboard();
+    return { ok: true, item: copyOf(item), saved: saved, message: (sp.edit ? 'Saved "' : 'Added "') + name + '" ' + (sp.edit ? "changes." : "to " + MEAL_LABELS[sp.meal] + ".") };
   }
 
   /* ---------------- boot ---------------- */
@@ -2784,10 +2917,12 @@
     $("recipeFromFoodBtn").addEventListener("click", handleRecipeFromFood);
     $("recipeServings").addEventListener("input", renderRecipeSummary);
     $("recipeIngredientRows").addEventListener("input", handleIngredientRowsInput);
+    $("recipeForm").addEventListener("input", recipeDraftSave);
+    $("recipeIngredientRows").addEventListener("click", function () { window.setTimeout(recipeDraftSave, 0); });
     $("recipeIngredientRows").addEventListener("click", handleIngredientRowsClick);
     $("recipeAiCalculateBtn").addEventListener("click", handleCalculateNutritionWithAI);
     $("recipeGoToAiConnectionsBtn").addEventListener("click", handleGoToAiConnections);
-    $("recipeCancelBtn").addEventListener("click", resetRecipeForm);
+    $("recipeCancelBtn").addEventListener("click", cancelRecipeForm);
     $("recipesList").addEventListener("click", handleRecipesListClick);
 
     $("historyDateList").addEventListener("click", handleHistoryDateListClick);
@@ -2907,7 +3042,9 @@
       findSavedByName: function (name) { const n = String(name || "").trim().toLowerCase(); const f = n ? savedFoods.find(function (x) { return String(x.name).trim().toLowerCase() === n; }) : null; return f ? copyOf(f) : null; },
       searchSaved: function (q) { const x = String(q || "").trim().toLowerCase(); return savedFoods.filter(function (f) { return f && typeof f.name === "string" && savedFoodMatches(f, x); }).map(copyOf); }
     },
-    openAddFood: openAddFoodModal,
+    // The Create tab (js/food-create-ui.js): what the search looks through, making a food, opening a found food in the food sheet.
+    create: { sources: searchSources, create: createFood, openFlow: openFlowFor, findSaved: function (name) { const n = String(name || "").trim().toLowerCase(); const f = n ? savedFoods.find(function (x) { return String(x.name).trim().toLowerCase() === n; }) : null; return f ? copyOf(f) : null; } },
+    openAddFood: openAddFoodModal, closeAddFood: closeAddFoodModal,
     log: { totals: dayTotalsFor, targets: getTargets, add: logMealItem, remove: removeMealItem, has: hasMealItem }
   };
 })();

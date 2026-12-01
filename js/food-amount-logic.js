@@ -24,6 +24,8 @@
   "use strict";
 
   const G_PER_OZ = 28.349523125, G_PER_LB = 453.59237, ML_PER_FLOZ = 29.5735295625;
+  // US customary kitchen volumes, exact in millilitres (1 cup = 8 fl oz, 1 tbsp = 1/16 cup, 1 tsp = 1/3 tbsp).
+  const ML_PER_CUP = 236.5882365, ML_PER_TBSP = 14.78676478125, ML_PER_TSP = 4.92892159375;
   // kind: what the unit measures. per: how many grams / millilitres / servings one of it is.
   const UNITS = {
     g: { kind: "mass", per: 1, label: "g", long: "grams" },
@@ -33,6 +35,9 @@
     ml: { kind: "volume", per: 1, label: "mL", long: "millilitres" },
     l: { kind: "volume", per: 1000, label: "L", long: "litres" },
     floz: { kind: "volume", per: ML_PER_FLOZ, label: "fl oz", long: "fluid ounces" },
+    cup: { kind: "volume", per: ML_PER_CUP, label: "cup", long: "cups" },
+    tbsp: { kind: "volume", per: ML_PER_TBSP, label: "tbsp", long: "tablespoons" },
+    tsp: { kind: "volume", per: ML_PER_TSP, label: "tsp", long: "teaspoons" },
     serving: { kind: "serving", per: 1, label: "serving", long: "servings" }
   };
   const MACROS = ["calories", "protein", "carbs", "fat", "fiber"];
@@ -54,6 +59,7 @@
     [/^(?:fl\.?\s*oz|floz|fluid\s*ounces?)$/i, "floz"], [/^(?:oz|ounces?)$/i, "oz"], [/^(?:lbs?|pounds?)$/i, "lb"],
     [/^(?:kg|kilograms?|kilos?)$/i, "kg"], [/^(?:g|gm|gms|grams?)$/i, "g"],
     [/^(?:ml|millilit(?:er|re)s?)$/i, "ml"], [/^(?:l|lit(?:er|re)s?)$/i, "l"],
+    [/^(?:cups?|c)$/i, "cup"], [/^(?:tbsps?|tbs|tbl|tablespoons?)$/i, "tbsp"], [/^(?:tsps?|teaspoons?)$/i, "tsp"],
     [/^(?:x|servings?|svgs?|srvs?|portions?)$/i, "serving"]
   ];
   const FRACTIONS = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125 };
@@ -171,7 +177,7 @@
   // Which units can be used for this food, in the order to show them.
   function unitsFor(base) {
     if (!base) return ["serving"];
-    return base.unit === "g" ? ["g", "oz", "serving"] : ["ml", "floz", "serving"];
+    return base.unit === "g" ? ["g", "oz", "lb", "serving"] : ["ml", "floz", "cup", "tbsp", "tsp", "serving"];
   }
 
   // What an amount is in every other unit this food allows: [{ unit, value }], servings first.
@@ -180,8 +186,8 @@
     const out = [{ unit: "serving", value: clean(factor) }];
     if (base) {
       const amount = factor * base.value;
-      if (base.unit === "g") { out.push({ unit: "g", value: clean(amount) }); out.push({ unit: "oz", value: clean(amount / G_PER_OZ) }); }
-      else { out.push({ unit: "ml", value: clean(amount) }); out.push({ unit: "floz", value: clean(amount / ML_PER_FLOZ) }); }
+      if (base.unit === "g") { out.push({ unit: "g", value: clean(amount) }); out.push({ unit: "oz", value: clean(amount / G_PER_OZ) }); if (amount >= G_PER_LB / 2) out.push({ unit: "lb", value: clean(amount / G_PER_LB) }); }
+      else { out.push({ unit: "ml", value: clean(amount) }); out.push({ unit: "floz", value: clean(amount / ML_PER_FLOZ) }); out.push({ unit: "cup", value: clean(amount / ML_PER_CUP) }); }
     }
     return out;
   }
@@ -446,7 +452,7 @@
 
   return {
     UNITS: UNITS, MACROS: MACROS, MICROS: MICROS, ALL_FIELDS: ALL_FIELDS, MAIN: MAIN, NAMES: NAMES, DECIMALS: DECIMALS, MAX_PORTIONS: MAX_PORTIONS,
-    G_PER_OZ: G_PER_OZ, ML_PER_FLOZ: ML_PER_FLOZ,
+    G_PER_OZ: G_PER_OZ, G_PER_LB: G_PER_LB, ML_PER_FLOZ: ML_PER_FLOZ, ML_PER_CUP: ML_PER_CUP, ML_PER_TBSP: ML_PER_TBSP, ML_PER_TSP: ML_PER_TSP,
     parseEntry: parseEntry, describeEntry: describeEntry, unitLabel: unitLabel, unitFromWord: unitFromWord,
     baseOf: baseOf, valuesOf: valuesOf, validSize: validSize, factorFor: factorFor, unitsFor: unitsFor, equivalents: equivalents, convertEntry: convertEntry,
     scaleExact: scaleExact, scaleRounded: scaleRounded, cleanEntry: cleanEntry, cleanPortions: cleanPortions, suggestEntry: suggestEntry, afterUse: afterUse,

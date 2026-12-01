@@ -2906,13 +2906,14 @@ npx firebase-tools deploy --only firestore:rules</pre>
   </div>
 </div>
 
-<div class="modal-overlay hidden sheet-overlay" id="addFoodModal" role="dialog" aria-modal="true" aria-labelledby="addFoodModalTitle">
-  <div class="modal-box sheet-box">
+<div class="modal-overlay hidden sheet-overlay kb-fit" id="addFoodModal" role="dialog" aria-modal="true" aria-labelledby="addFoodModalTitle">
+  <div class="modal-box sheet-box fc-sheet">
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="card-title-row">
       <h2 id="addFoodModalTitle">Add Food</h2>
       <button type="button" class="btn-icon" id="addFoodModalCloseBtn" aria-label="Close">&times;</button>
     </div>
+    <div class="sheet-scroll" id="addFoodScroll" tabindex="-1">
     <button type="button" class="btn btn-primary ff-scanbtn" id="addFoodScanBtn">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 8.5A1.5 1.5 0 015.5 7h2l1.2-2h6.6l1.2 2h2A1.5 1.5 0 0120 8.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 17.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
       <span>Scan a label</span>
@@ -2937,7 +2938,18 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
     <div class="sheet-panel hidden" id="addFoodPanelCreate">
       <h3 class="checklist-title" id="foodFormTitle">Add Food</h3>
-      <form id="foodForm" class="stacked-form" novalidate>
+      <p class="field-hint fc-draft hidden" id="foodDraftNote" role="status">Picked up where you left off. <button type="button" class="btn-icon" id="foodDraftClear">Start over</button></p>
+      <form id="foodForm" class="stacked-form fc-form" novalidate>
+        <div class="form-row fc-search">
+          <label for="foodName">Food name</label>
+          <input type="text" id="foodName" maxlength="80" autocomplete="off" autocapitalize="sentences" placeholder="Start typing a food, like chicken or oats" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="foodSuggest" aria-describedby="foodSearchHint">
+          <ul id="foodSuggest" class="fc-suggest hidden" role="listbox" aria-label="Matching foods"></ul>
+          <p class="field-hint" id="foodSearchHint" role="status">Matches your saved foods, recent foods, recipes and a small list of typical foods appear as you type.</p>
+        </div>
+        <div class="field-hint hidden" id="foodNameMatchHint">
+          <span id="foodNameMatchText"></span>
+          <button type="button" class="btn-icon" id="foodNameMatchUseBtn">Use Saved Nutrients</button>
+        </div>
         <div class="form-row two-col">
           <div>
             <label for="foodFormMealSelect">Meal</label>
@@ -2948,99 +2960,131 @@ npx firebase-tools deploy --only firestore:rules</pre>
               <option value="snacks">Snacks</option>
             </select>
           </div>
-          <div>
-            <label for="foodServing">Serving amount</label>
-            <input type="text" id="foodServing" placeholder="e.g. 1 cup">
-          </div>
-        </div>
-        <div class="form-row">
-          <label for="foodName">Food name</label>
-          <input type="text" id="foodName" maxlength="80" placeholder="e.g. Grilled chicken breast">
-        </div>
-        <div class="field-hint hidden" id="foodNameMatchHint">
-          <span id="foodNameMatchText"></span>
-          <button type="button" class="btn-icon" id="foodNameMatchUseBtn">Use Saved Nutrients</button>
-        </div>
-        <div class="form-row two-col">
-          <div>
-            <label for="foodCalories">Calories</label>
-            <input type="number" id="foodCalories" min="0" step="1" placeholder="e.g. 250">
-          </div>
-          <div>
-            <label for="foodProtein">Protein (g)</label>
-            <input type="number" id="foodProtein" min="0" step="0.1" placeholder="e.g. 40">
-          </div>
-        </div>
-        <div class="form-row two-col">
-          <div>
-            <label for="foodCarbs">Carbohydrates (g)</label>
-            <input type="number" id="foodCarbs" min="0" step="0.1" placeholder="e.g. 0">
-          </div>
-          <div>
-            <label for="foodFat">Fat (g)</label>
-            <input type="number" id="foodFat" min="0" step="0.1" placeholder="e.g. 6">
-          </div>
-        </div>
-        <div class="form-row">
-          <label for="foodFiber">Fiber (g)</label>
-          <input type="number" id="foodFiber" min="0" step="0.1" placeholder="e.g. 0">
-        </div>
-        <div class="checklist-item">
-          <input type="checkbox" id="foodIsFruitVeg">
-          <label for="foodIsFruitVeg">This counts as a fruit or vegetable serving</label>
-        </div>
-        <details class="collapsible-section">
-          <summary>More Nutrition Information</summary>
-          <div class="collapsible-body">
-            <p class="field-hint">Leave any of these blank if you don't know them — they're only counted when entered, never guessed.</p>
-            <div class="form-row two-col">
-              <div>
-                <label for="foodSodium">Sodium (mg)</label>
-                <input type="number" id="foodSodium" min="0" step="1">
-              </div>
-              <div>
-                <label for="foodCalcium">Calcium (mg)</label>
-                <input type="number" id="foodCalcium" min="0" step="1">
-              </div>
-            </div>
-            <div class="form-row two-col">
-              <div>
-                <label for="foodIron">Iron (mg)</label>
-                <input type="number" id="foodIron" min="0" step="0.1">
-              </div>
-              <div>
-                <label for="foodPotassium">Potassium (mg)</label>
-                <input type="number" id="foodPotassium" min="0" step="1">
-              </div>
-            </div>
-            <div class="form-row two-col">
-              <div>
-                <label for="foodVitaminC">Vitamin C (mg)</label>
-                <input type="number" id="foodVitaminC" min="0" step="0.1">
-              </div>
-              <div>
-                <label for="foodVitaminD">Vitamin D (mcg)</label>
-                <input type="number" id="foodVitaminD" min="0" step="0.1">
-              </div>
+          <div class="fc-amount">
+            <label for="foodAmount">How much</label>
+            <div class="fc-amount-row">
+              <input type="text" id="foodAmount" inputmode="decimal" autocomplete="off" placeholder="e.g. 1" aria-describedby="foodAmountHint">
+              <select id="foodUnit" aria-label="Unit">
+                <optgroup label="Weight"><option value="g">g</option><option value="oz">oz</option><option value="lb">lb</option><option value="kg">kg</option></optgroup>
+                <optgroup label="Volume"><option value="ml">mL</option><option value="floz">fl oz</option><option value="cup">cup</option><option value="tbsp">tbsp</option><option value="tsp">tsp</option><option value="l">L</option></optgroup>
+                <optgroup label="Count"><option value="serving" selected>serving</option><option value="piece">piece</option><option value="slice">slice</option></optgroup>
+              </select>
             </div>
           </div>
-        </details>
-        <div class="form-actions sheet-sticky-actions">
-          <button type="submit" class="btn btn-primary" id="foodFormSubmitBtn">Add to Log</button>
-          <button type="button" class="btn btn-secondary hidden" id="foodFormCancelBtn">Cancel</button>
         </div>
+        <p class="field-hint" id="foodAmountHint">The nutrition below is for this amount. Pick any unit; weights and volumes convert exactly.</p>
+        <fieldset class="fc-nutrition">
+          <legend>Nutrition for this amount <span class="fc-optional">optional</span></legend>
+          <p class="field-hint" id="foodNutritionHint">Leave these empty if you don't know them. The food is still logged and marked “no nutrition entered”; nothing is guessed.</p>
+          <div class="fc-typical hidden" id="foodTypicalBox">
+            <button type="button" class="btn btn-secondary" id="foodTypicalBtn">Fill in typical values (estimated)</button>
+            <p class="field-hint" id="foodTypicalNote" role="status"></p>
+          </div>
+          <div class="form-row two-col">
+            <div>
+              <label for="foodCalories">Calories</label>
+              <input type="number" id="foodCalories" min="0" step="1" inputmode="decimal" placeholder="e.g. 250">
+            </div>
+            <div>
+              <label for="foodProtein">Protein (g)</label>
+              <input type="number" id="foodProtein" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 40">
+            </div>
+          </div>
+          <div class="form-row two-col">
+            <div>
+              <label for="foodCarbs">Carbohydrates (g)</label>
+              <input type="number" id="foodCarbs" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 0">
+            </div>
+            <div>
+              <label for="foodFat">Fat (g)</label>
+              <input type="number" id="foodFat" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 6">
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="foodFiber">Fiber (g)</label>
+            <input type="number" id="foodFiber" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 0">
+          </div>
+          <div class="checklist-item">
+            <input type="checkbox" id="foodIsFruitVeg">
+            <label for="foodIsFruitVeg">This counts as a fruit or vegetable serving</label>
+          </div>
+          <details class="collapsible-section">
+            <summary>More Nutrition Information</summary>
+            <div class="collapsible-body">
+              <p class="field-hint">Leave any of these blank if you don't know them — they're only counted when entered, never guessed.</p>
+              <div class="form-row two-col">
+                <div>
+                  <label for="foodSodium">Sodium (mg)</label>
+                  <input type="number" id="foodSodium" min="0" step="1" inputmode="decimal">
+                </div>
+                <div>
+                  <label for="foodCalcium">Calcium (mg)</label>
+                  <input type="number" id="foodCalcium" min="0" step="1" inputmode="decimal">
+                </div>
+              </div>
+              <div class="form-row two-col">
+                <div>
+                  <label for="foodIron">Iron (mg)</label>
+                  <input type="number" id="foodIron" min="0" step="0.1" inputmode="decimal">
+                </div>
+                <div>
+                  <label for="foodPotassium">Potassium (mg)</label>
+                  <input type="number" id="foodPotassium" min="0" step="1" inputmode="decimal">
+                </div>
+              </div>
+              <div class="form-row two-col">
+                <div>
+                  <label for="foodVitaminC">Vitamin C (mg)</label>
+                  <input type="number" id="foodVitaminC" min="0" step="0.1" inputmode="decimal">
+                </div>
+                <div>
+                  <label for="foodVitaminD">Vitamin D (mcg)</label>
+                  <input type="number" id="foodVitaminD" min="0" step="0.1" inputmode="decimal">
+                </div>
+              </div>
+            </div>
+          </details>
+        </fieldset>
+        <div class="checklist-item fc-save">
+          <input type="checkbox" id="foodSaveForLater" checked>
+          <label for="foodSaveForLater">Save this food for next time</label>
+        </div>
+        <p class="ff-problem fc-problem" id="foodFormProblem" role="alert"></p>
       </form>
     </div>
 
     <div class="sheet-panel hidden" id="addFoodPanelRecipe">
-      <div id="modalRecipesList" class="picker-list"></div>
+      <section class="ri-paste" id="riPaste" aria-labelledby="riPasteH">
+        <h3 class="checklist-title" id="riPasteH">Paste a recipe</h3>
+        <label for="riText" class="ri-label">Paste a whole recipe: the name, ingredients and steps. From ChatGPT or anywhere else.</label>
+        <textarea id="riText" class="ri-text" rows="9" spellcheck="false" autocomplete="off" aria-describedby="riStatus" placeholder="Garlic Chicken and Rice&#10;Serves 4&#10;&#10;Ingredients&#10;- 1 1/2 lb chicken breast&#10;- 1 cup rice&#10;- 2 tbsp olive oil&#10;&#10;Instructions&#10;1. Cook the rice…"></textarea>
+        <div class="form-actions ri-actions">
+          <button type="button" class="btn btn-primary" id="riRead">Read recipe</button>
+          <button type="button" class="btn btn-secondary" id="riClear">Clear</button>
+          <button type="button" class="btn btn-secondary" id="riManual">Type one in</button>
+        </div>
+        <p class="field-hint" id="riStatus" role="status"></p>
+      </section>
+      <section class="ri-editor hidden" id="riEditor" aria-labelledby="riEditorH"></section>
+      <section class="ri-library" id="riLibrary" aria-labelledby="riLibraryH">
+        <h3 class="checklist-title" id="riLibraryH">Your recipes</h3>
+        <div id="modalRecipesList" class="picker-list ri-list"></div>
+      </section>
     </div>
 
+    </div>
+    <div class="sheet-footer hidden" id="addFoodFooter">
+      <div class="sheet-footer-row hidden" id="addFoodFooterCreate">
+        <button type="submit" form="foodForm" class="btn btn-primary" id="foodFormSubmitBtn">Add to Log</button>
+        <button type="button" class="btn btn-secondary hidden" id="foodFormCancelBtn">Cancel</button>
+      </div>
+      <div class="sheet-footer-row hidden" id="addFoodFooterRecipe"></div>
+    </div>
   </div>
 </div>
 
 <!-- The food sheet: scan a label (or pick a saved food), review it, say how much, add it. Drawn by js/food-flow-ui.js. -->
-<div class="modal-overlay hidden sheet-overlay" id="foodFlowModal" role="dialog" aria-modal="true" aria-labelledby="ffTitle">
+<div class="modal-overlay hidden sheet-overlay kb-fit" id="foodFlowModal" role="dialog" aria-modal="true" aria-labelledby="ffTitle">
   <div class="modal-box sheet-box ff-box">
     <div class="sheet-handle" aria-hidden="true"></div>
     <div class="ff-head">
@@ -3170,6 +3214,12 @@ npx firebase-tools deploy --only firestore:rules</pre>
 <script src="js/groceries.js?v=102"></script>
 <script src="js/mealprep-foods.js?v=102"></script>
 <script src="js/mealprep-logic.js?v=102"></script>
+<script src="js/sheet-fit.js?v=102"></script>
+<script src="js/food-drafts.js?v=102"></script>
+<script src="js/recipe-import-logic.js?v=102"></script>
+<script src="js/food-search-logic.js?v=102"></script>
+<script src="js/food-create-ui.js?v=102"></script>
+<script src="js/recipe-import-ui.js?v=102"></script>
 <script src="js/habit-logic.js?v=102"></script>
 <script src="js/task-kind-logic.js?v=102"></script>
 <script src="js/habit-plan-logic.js?v=102"></script>
