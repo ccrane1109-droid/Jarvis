@@ -1111,8 +1111,8 @@
     recipe.ingredients.forEach(function (ing) {
       const n = String(ing && ing.name || "").replace(/\s+/g, " ").trim().slice(0, 60);
       if (!n) return;
-      const q = parseQuantityString(ing.quantity);
-      let amount = q.amount * ratio, unit = q.unit;
+      const q = parseQuantityString(ing.quantity), measured = !!String(ing.quantity || "").trim();
+      let amount = measured ? q.amount * ratio : 1, unit = q.unit;       // "to taste" has no amount to scale: it is added as 1, however many servings
       const onHand = pantry[keyFor(n)];
       if (onHand) { const c = convertQuantity(onHand.quantity, onHand.unit, unit); if (c !== null) amount = amount - c; }
       if (amount <= 0.0001) { have++; return; }

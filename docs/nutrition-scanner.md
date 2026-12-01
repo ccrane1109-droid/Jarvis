@@ -75,4 +75,5 @@ Everything is in the keys Jarvis already used; every new field is optional, so w
 * The label's weight comes from the serving as printed. If the serving text and the weight box disagree, the box is used and the review says so.
 * A food that was saved from a scan by a name that already exists is **updated**, not duplicated. If you wanted two different products under one name, give them different names.
 * Recipe lines in the food log are snapshots with no label, so they have no **Change amount**; edit them by hand.
+* The **Create** tab (search while typing, any unit, optional nutrition) and the **Recipe** tab (paste a recipe) are described in `docs/add-food.md`. A scan you have read but not saved is now kept as a draft; the scan step offers to continue or discard it.
 * Typed ingredient quantities that are a count ("2 eggs") are not divided into portions.

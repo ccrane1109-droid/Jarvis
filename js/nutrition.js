@@ -162,7 +162,7 @@
     const item = {
       id: raw.id || core.uid("food"),
       name: String(raw.name || "").slice(0, 80),
-      serving: String(raw.serving || "").slice(0, 60),     // as long as a label's own serving text (60), so a food and its label never disagree
+      serving: String(raw.serving || "").slice(0, 80),     // room for "1.5x " plus a label's own 60-character serving text, so nothing a label printed is cut off
       isFruitVeg: !!raw.isFruitVeg,
       createdAt: raw.createdAt || Date.now()
     };

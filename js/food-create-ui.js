@@ -45,6 +45,7 @@
     const text = $("foodAmount").value.trim();
     if (!text) return null;
     const fa = FA(), sel = $("foodUnit").value;
+    if (/^\s*0*[.,]?0*\s*$/.test(text)) return { error: "The amount has to be more than 0." };
     // "2 slices", "1 piece": count words the amount box understands too
     const cw = /^\s*(.+?)\s*(pieces?|slices?)\s*$/i.exec(text);
     if (cw) {
@@ -73,7 +74,8 @@
     if (info.kind === "count") return { serving: show(a.value) + " " + countWord(a.unit, a.value) };
     const base = info.kind === "mass" ? a.value * info.per : a.value * info.per;           // grams or millilitres
     const baseUnit = info.kind === "mass" ? "g" : "ml";
-    const baseText = show(base) + " " + (baseUnit === "g" ? "g" : "mL");
+    const shownBase = base >= 100 ? Math.round(base) : round(base, 1);              // a label's own style: "355 mL", "29.6 mL", "170 g"
+    const baseText = String(shownBase) + " " + (baseUnit === "g" ? "g" : "mL");
     const own = show(a.value) + " " + info.label;
     const text = (a.unit === "g" || a.unit === "ml") ? own : own + " (" + baseText + ")";
     return { serving: text.slice(0, 60), size: { value: round(base, 3), unit: baseUnit } };
@@ -253,6 +255,14 @@
     clearAll(true);
     st.editing = { meal: meal, id: id };
     $("foodName").value = item.name;
+    $("foodFormMealSelect").value = meal;
+    $("foodIsFruitVeg").checked = !!item.isFruitVeg;
+    FIELDS.forEach(function (f) {                           // the line's own numbers (a line with no nutrition has none to show)
+      const el = $(FIELD_IDS[f]);
+      if (!el) return;
+      const v = item[f];
+      el.value = item.noNutrition || v === undefined ? "" : v;
+    });
     const fa = FA(), text = String(item.serving || "");
     const e = fa.parseEntry(text, null);
     const m = /^\s*(\d*\.?\d+)\s*(pieces?|slices?|servings?)\s*$/i.exec(text);

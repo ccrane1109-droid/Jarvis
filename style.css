@@ -6271,3 +6271,21 @@ body.fc-on { padding-bottom: 76px; }
 @media (max-width: 360px) { .ri-fields { grid-template-columns: 1fr; } .ri-own-grid { grid-template-columns: 1fr; } }
 .ri-foot-main { flex: 1 1 100% !important; }
 .ri-foot-2 { flex: 1 1 28% !important; padding: 0 8px; font-size: 13px; min-width: 0; }
+.ff-resume { padding: 12px; margin-bottom: 12px; background: var(--bg-elevated); border: 1px solid var(--accent-dim); border-radius: 12px; }
+.ff-resume p { margin: 0 0 8px; }
+/* a short screen (a phone with the keyboard open, or turned sideways): the footer takes one slim row so the fields keep the room */
+@media (max-height: 560px) {
+  .sheet-footer { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .sheet-footer .btn { font-size: 12px; padding: 0 6px; line-height: 1.15; }
+  .ri-foot-main, .ri-foot-2 { flex: 1 1 22% !important; }
+  .ri-foot-note { font-size: 12px; }
+  .ri-editor textarea { min-height: 96px; }
+  .ri-text { min-height: 120px; }
+}
+
+/* contrast for the Add Food sheet: hints and the primary button meet 4.5:1 here */
+.fc-sheet .field-hint, .fc-sheet .ri-label, .fc-sheet .ri-sub, .fc-sheet .ri-nut, .fc-sheet .ri-flag { color: var(--text-dim); }
+.fc-sheet .ri-flag.ri-warn, .fc-sheet .ri-warn-line, .fc-sheet .ri-warn, .fc-sheet .ri-foot-note { color: var(--yellow); }
+.fc-sheet .btn-primary, #foodFlowModal .btn-primary { background: #2f6fe0; border-color: #2f6fe0; color: #fff; }
+.fc-sheet .btn-primary:disabled, #foodFlowModal .btn-primary:disabled { opacity: 0.55; }
+.fc-sheet .btn-primary:hover:not(:disabled), #foodFlowModal .btn-primary:hover:not(:disabled), .fc-sheet .btn-primary:active, #foodFlowModal .btn-primary:active { background: #2a62cf; border-color: #2a62cf; }

@@ -338,7 +338,7 @@
       const cal = Math.round(perServing(r));
       const meta = (cal ? cal + " cal/serving · " : "") + r.servings + " serving" + (r.servings === 1 ? "" : "s") + " · " + (r.ingredients || []).length + " ingredient" + ((r.ingredients || []).length === 1 ? "" : "s");
       return '<div class="ri-card" data-id="' + esc(r.id) + '">' +
-        '<button type="button" class="picker-list-item ri-log" data-source="recipe" data-id="' + esc(r.id) + '" aria-label="Log ' + esc(r.name) + ', ' + esc(meta) + '"><span class="picker-list-item-title">' + esc(r.name) + '</span><span class="picker-list-item-meta">' + esc(meta) + '</span></button>' +
+        '<button type="button" class="picker-list-item ri-log" data-source="recipe" data-id="' + esc(r.id) + '" aria-label="' + esc(r.name + " " + meta + ", log a serving") + '"><span class="picker-list-item-title">' + esc(r.name) + '</span> <span class="picker-list-item-meta">' + esc(meta) + '</span></button>' +
         '<div class="ri-card-actions" role="group" aria-label="Actions for ' + esc(r.name) + '">' +
           '<button type="button" class="btn btn-secondary" data-ri="edit" data-id="' + esc(r.id) + '">Edit</button>' +
           '<button type="button" class="btn btn-secondary" data-ri="dup" data-id="' + esc(r.id) + '">Duplicate</button>' +

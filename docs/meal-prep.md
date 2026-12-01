@@ -151,6 +151,10 @@ Use-by dates follow general food-safety guidance (USDA FoodSafety.gov): refriger
 * The Groceries tab is unchanged and still has the shopping-day setup, regularly eaten foods and amounts. Both screens edit the same data.
 * Tested in Chromium (desktop and phone sizes); not on a real iPhone.
 
+### Recipes pasted in from elsewhere
+
+**Nutrition › + Log Food › Recipe** can read a whole pasted recipe into the same recipes list (see `docs/add-food.md`). **Save + meal prep** opens this planner on it, **Meal prep** on a saved recipe does the same, and an ingredient's note ("finely chopped") is kept and shown in the recipe sheet here. **Grocery list** on a recipe adds its ingredients, scaled to the servings you choose, to the Groceries tab.
+
 ## Where the code is
 
 `js/mealprep-logic.js` (pure rules; tests `functions/test/mealprep-logic.test.js`) · `js/mealprep-foods.js` (typical values) · `js/mealprep-ui.js` (shell, overview, saving, Undo) · `js/mealprep-plan-ui.js` (rows, check-off, add / replace / edit, saved meals), `-recipes-ui.js`, `-grocery-ui.js`, `-tracker-ui.js` (the four tabs) · `js/nutrition.js` (recipe, food-log and saved-foods API) · `js/groceries.js` (plan, list and pantry API; prepared meals) · `js/habits.js` (`addHabit`) · `js/calendar-ui.js` (one row per session) · `js/health-overview-ui.js` (the card).
