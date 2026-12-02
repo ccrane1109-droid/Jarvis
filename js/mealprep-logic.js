@@ -129,6 +129,7 @@
     MACROS.concat(["fiber"]).forEach(function (m) { o[m] = num(i && i[m]); });
     if (i && (i.state === "raw" || i.state === "cooked" || i.state === "packaged")) o.state = i.state;
     if (i && i.est === true) o.est = true;
+    if (i && oneLine(i.note, 80)) o.note = oneLine(i.note, 80);                 // "chopped", "optional": what a pasted recipe said about it
     // An ingredient made from a food keeps the label it was worked out from and the amount used, so its numbers follow the amount
     // exactly and a recipe can say how much of it each portion needs. Both are kept or neither (the amount means nothing without the label).
     const lab = FA && i ? FA.cleanLabel(i.label) : null, amt = FA && i ? FA.cleanEntry(i.amount) : null;

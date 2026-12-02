@@ -6170,3 +6170,122 @@ body.fc-on { padding-bottom: 76px; }
 .wk-target-why ul { margin: 0 0 6px; padding-left: 18px; font-size: 13px; color: var(--text-dim); }
 .wk-target .wk-sugg-actions { margin-top: 4px; }
 .wk-target .wk-sugg-actions .btn { min-height: 44px; }
+
+/* ---------------- Add Food sheet: scrolling, a footer that never covers a field, the Create tab, search results ---------------- */
+
+/* The sheet is a column: a scrolling middle and a footer BELOW it, so the Add button can't sit on top of an input. On a phone the sheet
+   fits the visible area (--vvh, set by sheet-fit.js), so the keyboard doesn't hide the field being typed in. */
+.sheet-overlay.kb-fit { inset: var(--vvt, 0px) 0 auto 0; height: var(--vvh, 100%); }
+.fc-sheet { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; max-height: min(88vh, calc(var(--vvh, 100vh) - 12px)); }
+.sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 2px 2px 16px; scroll-padding: 12px 0 24px; }
+.sheet-scroll:focus { outline: none; }
+.sheet-footer { flex: none; display: flex; padding: 10px 2px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--card-border); background: var(--card); }
+.sheet-footer.hidden, .sheet-footer-row.hidden { display: none; }
+.sheet-footer-row { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.sheet-footer .btn { flex: 1 1 130px; min-height: 44px; }
+.fc-sheet .picker-list { max-height: none; overflow: visible; }
+.fc-sheet input, .fc-sheet select, .fc-sheet textarea { scroll-margin: 12px 0 24px; }
+/* the scan sheet's sticky Add button: a field you tap scrolls above it */
+.ff-box { scroll-padding-bottom: 96px; max-height: min(88vh, calc(var(--vvh, 100vh) - 12px)); }
+.ff-box input, .ff-box select, .ff-box textarea { scroll-margin-bottom: 96px; }
+
+.fc-form { gap: 14px; }
+.fc-form input, .fc-form select { min-height: 44px; font-size: 16px; }
+.fc-search { position: static; }
+.fc-suggest { list-style: none; margin: 6px 0 0; padding: 4px; background: var(--bg-elevated); border: 1px solid var(--accent-dim); border-radius: 12px; max-height: 280px; overflow-y: auto; overscroll-behavior: contain; }
+.fc-suggest.hidden { display: none; }
+.fc-opt { display: flex; flex-direction: column; gap: 2px; min-height: 48px; justify-content: center; padding: 8px 12px; border-radius: 8px; cursor: pointer; }
+.fc-opt:hover, .fc-opt.is-active { background: var(--card-hover); outline: 1px solid var(--accent-dim); }
+.fc-opt-name { font-weight: 600; overflow-wrap: anywhere; }
+.fc-opt-meta { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.fc-opt.fc-typical .fc-opt-meta { color: var(--yellow); }
+.fc-opt.fc-saved .fc-opt-meta { color: var(--green); }
+.fc-amount-row { display: flex; gap: 8px; }
+.fc-amount-row input { flex: 1 1 90px; min-width: 0; }
+.fc-amount-row select { flex: 0 0 112px; min-width: 0; }
+.fc-nutrition { border: 1px solid var(--card-border); border-radius: 12px; padding: 12px; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.fc-nutrition legend { padding: 0 6px; font-weight: 700; font-size: 14px; }
+.fc-optional { margin-left: 6px; padding: 1px 8px; border: 1px solid var(--card-border); border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--text-dim); }
+.fc-typical { display: flex; flex-direction: column; gap: 6px; }
+.fc-typical.hidden { display: none; }
+.fc-typical .btn { min-height: 44px; }
+.fc-save { padding: 4px 0; }
+.fc-save.hidden { display: none; }
+.fc-problem:empty { display: none; }
+.fc-draft.hidden { display: none; }
+
+/* ---------------- Add Food › Recipe: paste a recipe, check it, save it ---------------- */
+.ri-paste, .ri-editor, .ri-library { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; min-width: 0; }
+.ri-editor.hidden { display: none; }
+.ri-label { font-size: 14px; color: var(--text-dim); }
+.ri-text { width: 100%; min-height: 190px; max-height: 50vh; padding: 12px; font-size: 16px; line-height: 1.45; background: var(--bg-elevated); color: var(--text); border: 1px solid var(--card-border); border-radius: 12px; resize: vertical; font-family: inherit; }
+.ri-text:focus { outline: 2px solid var(--accent-hover); outline-offset: 1px; border-color: var(--accent); }
+.ri-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ri-actions .btn { flex: 1 1 120px; min-height: 44px; }
+#riStatus.ri-bad { color: var(--red); }
+.ri-opt { font-size: 12px; font-weight: 500; color: var(--text-dim); margin-left: 4px; }
+.ri-lead { margin: 0; }
+.ri-h4 { margin: 4px 0 0; font-size: 15px; }
+.ri-editor input, .ri-editor textarea { font-size: 16px; min-height: 44px; }
+.ri-editor textarea { min-height: 140px; line-height: 1.45; }
+.ri-servings .ri-stepper { display: flex; align-items: stretch; gap: 8px; }
+.ri-servings .ri-stepper input { flex: 1 1 80px; min-width: 0; text-align: center; font-weight: 700; }
+.ri-step { flex: 0 0 52px; min-height: 44px; font-size: 20px; padding: 0; }
+.ri-warn-line { margin: 4px 0 0; }
+.ri-flag { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-dim); }
+.ri-flag.hidden { display: none; }
+.ri-flag.ri-warn, .ri-warn-line { color: var(--yellow); }
+.ri-flag-tag { flex: none; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; border: 1px solid currentColor; }
+.ri-flags { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ri-flags:empty { display: none; }
+.ri-warn { color: var(--yellow); }
+.ri-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ri-row { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--bg-elevated); border: 1px solid var(--card-border); border-left: 3px solid var(--card-border); border-radius: 12px; min-width: 0; }
+.ri-row.is-flagged { border-left-color: var(--yellow); }
+.ri-row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ri-row-n { font-weight: 700; font-size: 14px; }
+.ri-group { font-weight: 500; color: var(--text-dim); }
+.ri-row-tools { display: flex; gap: 2px; }
+.ri-row-tools .btn-icon { min-width: 44px; min-height: 44px; }
+.ri-fields { display: grid; grid-template-columns: minmax(96px, 36%) minmax(0, 1fr); gap: 8px; }
+.ri-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ri-f label { font-size: 12px; color: var(--text-dim); }
+.ri-f input { width: 100%; }
+.ri-nut { margin: 0; font-size: 13px; color: var(--text-dim); }
+.ri-nut-tag { margin-left: 4px; padding: 0 8px; border: 1px solid var(--card-border); border-radius: 999px; font-size: 11px; }
+.ri-nut-none { color: var(--text-faint); }
+.ri-own summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 13px; color: var(--accent-hover); }
+.ri-own-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-bottom: 4px; }
+.ri-own-hint { grid-column: 1 / -1; margin: 0; }
+.ri-add { min-height: 44px; align-self: flex-start; }
+.ri-summary { padding: 12px; background: var(--bg-elevated); border: 1px solid var(--card-border); border-radius: 12px; }
+.ri-summary p { margin: 0 0 4px; }
+.ri-sub { font-size: 13px; color: var(--text-dim); }
+.ri-notes ul { margin: 0 0 8px; padding-left: 18px; }
+.ri-foot-note { flex: 1 1 100%; margin: 0; font-size: 13px; color: var(--yellow); }
+.ri-foot-note:empty { display: none; }
+.ri-card { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--card-border); }
+.ri-card:last-child { border-bottom: 0; }
+.ri-card-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ri-card-actions .btn { flex: 1 1 auto; min-height: 44px; padding: 0 12px; font-size: 13px; }
+@media (max-width: 360px) { .ri-fields { grid-template-columns: 1fr; } .ri-own-grid { grid-template-columns: 1fr; } }
+.ri-foot-main { flex: 1 1 100% !important; }
+.ri-foot-2 { flex: 1 1 28% !important; padding: 0 8px; font-size: 13px; min-width: 0; }
+.ff-resume { padding: 12px; margin-bottom: 12px; background: var(--bg-elevated); border: 1px solid var(--accent-dim); border-radius: 12px; }
+.ff-resume p { margin: 0 0 8px; }
+/* a short screen (a phone with the keyboard open, or turned sideways): the footer takes one slim row so the fields keep the room */
+@media (max-height: 560px) {
+  .sheet-footer { padding-top: 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .sheet-footer .btn { font-size: 12px; padding: 0 6px; line-height: 1.15; }
+  .ri-foot-main, .ri-foot-2 { flex: 1 1 22% !important; }
+  .ri-foot-note { font-size: 12px; }
+  .ri-editor textarea { min-height: 96px; }
+  .ri-text { min-height: 120px; }
+}
+
+/* contrast for the Add Food sheet: hints and the primary button meet 4.5:1 here */
+.fc-sheet .field-hint, .fc-sheet .ri-label, .fc-sheet .ri-sub, .fc-sheet .ri-nut, .fc-sheet .ri-flag { color: var(--text-dim); }
+.fc-sheet .ri-flag.ri-warn, .fc-sheet .ri-warn-line, .fc-sheet .ri-warn, .fc-sheet .ri-foot-note { color: var(--yellow); }
+.fc-sheet .btn-primary, #foodFlowModal .btn-primary { background: #2f6fe0; border-color: #2f6fe0; color: #fff; }
+.fc-sheet .btn-primary:disabled, #foodFlowModal .btn-primary:disabled { opacity: 0.55; }
+.fc-sheet .btn-primary:hover:not(:disabled), #foodFlowModal .btn-primary:hover:not(:disabled), .fc-sheet .btn-primary:active, #foodFlowModal .btn-primary:active { background: #2a62cf; border-color: #2a62cf; }

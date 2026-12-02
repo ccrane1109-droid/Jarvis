@@ -84,17 +84,28 @@
     if (s.opener && document.contains(s.opener) && typeof s.opener.focus === "function") { try { s.opener.focus(); } catch (e) { /* ignore */ } }
   }
 
+  // A scan that was read and not yet saved is kept on this device (JarvisFoodDrafts, "scan"), so closing the sheet, a call, or a reload
+  // doesn't lose the numbers that were read. It goes when the food is saved or you discard it.
+  function saveScanDraft() {
+    const D = window.JarvisFoodDrafts;
+    if (!D || !st || st.step !== "review" || !st.draft || !(st.draft.fromScan || st.draft.dirty) || st.mode === "edit") return;
+    D.save("scan", { mode: st.mode, draft: st.draft });
+  }
+  function clearScanDraft() { if (window.JarvisFoodDrafts) window.JarvisFoodDrafts.clear("scan"); }
+
   function dirty() { return !!(st && st.step === "review" && st.draft && (st.draft.fromScan || st.draft.dirty)); }
 
   function attemptClose() {
     if (!st) return;
-    if (dirty() && !window.confirm("Close without saving this food?")) return;
+    const keep = dirty();
+    if (keep) saveScanDraft();
     close();
+    if (keep) window.JarvisCore.showToast("Your scan is kept. Tap Scan a label to finish it.");
   }
 
   function goBack() {
     if (!st) return;
-    if (dirty() && !window.confirm("Go back without saving this food?")) return;
+    if (dirty()) saveScanDraft();                       // going back keeps what was read: nothing is lost
     if (st.history.length) { st.step = st.history.pop(); st.token = null; st.scan.busy = false; render(); return; }
     const back = st.opts.onBack;
     close();
@@ -177,7 +188,11 @@
 
   function scanHtml() {
     const busy = st.scan.busy;
+    const D = window.JarvisFoodDrafts, kept = D && st.mode !== "edit" ? D.load("scan") : null;
+    const resume = kept && kept.draft ? '<div class="ff-resume" role="group" aria-label="Unfinished scan"><p><strong>Unfinished scan' + (kept.draft.name ? ': ' + esc(kept.draft.name) : "") + '</strong><br>Numbers were read from a label and not saved yet.</p>' +
+      '<div class="ff-actions"><button type="button" class="btn btn-primary" data-ff="resume">Continue it</button><button type="button" class="btn btn-secondary" data-ff="discard-scan">Discard it</button></div></div>' : "";
     return (
+      resume +
       '<h3 class="ff-h" id="ffH" tabindex="-1">Scan the Nutrition Facts label</h3>' +
       '<p class="ff-lead">Hold the phone steady, in good light, with the whole label in view. The photo is read on this phone and not sent anywhere.</p>' +
       '<div class="ff-actions">' +
@@ -237,6 +252,7 @@
     }
     st.draft = draftFromScan(res);
     go("review");
+    saveScanDraft();
   }
 
   /* ---- step 2: review ---- */
@@ -352,6 +368,7 @@
       t.classList.remove("scan-check");
     }
     refreshReview();
+    saveScanDraft();
   }
 
   function recFromDraft() {
@@ -374,6 +391,7 @@
     const r = host().saveScanned(recFromDraft());
     if (!r.ok) { const m = $("ffContinueNote"); if (m) m.textContent = r.error; return; }
     d.savedId = r.food.id;
+    clearScanDraft();
     const food = Object.assign(r.food, { source: "saved", savedId: r.food.id });
     if (st.mode === "save") {
       window.JarvisCore.showToast(r.created ? 'Saved "' + food.name + '" to your foods.' : r.changed ? 'Updated "' + food.name + '" in your foods.' : '"' + food.name + '" is already saved.');
@@ -691,6 +709,11 @@
     if (what === "camera") { const i = $("ffCamera"); if (i) i.click(); }
     else if (what === "upload") { const i = $("ffUpload"); if (i) i.click(); }
     else if (what === "manual") { st.draft = emptyDraft(); go("review"); }
+    else if (what === "resume") {
+      const kept = window.JarvisFoodDrafts && window.JarvisFoodDrafts.load("scan");
+      if (kept && kept.draft) { st.draft = Object.assign(emptyDraft(), kept.draft); go("review"); }
+    }
+    else if (what === "discard-scan") { clearScanDraft(); render(); }
     else if (what === "pick") {
       const food = host().resolve("saved", btn.getAttribute("data-id"));
       if (!food) { window.JarvisCore.showToast("That food isn't there any more."); return; }
