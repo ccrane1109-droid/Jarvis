@@ -21,6 +21,9 @@ const DEVICE_ONLY = ["jarvisNutritionMigrated", "jarvisCalReminderLog", "jarvisP
   "jarvisFocusActive",      // the focus session running right now: this phone only (the same session on two devices would count its time twice)
   "jarvisPlanSnapshot",    // one copy of the tasks and habits as they were before the first task and habit were linked: a safety net kept on this phone
   "jarvisFoodDrafts", // what you were typing in Add Food (Create form, a pasted recipe, a scanned label), kept on this phone until it is saved: unfinished work, not data to sync
+  "jarvisVisionUi",   // whether the Vision Board is folded on this phone: a screen preference
+  "jarvisAiChat",     // the JARVIS assistant conversation: this phone only
+  "jarvisAiState",    // what this phone last learned about the AI server (set up or not, when it was last checked): a cache, not data
   "jarvisPlanUi", // which Strategy sections are open or closed on this phone; a screen preference, not plan data
   "jarvisWorkoutDraft",     // the workout in progress: on the phone only, so an old cloud copy can never replace a newer one
   "jarvisWorkoutMeta", "jarvisWorkoutSnapshot", "jarvisRoutineDraft", // the new logger's bookkeeping and its one-time safety copy

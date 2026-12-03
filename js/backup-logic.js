@@ -54,6 +54,9 @@
     // The Strategic Planning Center: yearly objectives / quarterly priorities / monthly milestones, money by month, task links,
     // the plan's settings, and the weekly planner's ingredients, time blocks and weekly records.
     "jarvisFocusLog", "jarvisPlanOverview", "jarvisPlanRoutines", "jarvisPlanNodes", "jarvisPlanPeriods", "jarvisPlanLinks", "jarvisPlanSettings", "jarvisPlanIngredients", "jarvisPlanBlocks", "jarvisPlanWeeks", "jarvisPlanTemplates", "jarvisPlanReviews", "jarvisPlanIntentions", "jarvisPlanDays",
+    // The Vision Board (statement, target date, pictures and their data) and the AI planning settings and run history. The pictures'
+    // data is a separate key from the list, so a caption change never uploads the pictures again.
+    "jarvisVisionBoard", "jarvisVisionImages", "jarvisVisionImageData", "jarvisAiSettings", "jarvisAiRuns",
     // The workout family. These lived in the original shared document (whole value per key, the cloud copy winning at
     // sign-in, failed uploads silent). They are here now so a save that never reached the cloud is not replaced by an older
     // cloud copy, and two devices' workouts are combined rather than one overwriting the other. LEGACY_KEYS below.
@@ -330,7 +333,11 @@
     // exercise ids, which are matched by their value, so two devices' stars are both kept
     jarvisWorkouts: mergeById, jarvisRoutines: mergeById, jarvisPrograms: mergeById, jarvisBodyweight: mergeById, jarvisMeasurements: mergeById,
     jarvisCustomExercises: mergeById, jarvisFavoriteExercises: mergeById,
-    jarvisStrengthSettings: mergeObjects
+    jarvisStrengthSettings: mergeObjects,
+    // the vision: one record (newest wins), the pictures (by id, removals kept as markers), their data (per picture, newest wins);
+    // the AI settings are one record and the run history is a list of records with ids
+    jarvisVisionBoard: mergeNewest, jarvisVisionImages: mergeById, jarvisVisionImageData: mergeMapNewest,
+    jarvisAiSettings: mergeNewest, jarvisAiRuns: mergeById
   };
 
   // Is this old-copy value the kind of thing the key holds (a list, or for the one settings key an object)? A damaged or foreign value
