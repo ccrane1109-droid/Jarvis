@@ -288,6 +288,13 @@
     return { ok: true, value: out };
   }
 
+  // One op checked on its own (used when you edit a proposed change before applying it): -> { ok, op } or { ok: false, error }
+  function checkOp(name, op) {
+    if (!OPS[name]) return { ok: false, error: "Unknown change." };
+    const r = checkShape(OPS[name].shape, op, name);
+    return r.ok ? { ok: true, op: Object.assign({ op: name }, r.value, { sensitive: !!OPS[name].sensitive }) } : { ok: false, error: r.error };
+  }
+
   // ops that name a parent (goal/parent/...) and which of them is required
   const PARENT_FIELDS = { "node.create": ["goal"], "weekgoal.create": ["goal"], "task.create": ["goal", "parent"], "habit.create": ["goal"] };
 
@@ -388,6 +395,6 @@
   return {
     collectIds: collectIds, CATEGORIES: CATEGORIES, PRIORITIES: PRIORITIES, NODE_TYPES: NODE_TYPES, STATUSES: STATUSES, ASSESS: ASSESS, INSIGHT_KINDS: INSIGHT_KINDS, OPEN_TARGETS: OPEN_TARGETS,
     HORIZON_DAYS: HORIZON_DAYS, OPS: OPS, TASKS: TASKS, ENVELOPE_EXTRAS: ENVELOPE_EXTRAS,
-    buildSchema: buildSchema, validateResult: validateResult, isDate: isDate, isTime: isTime, isMonth: isMonth
+    buildSchema: buildSchema, validateResult: validateResult, checkOp: checkOp, isDate: isDate, isTime: isTime, isMonth: isMonth
   };
 });
