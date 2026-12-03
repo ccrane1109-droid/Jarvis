@@ -55,6 +55,9 @@
 
   function hideUndo() { if (undo && undo.timer) window.clearTimeout(undo.timer); undo = null; const b = $("gdUndo"); if (b) { b.classList.add("hidden"); b.innerHTML = ""; } }
   function notice(text, label, fn) {
+    // Opened from Strategy or the Planner (a goal is edited there too): the message goes to the screen you are on, not to this hidden one.
+    const here = $("panel-habits"), a = A();
+    if (here && !here.classList.contains("active") && a && a.notice) { a.notice(text, label, fn); return; }
     hideUndo();
     const b = $("gdUndo"); if (!b) return;
     b.innerHTML = '<span>' + esc(text) + '</span>' + (label ? '<button type="button" class="btn btn-secondary" data-gd="undo">' + esc(label) + '</button>' : "");
@@ -381,6 +384,7 @@
         const input = { name: v.name, description: v.description, category: cat, targetDate: v.targetDate, priority: v.priority, trackMode: v.trackMode, startValue: v.startValue, currentValue: v.currentValue, targetValue: v.targetValue, unit: v.unit, manualProgressPct: v.manualProgressPct, milestones: readMilestoneRows(v) };
         const prev = goals(), r = g ? GL.update(prev, g.id, input, ctx()) : GL.create(prev, input, ctx());
         if (!r.ok) return { ok: false, errors: r.errors };
+        if (!g && o && o.longTerm) r.goals = r.goals.map(function (x) { return x.id === r.goal.id ? Object.assign({}, x, { longTerm: true, horizon: "long" }) : x; });
         if (!h.commitGoals(r.goals)) return { ok: false, message: "The browser would not save that." };
         if (!g) { ui.open[r.goal.id] = false; if (ui.filter !== "all" && GL.categoryKey(r.goal.category) !== ui.filter) ui.filter = "all"; }
         render();
@@ -581,7 +585,7 @@
   }
 
   window.JarvisGoals = {
-    init: init, render: render, toggleMilestone: toggleMilestone, tickMilestone: tickMilestone, stepsForDay: stepsForDay, addStepToDay: addStepToDay,
+    init: init, render: render, openForm: function (o) { openGoalSheet(o || {}); }, toggleMilestone: toggleMilestone, tickMilestone: tickMilestone, stepsForDay: stepsForDay, addStepToDay: addStepToDay,
     // Opens the Goals screen with one goal's card open (from the Calendar, Home and the like).
     show: function (goalId) {
       const b = $("navBtnHabits"); if (b) b.click();

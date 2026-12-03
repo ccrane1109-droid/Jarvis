@@ -25,6 +25,7 @@ const DEVICE_ONLY = ["jarvisNutritionMigrated", "jarvisCalReminderLog", "jarvisP
   "jarvisAiChat",     // the JARVIS assistant conversation: this phone only
   "jarvisAiState",    // what this phone last learned about the AI server (set up or not, when it was last checked): a cache, not data
   "jarvisPlanUi", // which Strategy sections are open or closed on this phone; a screen preference, not plan data
+  "jarvisPlannerUi", // which Planner tab (Daily, Weekly, Monthly) was open on this phone; a screen preference
   "jarvisWorkoutDraft",     // the workout in progress: on the phone only, so an old cloud copy can never replace a newer one
   "jarvisWorkoutMeta", "jarvisWorkoutSnapshot", "jarvisRoutineDraft", // the new logger's bookkeeping and its one-time safety copy
   "jarvisRetiredState",

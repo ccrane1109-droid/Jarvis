@@ -15,7 +15,7 @@ Three rules hold everywhere:
 ## What you need to switch it on
 
 The AI runs on your JARVIS server (Firebase Cloud Functions). Without that it does not work, and the screens say so. Setup is **functions/README.md,
-step B3**: create an Anthropic API key, store it as the `ANTHROPIC_API_KEY` secret, deploy. Then open **Planning → Overview → JARVIS → ⚙ → Test the
+step B3**: create an Anthropic API key, store it as the `ANTHROPIC_API_KEY` secret, deploy. Then open **Planning → Planner → JARVIS → Automation Settings → Test the
 connection**.
 
 * **It costs money**: Anthropic charges per request (input and output tokens) for the model you choose. The default is `claude-opus-5-5`; a cheaper
@@ -23,18 +23,22 @@ connection**.
   spend limit in the Anthropic Console too.
 * A request can take up to about a minute for a long plan.
 * **Prepared when you open the app, not on a timer.** The monthly plan is prepared the first time you open JARVIS in a month, the weekly plan the first
-  time in a week, the daily plan when the Daily plan is on screen (today only). A server timer would have to read your backup and spend money while you
+  time in a week, the daily plan when the Daily Planner is on screen (today only). A server timer would have to read your backup and spend money while you
   sleep; that is not built. You can ask for any plan yourself.
 
 ## Where things are
 
 | Where | What |
 |---|---|
-| **Goals** (Planning → Habits → Progress → Goals), top | The **Vision Board** (see [vision-board.md](vision-board.md)); under it, **New goal with JARVIS**, **How am I doing?**, and each goal's progress with a **Details** fold |
-| **Home**, and **Planning → Overview** | The **JARVIS** card: Ask JARVIS, New goal, plans **Ready to review**, overdue tasks, **Analyze this week**, **This week's goals**, ⚙ Automation Settings |
-| **Calendar → Day → Daily plan** | **Generate my day**, **Regenerate plan**, **Adjust workload**, **Approve plan**, **🔒 Locks** |
+| **Planning → Planner** (every tab), toolbar | One compact **JARVIS** button (a ✦ and the word). It opens a short menu: **Ask JARVIS**, **New SMART goal**, plans waiting for review, **Analyze this week**, **How am I doing?**, **Automation Settings**. On the Daily tab it also offers the day's plan: **Plan this day with JARVIS** / **Review the plan for this day** / **Make a new plan for this day**, **Adjust the workload**, **Lock tasks**. A badge on the button counts plans waiting for you |
+| **Planning → Strategy**, on a SMART goal | **Plan it with JARVIS** (the breakdown below) and **Recommended next steps** inside the goal's details |
+| **Home** | A one-line JARVIS slot (the same button) instead of the large card |
+| **Calendar** | Nothing. The Calendar only shows what the Planner holds |
 | **Ask JARVIS** | The assistant: ten example questions, your own questions, and suggested changes you can apply |
 | **⚙ Automation Settings** | Nine switches, protected times, what JARVIS has learned, plans you can still undo, connection test |
+
+When you are not signed in, the master switch is off, or the server isn't set up, the button still opens, but says **JARVIS isn't ready** and offers
+Automation Settings; the JARVIS rows in Strategy are hidden. Nothing else in Planning depends on it (see [planner-and-strategy.md](planner-and-strategy.md)).
 
 The Calendar's older **Assistant** button is a separate set of fixed rules (no AI model, nothing leaves your phone). It is unchanged.
 
@@ -72,12 +76,12 @@ three…), what it belongs to ("Part of: …"), and the one-sentence reason. You
 
 | You asked for | What it does |
 |---|---|
-| Vision Board at the top of Goals | [vision-board.md](vision-board.md) |
+| Vision Board at the top of Strategy | [vision-board.md](vision-board.md) |
 | SMART goal from text or voice | **New goal with JARVIS**: type (or speak where the browser supports it); the AI fills specific, measurable, achievable (milestones), relevant (to your vision), time-bound, starting point, obstacles and resources. It asks a short follow-up **only** if something essential is missing (no timeframe, no way to measure, no starting point for a number goal) and never guesses where you are starting from: that field stays empty and the goal says it needs your starting number |
-| Automatic goal breakdown | After you approve a goal, **Plan this goal** prepares: a high-level **roadmap** for the whole duration (kept on the goal), yearly objectives, quarterly priorities (next four quarters), monthly milestones (next three months), weekly goals with steps and daily tasks for the next two weeks, and optional habits. Each item names its parent. Later periods are created when they come near. Plan items use Strategy's own records (three objectives per year, three priorities per quarter are enforced) |
-| Monthly planning | Prepared on the first open of a month from your quarterly priorities, last month's progress and deadlines; milestones and weekly steps. You can add your own in Strategy as before |
-| Weekly planning | Prepared on the first open of a week: weekly goals with steps, tasks, a suggested schedule, the week's top three. **This week's goals** (on Home and Planning) lists them next to goals you add yourself, which need no parent |
-| Daily planning | The five buttons above; top three, time blocks (as timed tasks with a length), breaks left free, protected times respected |
+| Automatic goal breakdown | After you approve a goal, **Plan it with JARVIS** (on the SMART goal in Strategy) prepares the whole chain, top down: a high-level **roadmap** for the whole duration (kept on the goal), **quarterly goals** (next four quarters, each linked to the SMART goal), **monthly goals** under them (next three months), **weekly objectives** under those with steps, **daily tasks** for the next two weeks, and the **habits** that serve it. Each item names its parent. Everything is on the review screen: edit it, switch it off, then approve. Later periods are created when they come near. Plan items use Strategy's own records (three SMART-linked and three independent quarterly goals per quarter are enforced) |
+| Monthly planning | Prepared on the first open of a month from your quarterly goals, last month's progress and deadlines; monthly goals and weekly steps. You can add your own in Strategy as before |
+| Weekly planning | Prepared on the first open of a week: weekly objectives with steps, tasks, a suggested schedule, the week's top three. They appear in **Strategy → Weekly goals** (SMART-linked when they belong to a SMART goal, independent otherwise) and in the **Weekly Planner**, next to goals you add yourself, which need no parent |
+| Daily planning | The day rows in the JARVIS menu on the Daily Planner; top three, time blocks (as timed tasks with a length), breaks left free, protected times respected |
 | Intelligent rescheduling | **Suggest what to do** for overdue tasks: move, split, re-rank, or put away (archived, never deleted). A missed recurring habit is history and is never offered as an overdue task. Deadline changes need your switch-on |
 | Review intelligence | After you finish a weekly review (or write a day's reflection) JARVIS prepares what went well, what was hard, patterns and practical suggestions. **Remember this** keeps a pattern for later plans. Or press **Analyze this week** |
 | Goal progress | Each goal shows progress, the share of time used, time remaining, completed and remaining milestones, upcoming actions and a status. Progress comes from the goal's own measure (milestones, a number, or your percentage); finished tasks don't count as reaching a goal. **How am I doing?** asks the AI for next steps |

@@ -1,12 +1,13 @@
 /* ==========================================================================
    JARVIS — Strategic Planning Center: the shell and the pieces every view shares.
 
-   The views are separate files that register themselves here:
-     plan-yearly-ui.js     Yearly: the three-year roadmap
-     plan-quarterly-ui.js  Quarterly (Q1-Q4) and Monthly
-     plan-week-ui.js       Weekly: the time-blocking planner
-   A view is { html(), after(host), change(el), submit(form) } and is drawn into #spView. Buttons carry data-act="name"; the
-   code for a name is in A.acts (views add theirs). All the rules are in plan-logic.js / plan-week-logic.js, the saving in
+   Strategy is one page (strategy-ui.js) with six sections in a fixed order: Vision board, 1-5-year SMART goals, Quarterly goals, Monthly
+   goals, Weekly goals, Daily and weekly reviews. The other files hold the pieces it is made from:
+     plan-yearly-ui.js     the yearly objectives, their themes and money
+     plan-quarterly-ui.js  quarter and month figures, milestones, money, month tasks
+     plan-week-ui.js       the week's figures, top three and review (also used by the Planner)
+   A view is { html(), after(host), change(el), submit(form) } and is drawn into #spView (the page, and Insights). Buttons carry
+   data-act="name"; the code for a name is in A.acts (the files add theirs). All the rules are in plan-logic.js / plan-week-logic.js, the saving in
    plan-store.js. Your tasks and goals stay where they are (Habits); this tab links to them and never copies them.
 
    Every number on these screens comes from what you entered or from your own tasks. Nothing is estimated.
@@ -19,10 +20,11 @@
   const store = window.JarvisPlanStore;
   const views = {};
   const A = { acts: {}, PL: PL, store: store };
-  const state = { view: "overview", year: 0, quarter: 0, month: "", open: {}, week: "", focusSec: "" };
-  // The three tabs are Overview, Goals and Weekly. Yearly, Quarterly and Monthly are the three sections of Goals; Insights is reached from Overview.
-  const GOAL_SECTIONS = { yearly: "g-year", quarterly: "g-quarter", monthly: "g-month" };
-  const TAB_OF = { overview: "overview", insights: "overview", goals: "goals", yearly: "goals", quarterly: "goals", monthly: "goals", weekly: "weekly" };
+  const state = { view: "strategy", year: 0, quarter: 0, month: "", open: {}, week: "", focusSec: "" };
+  // Two pages: the Strategy page and Insights. The older names (overview, goals, yearly, quarterly, monthly, weekly) still work: they open the
+  // Strategy page at the section that holds what they used to show.
+  const PAGE_OF = { overview: "strategy", goals: "strategy", yearly: "strategy", quarterly: "strategy", monthly: "strategy", weekly: "strategy", reviews: "strategy", strategy: "strategy", insights: "insights" };
+  const SECTION_OF = { goals: "s-smart", yearly: "s-smart", quarterly: "s-quarterly", monthly: "s-monthly", weekly: "s-weekly", reviews: "s-reviews" };
   // What this device remembers about how you like the screen: whether the overview is open and which sections you folded.
   // Kept on this device only (never synced), and the screen works without it.
   const UI_KEY = "jarvisPlanUi";
@@ -125,10 +127,12 @@
   /* ---------------- messages ---------------- */
 
   // The time-block and category sheets are also opened from the Calendar. Messages go where you are looking: when Strategy isn't on screen, to the Calendar's own bar.
-  function fromCalendar() { const p = $("panel-strategy"); return !(p && p.classList.contains("active")) && !!(window.JarvisCalendar && window.JarvisCalendar.notice); }
-  A.say = function (text) { if (fromCalendar()) { window.JarvisCalendar.say(text); return; } const e = $("spLive"); if (e) { e.textContent = ""; window.setTimeout(function () { e.textContent = text || ""; }, 30); } };
+  function fromPlanner() { const p = $("panel-planning"); return !!(p && p.classList.contains("active") && window.JarvisPlanner && window.JarvisPlanner.notice); }
+  function fromCalendar() { const p = $("panel-strategy"); return !(p && p.classList.contains("active")) && !fromPlanner() && !!(window.JarvisCalendar && window.JarvisCalendar.notice); }
+  A.say = function (text) { if (fromPlanner()) { window.JarvisPlanner.say(text); return; } if (fromCalendar()) { window.JarvisCalendar.say(text); return; } const e = $("spLive"); if (e) { e.textContent = ""; window.setTimeout(function () { e.textContent = text || ""; }, 30); } };
   // A bar at the bottom with a message and (optionally) one button, for undoing a delete or following up.
   A.notice = function (text, label, fn) {
+    if (fromPlanner()) { window.JarvisPlanner.notice(text, label, fn); return; }
     if (fromCalendar()) { window.JarvisCalendar.notice(text, label, fn); return; }
     const bar = $("spUndo");
     if (!bar) return;
@@ -285,18 +289,16 @@
   A.register = function (name, view) { views[name] = view; };
   A.viewHtml = function (name) { return views[name] ? views[name].html() : ""; };
   A.go = function (view, extra) {
-    if (view && GOAL_SECTIONS[view]) { ui.collapsed[GOAL_SECTIONS[view]] = false; saveUi(); state.focusSec = GOAL_SECTIONS[view]; view = "goals"; }
+    if (view && SECTION_OF[view]) { ui.collapsed[SECTION_OF[view]] = false; saveUi(); state.focusSec = SECTION_OF[view]; }
+    if (view && PAGE_OF[view]) view = PAGE_OF[view];
     if (view && views[view]) state.view = view;
     if (extra) Object.keys(extra).forEach(function (k) { if (k !== "noScroll") state[k] = extra[k]; });
     A.render();
     if (!(extra && extra.noScroll)) window.scrollTo(0, 0);
   };
   function syncTabs() {
-    Array.prototype.forEach.call(document.querySelectorAll("#panel-strategy .sp-sub-nav .sub-nav-btn"), function (b) {
-      const on = b.getAttribute("data-sp") === (TAB_OF[state.view] || state.view);
-      b.classList.toggle("active", on);
-      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
-    });
+    const ins = $("spInsightsBtn");
+    if (ins) ins.setAttribute("aria-pressed", String(state.view === "insights"));
   }
   A.render = function () {
     const host = $("spView");
@@ -308,7 +310,8 @@
     ["nodes", "links", "periods"].forEach(function (k) { blocked = blocked || store.blocked(k); });
     syncTabs();
     if (!view) { host.innerHTML = '<p class="sp-empty">This view is not available.</p>'; return; }
-    host.innerHTML = (blocked ? '<p class="sp-warn" role="alert">' + esc(blocked) + '</p>' : "") + view.html();
+    const back = state.view === "insights" ? '<p class="sp-back"><button type="button" class="btn btn-secondary" data-act="go-strategy">&larr; Back to Strategy</button></p>' : "";
+    host.innerHTML = (blocked ? '<p class="sp-warn" role="alert">' + esc(blocked) + '</p>' : "") + back + view.html();
     if (view.after) view.after(host);
     if (A.renderDash) A.renderDash();
     if (sig) { const back = host.querySelector(sig); if (back) back.focus(); }
@@ -370,6 +373,7 @@
       '<span class="sp-card-title">' + esc(n.title) + '</span>' +
       '<span class="sp-card-badges">' + A.statusBadge(n.id) + (o.showType ? A.badge("accent", A.typeLabel(n.type)) : "") + '</span>' +
       (o.parentLine && parent ? '<span class="sp-card-parent">Supports: ' + esc(parent.title) + '</span>' : "") +
+      (o.smartName ? '<span class="sp-card-parent">SMART goal: ' + esc(o.smartName) + '</span>' : "") +
       (n.successMetric ? '<span class="sp-card-parent">Success metric: ' + esc(n.successMetric) + '</span>' : "") +
       '<span class="sp-card-sub">' + esc(p.note) + (n.due ? " · due " + esc(A.fmtShort(n.due)) : "") + '</span>' + A.bar(p.pct, n.title + " progress", h) +
       '</button>';
@@ -394,8 +398,8 @@
       if (m.canMarkDone(n.id)) h5 += '<button type="button" class="btn btn-secondary" data-act="mark-done" data-id="' + esc(n.id) + '">' + (n.doneAt ? "Mark not done" : "Mark done") + '</button>';
       h5 += '<button type="button" class="btn btn-secondary" data-act="edit-node" data-id="' + esc(n.id) + '">Edit</button>';
       if (o.add) h5 += o.add;
-      h5 += '<button type="button" class="btn btn-secondary" data-act="move-node" data-dir="-1" data-id="' + esc(n.id) + '" aria-label="Move ' + esc(n.title) + ' up">Move up</button>' +
-        '<button type="button" class="btn btn-secondary" data-act="move-node" data-dir="1" data-id="' + esc(n.id) + '" aria-label="Move ' + esc(n.title) + ' down">Move down</button>';
+      h5 += '<button type="button" class="btn btn-secondary" data-act="move-node" data-dir="-1" data-id="' + esc(n.id) + '" aria-label="Move up: ' + esc(n.title) + '">Move up</button>' +
+        '<button type="button" class="btn btn-secondary" data-act="move-node" data-dir="1" data-id="' + esc(n.id) + '" aria-label="Move down: ' + esc(n.title) + '">Move down</button>';
       h5 += '<button type="button" class="btn btn-danger" data-act="delete-node" data-id="' + esc(n.id) + '">Delete</button></div>';
       h5 += '</div>';
     }
@@ -421,11 +425,18 @@
     return ys.sort().map(function (y) { return [String(y), String(y)]; });
   }
 
-  // o: { type, id (to edit), year, quarter, month, parentId, measure, goalId, title }
+  // The SMART goals a quarterly or monthly goal can be linked to: [["", "Not linked (independent)"], [id, name]...]. A finished goal is offered only while it is the current link.
+  A.smartChoices = function (currentId) {
+    const PX = window.JarvisPlannerLogic, out = [["", "Not linked (independent)"]];
+    A.goals().filter(function (g) { return PX && PX.isSmartGoal(g) && (!g.completed || g.id === currentId); }).forEach(function (g) { out.push([g.id, g.name]); });
+    return out;
+  };
+
+  // o: { type, id (to edit), year, quarter, month, parentId, measure, goalId, title, smartGoalId }
   A.openNodeSheet = function (o) {
     const m = A.model(), editing = o.id ? m.node(o.id) : null;
     if (o.id && !editing) { A.notice("That isn't there any more.", ""); return; }
-    const n = editing || { type: o.type, title: o.title || "", notes: "", year: o.year || m.settings.startYear, quarter: o.quarter || 1, month: o.month || "", due: "", measure: o.measure || "tasks", target: null, current: null, unit: "", goalId: o.goalId || "", status: "active", parentId: o.parentId || "" };
+    const n = editing || { type: o.type, title: o.title || "", notes: "", year: o.year || m.settings.startYear, quarter: o.quarter || 1, month: o.month || "", due: "", measure: o.measure || "tasks", target: null, current: null, unit: "", goalId: o.goalId || "", status: "active", parentId: o.parentId || "", smartGoalId: o.smartGoalId || "" };
     const type = n.type, label = A.typeLabel(type).toLowerCase();
     const mm = n.month ? n.month.slice(5) : (state.month ? state.month.slice(5) : "01");
     const goalOpts = [["", "Pick a goal…"]].concat(A.goals().map(function (g) { return [g.id, g.name]; }));
@@ -434,8 +445,11 @@
     if (type === "priority") body += A.fSelect("quarter", "Quarter", [["1", "Q1 (Jan–Mar)"], ["2", "Q2 (Apr–Jun)"], ["3", "Q3 (Jul–Sep)"], ["4", "Q4 (Oct–Dec)"]], String(n.quarter));
     if (type === "milestone") body += '<div class="form-row two-col"><div><label for="spf_year">Year</label><select id="spf_year" name="year">' + A.optionsHtml(yearOptions(n.year), String(n.year)) + '</select></div><div><label for="spf_month">Month</label><select id="spf_month" name="month">' + A.optionsHtml(monthOptions(), mm) + '</select><p class="sp-err hidden" data-err="month" role="alert"></p></div></div>';
     if (type !== "objective") {
+      body += A.fSelect("smartGoalId", "SMART goal it serves", A.smartChoices(n.smartGoalId), n.smartGoalId || "", { hint: "Pick one of your SMART goals and this shows under SMART-linked in Strategy. Leave it as it is and it is an independent goal." });
       const q = type === "priority" ? Number(n.quarter) : PL.quarterOfMonth(Number(mm));
-      body += A.fSelect("parentId", type === "priority" ? "Supports yearly objective" : "Part of", parentChoices(type, Number(n.year), q, n.id), n.parentId || "", { hint: type === "priority" ? "Optional. A quarterly priority can stand on its own." : "Optional. Pick the priority or objective this milestone moves forward." });
+      const pc = parentChoices(type, Number(n.year), q, n.id);
+      // Quarterly goals used to hang under a yearly objective. That is still possible while you have objectives (or this one has a parent).
+      if (type === "milestone" || pc.length > 1 || n.parentId) body += A.fSelect("parentId", type === "priority" ? "Supports yearly objective" : "Part of", pc, n.parentId || "", { hint: type === "priority" ? "Optional. A quarterly goal can stand on its own." : "Optional. Pick the quarterly goal or objective this monthly goal moves forward." });
     }
     body += A.fSelect("measure", "How will you measure it?", PL.MEASURES.map(function (x) { return [x.key, x.label]; }), n.measure, { hint: (PL.MEASURES.filter(function (x) { return x.key === n.measure; })[0] || {}).hint });
     body += '<div data-for="revenue budget number">' + A.fText("target", "Target", n.target === null || n.target === undefined ? "" : n.target, { mode: "decimal", placeholder: "e.g. 120000", hint: "Revenue and spending use the money you enter by month; they never use task completion." }) + '</div>';
@@ -461,6 +475,7 @@
     function repopulateParents(root) {
       if (type === "objective") return;
       const sel = root.querySelector('[name="parentId"]'), y = Number(root.querySelector('[name="year"]').value);
+      if (!sel) return;
       const q = type === "priority" ? Number(root.querySelector('[name="quarter"]').value) : PL.quarterOfMonth(Number(root.querySelector('[name="month"]').value));
       const keep = sel.value;
       const choices = parentChoices(type, y, q, editing ? editing.id : "");
@@ -474,7 +489,8 @@
         const input = Object.assign({}, v, { type: type, year: Number(v.year) || n.year });
         if (type === "milestone") input.month = String(input.year) + "-" + v.month;
         if (type === "priority") input.quarter = Number(v.quarter);
-        if (type === "objective") { input.parentId = ""; }
+        if (type === "objective") { input.parentId = ""; input.smartGoalId = n.smartGoalId || ""; }
+        if (v.parentId === undefined) input.parentId = n.parentId || "";
         const nodes = store.all("nodes");
         const c = { nodes: nodes, goals: A.goals(), today: store.today() };
         const r = editing ? PL.editNode(nodes, editing.id, input, c) : PL.addNode(nodes, input, c);
@@ -599,7 +615,7 @@
     const group = function (label, list) { return list.length ? '<optgroup label="' + esc(label) + '">' + list.map(function (n) { return '<option value="' + esc(n.id) + '"' + (cur && cur.id === n.id ? " selected" : "") + '>' + esc(n.title) + '</option>'; }).join("") + '</optgroup>' : ""; };
     const active = function (type) { return m.all(type).filter(function (n) { return n.status !== "dropped" || (cur && cur.id === n.id); }); };
     const sel = '<select id="spf_nodeId" name="nodeId"><option value=""' + (cur ? "" : " selected") + '>Not linked to the plan</option>' +
-      group("Yearly objectives", active("objective")) + group("Quarterly priorities", active("priority")) + group("Monthly milestones", active("milestone")) + '</select>';
+      group("Yearly objectives", active("objective")) + group("Quarterly goals", active("priority")) + group("Monthly goals", active("milestone")) + '</select>';
     const body = '<p class="sp-task-name">' + esc(t.text) + '</p>' + A.row("nodeId", "Counts toward", sel, { hint: "Completing the task moves this item and everything above it. The task itself is not changed." }) +
       A.fText("estMin", "Time you expect it to take (minutes, optional)", link && link.estMin ? link.estMin : "", { mode: "numeric", placeholder: "e.g. 45" });
     A.openSheet({
@@ -618,17 +634,17 @@
     });
   };
 
-  // The roadmap's own settings: the vision, where it starts, and how revenue is measured. (The planner's hours are in Calendar.)
+  // The plan's own settings: where the roadmap starts and how revenue is measured. (The planner's hours are in Calendar; the vision is on the Vision board.)
   A.openSettingsSheet = function () {
     const s = store.settings(), y = new Date().getFullYear();
     const years = []; for (let i = y - 2; i <= y + 3; i++) years.push([String(i), String(i)]);
-    const body = A.fArea("vision", "Your three-year vision", s.vision, { rows: 4, max: 600, placeholder: "Where do you want Gratiel — and your life — to be three years from now?" }) +
-      A.fSelect("startYear", "Year 1 of the roadmap", years, String(s.startYear), { hint: "The roadmap shows this year and the next two." }) +
+    const body = '<p class="sp-dim">Your vision is on the Vision board at the top of this page.</p>' +
+      A.fSelect("startYear", "Year 1 of the roadmap", years, String(s.startYear), { hint: "The yearly objectives show this year and the next two." }) +
       A.fSelect("revenueMetric", "How revenue is measured", [["sales", "Monthly sales revenue (default)"], ["mrr", "MRR (monthly recurring revenue)"]], s.revenueMetric, { hint: "Sales revenue adds months up. MRR is a snapshot, so a quarter or year shows its latest month. Only choose MRR if your business has subscriptions." });
     A.openSheet({
       title: "Plan settings", body: body, submit: "Save",
       onSubmit: function (v) {
-        if (!store.setSettings({ vision: v.vision, startYear: Number(v.startYear), revenueMetric: v.revenueMetric })) return { ok: false, message: store.error() };
+        if (!store.setSettings({ startYear: Number(v.startYear), revenueMetric: v.revenueMetric })) return { ok: false, message: store.error() };
         A.say("Saved");
         return { ok: true };
       }
@@ -713,9 +729,8 @@
     state.year = Number(today.slice(0, 4)); state.quarter = PL.quarterOfDate(today); state.month = PL.monthOfDate(today);
     const panel = $("panel-strategy");
     if (!panel) return;
-    Array.prototype.forEach.call(panel.querySelectorAll(".sp-sub-nav .sub-nav-btn"), function (b) {
-      b.addEventListener("click", function () { A.go(b.getAttribute("data-sp")); });
-    });
+    const ins = $("spInsightsBtn");
+    if (ins) ins.addEventListener("click", function () { A.go(state.view === "insights" ? "strategy" : "insights"); });
     $("spView").addEventListener("click", onClick);
     $("spView").addEventListener("change", onChange);
     $("spUndo").addEventListener("click", onClick);
@@ -748,7 +763,7 @@
     choices: function (currentId) {
       start();
       const out = [], nodes = PL.liveNodes(store.all("nodes"));
-      [["objective", "Yearly objectives"], ["priority", "Quarterly priorities"], ["milestone", "Monthly milestones"]].forEach(function (g) {
+      [["objective", "Yearly objectives"], ["priority", "Quarterly goals"], ["milestone", "Monthly goals"]].forEach(function (g) {
         nodes.filter(function (n) { return n.type === g[0] && (n.status !== "dropped" || n.id === currentId); })
           .sort(function (a, b) { return (a.year - b.year) || ((a.quarter || 0) - (b.quarter || 0)) || (a.order - b.order); })
           .forEach(function (n) { out.push({ id: n.id, label: n.title + (n.type === "objective" ? " (" + n.year + ")" : n.type === "priority" ? " (Q" + n.quarter + " " + n.year + ")" : " (" + A.monthLabel(n.month) + ")"), group: g[1] }); });

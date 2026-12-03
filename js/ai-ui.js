@@ -61,72 +61,72 @@
     st.links.forEach(function (l) { if (l && l.archived && !l.deletedAt) arch[l.id] = true; });
     return st.tasks.filter(function (x) { return x && !x.completed && x.date && x.date < t && x.kind !== "scheduled" && !x.habitId && !arch[x.id]; }).length;
   }
-  /* ---------------- this week's goals (yours and JARVIS's) ---------------- */
-
-  function aA() { return window.JarvisAiApply; }
-  function pstore() { const P = window.JarvisPlanStore; if (P && P.init) P.init(); return P || null; }
-  function weekStartToday() { const W = window.JarvisPlanWeekLogic; return W && W.mondayOf ? W.mondayOf(today()) : today(); }
-  function parentName(st, g) {
-    const n = g.parentId ? PL.liveNodes(st.nodes).filter(function (x) { return x.id === g.parentId; })[0] : null;
-    if (n) return n.title;
-    const goal = g.goalId ? st.goals.filter(function (x) { return x.id === g.goalId; })[0] : null;
-    return goal ? goal.name : "";
-  }
-  function weekGoalsHtml(idp) {
-    const P = pstore(); if (!P) return "";
-    const st = AI().readState(), gl = aA().weekGoalsOf(P.all("weeks"), weekStartToday());
-    let h = '<h3 class="ai-h">This week\u2019s goals</h3>';
-    if (!gl.length) h += '<p class="ai-dim">None yet. Add your own below, or let JARVIS prepare a weekly plan.</p>';
-    else h += '<ul class="ai-wg">' + gl.map(function (g) {
-      const pn = parentName(st, g), steps = list(g.steps);
-      return '<li class="ai-wg-item"><label class="ai-wg-main"><input type="checkbox" data-ai-wg="done" data-id="' + esc(g.id) + '"' + (g.done ? " checked" : "") + '> <span class="' + (g.done ? "ai-done" : "") + '">' + esc(g.title) + (g.ai ? ' <span class="vb-ai" title="Made with JARVIS AI">AI</span>' : "") + '</span></label>' +
-        (pn ? '<span class="ai-op-parent ai-wg-parent">Part of: ' + esc(pn) + '</span>' : "") +
-        (steps.length ? '<ul class="ai-wg-steps">' + steps.map(function (x) { return '<li><label class="ai-wg-step"><input type="checkbox" data-ai-wg="step" data-id="' + esc(g.id) + '" data-step="' + esc(x.id) + '"' + (x.done ? " checked" : "") + '> <span class="' + (x.done ? "ai-done" : "") + '">' + esc(x.text) + '</span></label></li>'; }).join("") + '</ul>' : "") +
-        '<button type="button" class="ai-link" data-ai-wg="remove" data-id="' + esc(g.id) + '" aria-label="Remove weekly goal: ' + esc(g.title) + '">Remove</button></li>';
-    }).join("") + '</ul>';
-    h += '<form class="ai-wg-add" data-ai-wg-form novalidate><label class="ai-label" for="' + idp + 'WG">Add a goal for this week</label><div class="ai-row"><input type="text" id="' + idp + 'WG" class="ai-input" maxlength="140" placeholder="Something that matters this week"><button type="submit" class="btn btn-secondary">Add goal</button></div><p class="ai-err" data-ai-wg-err role="alert"></p></form>';
-    return h;
-  }
   function list(v) { return Array.isArray(v) ? v : []; }
-  function weekGoalChange(fn) {
-    const P = pstore(); if (!P) return { ok: false, error: "The plan isn't ready yet." };
-    const r = fn(P.all("weeks"), weekStartToday());
-    if (!r.ok) return r;
-    return P.replace("weeks", r.weeks) ? r : { ok: false, error: "This phone couldn't save that." };
-  }
+  function aA() { return window.JarvisAiApply; }
 
-  function cardHtml(idp) {
-    const a = AI(), notice = setupNotice(), pend = a.pending().filter(function (r) { return r.kind !== "smart_goal"; });
-    let h = '<div class="card-title-row"><h2 class="card-title" id="' + idp + 'T">JARVIS</h2><button type="button" class="ai-gear" data-ai="settings" aria-label="Automation Settings">⚙</button></div><div class="ai-card">';
-    h += '<p class="ai-dim">I plan from your real goals, tasks, habits and calendar. You approve every change.</p>';
-    if (notice) h += '<p class="ai-notice" role="status">' + esc(notice) + '</p>';
-    h += '<div class="ai-row"><button type="button" class="btn btn-primary" data-ai="ask">Ask JARVIS</button><button type="button" class="btn btn-secondary" data-ai="new-goal">New goal with JARVIS</button></div>';
-    const od = overdueCount();
-    if (od && R.enabled(a.settings(), "reschedule") && a.signedIn()) h += '<p class="ai-line"><span>' + od + ' overdue task' + (od === 1 ? "" : "s") + '</span> <button type="button" class="ai-link" data-ai="reschedule">Suggest what to do</button></p>';
-    if (R.enabled(a.settings(), "review") && a.signedIn()) h += '<p class="ai-line"><button type="button" class="ai-link" data-ai="review-week">Analyze this week</button> <span class="ai-dim">what went well, what got in the way, and what to change</span></p>';
-    const running = a.runs().filter(function (r) { return r.status === "running"; });
-    if (running.length) h += '<p class="ai-line ai-dim" role="status">Preparing ' + running.map(function (r) { return esc(kindLabel(r).toLowerCase()); }).join(", ") + '…</p>';
-    if (pend.length) {
-      h += '<h3 class="ai-h">Ready to review</h3><ul class="ai-ready">' + pend.slice(0, 5).map(function (r) {
-        const n = r.result && r.result.ops ? r.result.ops.length : 0;
-        return '<li><span class="ai-ready-t">' + esc(kindLabel(r)) + ' <span class="ai-dim">' + (n ? n + " change" + (n === 1 ? "" : "s") : "insights") + '</span></span><button type="button" class="btn btn-secondary" data-ai="review" data-id="' + esc(r.id) + '">Review</button></li>';
-      }).join("") + '</ul>';
-    }
-    return h + weekGoalsHtml(idp) + '</div>';
+  /* ---------------- the compact button and its menu ---------------- */
+
+  // One small button (a star and the word JARVIS, with a count of plans waiting) in the Planner's toolbar and on Home. It opens a menu; nothing
+  // else of JARVIS takes room on those screens. When the AI is not connected the menu says so and offers the settings; the planner works without it.
+  function available() { const a = AI(); return !!(a && a.signedIn() && a.settings().master && a.state().backend !== "notSetup"); }
+  function pendingRuns() { return AI().pending().filter(function (r) { return r.kind !== "smart_goal"; }); }
+  function buttonHtml() {
+    const a = AI(); if (!a) return "";
+    const n = pendingRuns().length, busy = a.runs().some(function (r) { return r.status === "running"; });
+    return '<button type="button" class="btn btn-secondary ai-btn" data-ai="menu" aria-haspopup="dialog" aria-label="JARVIS' + (n ? ", " + n + (n === 1 ? " plan" : " plans") + " ready to review" : busy ? ", working" : "") + '">' +
+      '<span class="ai-btn-i" aria-hidden="true">\u2726</span><span class="ai-btn-t">JARVIS</span>' + (n ? ' <span class="ai-btn-n" aria-hidden="true">' + n + '</span>' : busy ? ' <span class="ai-btn-n is-busy" aria-hidden="true">&hellip;</span>' : "") + '</button>';
   }
-  // Redraws the cards without losing what you are typing or where the cursor was.
-  function renderCards() {
-    ["hmAiCard", "poAiCard"].forEach(function (id) {
-      const el = $(id); if (!el) return;
-      const typing = el.querySelector(".ai-wg-add input");
-      if (typing && (typing.value || document.activeElement === typing)) return;
-      const ae = document.activeElement, mine = ae && el.contains(ae) ? { ai: ae.getAttribute("data-ai"), wg: ae.getAttribute("data-ai-wg"), id: ae.getAttribute("data-id"), step: ae.getAttribute("data-step") } : null;
-      el.innerHTML = cardHtml(id); el.classList.remove("hidden");
-      if (mine && (mine.ai || mine.wg)) {
-        const sel = mine.wg ? '[data-ai-wg="' + mine.wg + '"]' + (mine.id ? '[data-id="' + mine.id + '"]' : "") + (mine.step ? '[data-step="' + mine.step + '"]' : "") : '[data-ai="' + mine.ai + '"]' + (mine.id ? '[data-id="' + mine.id + '"]' : "");
-        const t = el.querySelector(sel); if (t && t.focus) t.focus();
+  function dayRunOf(date) { return AI().runs().filter(function (r) { return r.kind === "daily" && r.key === "daily|" + date; }).sort(function (x, y) { return y.updatedAt - x.updatedAt; })[0] || null; }
+  // A slim line at the top of a day in the Planner, only while a plan for that day is being prepared or waits for you.
+  function dayStripHtml(date) {
+    const a = AI(); if (!a) return "";
+    const run = dayRunOf(date);
+    if (!run) return "";
+    if (run.status === "running") return '<p class="ai-strip" role="status">JARVIS is preparing this day\u2026</p>';
+    if (run.status === "proposed") return '<p class="ai-strip"><span>A plan for this day is ready to review.</span> <button type="button" class="btn btn-primary" data-ai="review" data-id="' + esc(run.id) + '">Review</button></p>';
+    return "";
+  }
+  function openMenu(opener) {
+    const a = AI(), P = window.JarvisPlanner, ctx = P && P.context ? P.context() : null, rows = [], notice = setupNotice();
+    if (notice) rows.push({ key: "settings", label: "JARVIS isn\u2019t ready", sub: notice });
+    else {
+      rows.push({ key: "ask", label: "Ask JARVIS", sub: "Questions about your plan, answered from your saved data" });
+      rows.push({ key: "new-goal", label: "New SMART goal", sub: "Describe a goal and JARVIS shapes it" });
+      if (ctx && ctx.tab === "daily" && R.enabled(a.settings(), "daily")) {
+        const run = dayRunOf(ctx.date);
+        if (run && run.status === "proposed") rows.push({ key: "day-approve", label: "Review the plan for this day", sub: "Approve what you want; nothing is applied until you do" });
+        else rows.push({ key: "day-generate", label: "Plan this day with JARVIS", sub: "A proposal for the top three and the schedule" });
+        if (run && (run.status === "proposed" || run.status === "applied" || run.status === "dismissed")) rows.push({ key: "day-regen", label: "Make a new plan for this day" });
+        rows.push({ key: "day-adjust", label: "Adjust the workload", sub: "Lighter, tired, heavier" });
+        rows.push({ key: "day-locks", label: "Lock tasks", sub: "Tasks JARVIS must not move" });
+      }
+      pendingRuns().slice(0, 6).forEach(function (r) { const n = r.result && r.result.ops ? r.result.ops.length : 0; rows.push({ key: "review:" + r.id, label: "Review: " + kindLabel(r), sub: n ? n + " change" + (n === 1 ? "" : "s") + " to approve" : "Insights" }); });
+      if (R.enabled(a.settings(), "review")) rows.push({ key: "review-week", label: "Analyze this week", sub: "What went well, what got in the way, what to change" });
+      const od = overdueCount();
+      if (od && R.enabled(a.settings(), "rescheduling")) rows.push({ key: "reschedule", label: "Suggest what to do with earlier tasks (" + od + ")", sub: "Move, split or put away; you approve each" });
+      if (R.enabled(a.settings(), "progress")) rows.push({ key: "progress", label: "How am I doing?", sub: "Your goals against their dates" });
+    }
+    rows.push({ key: "settings", label: "Automation Settings", sub: "Switches, protected times, connection test", minor: true });
+    window.JarvisMenu.open({
+      title: "JARVIS", opener: opener, rows: rows,
+      onPick: function (key) {
+        const date = ctx && ctx.date ? ctx.date : today();
+        if (key === "ask") assistant();
+        else if (key === "new-goal") goalSheet();
+        else if (key === "settings") settingsSheet();
+        else if (key.indexOf("day-") === 0) dayClick(key.slice(4), date);
+        else if (key.indexOf("review:") === 0) { const r = AI().run(key.slice(7)); if (r && r.result) review().open(r); }
+        else if (key === "review-week") { toast("JARVIS is reading your week\u2026"); AI().request("review", { kind: "weekly", date: today() }, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
+        else if (key === "reschedule") { toast("JARVIS is looking at your earlier tasks\u2026"); AI().request("reschedule", {}, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
+        else if (key === "progress") { toast("JARVIS is checking your goals\u2026"); AI().request("progress", {}, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
       }
     });
+  }
+  // Home's slot: the same button on a slim line.
+  function renderSlots() {
+    const el = $("hmAiCard"); if (!el || !AI()) return;
+    el.innerHTML = '<span class="hm-ai-t">Plan with JARVIS</span>' + buttonHtml();
+    el.classList.remove("hidden");
   }
 
   /* ---------------- Goals strip ---------------- */
@@ -138,84 +138,24 @@
     const d = g.progressPct - expected;
     return d >= -10 ? "On track" : d >= -25 ? "A little behind" : "Behind";
   }
-  const openGoals = {};
-  function fmtNum(n) { return Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
-  function goalDetailHtml(g, brief, st) {
-    const GL = window.JarvisGoalsLogic, VL = window.JarvisVisionLogic, p = GL.progress(g, st.tasks), t = today();
-    const rows = [], money = /^[^A-Za-z0-9]{1,2}$/.test(p.unit || "");
-    const val = function (n) { return money ? p.unit + fmtNum(n) : fmtNum(n) + (p.unit ? " " + p.unit : ""); };
-    if (p.mode === "numeric") rows.push(["Progress", g.currentValue === undefined ? "Your current number isn’t entered yet" : val(p.current) + " of " + val(p.target) + " (" + p.pct + "%)"]);
-    else if (p.mode === "milestones") rows.push(["Progress", p.done + " of " + p.total + " milestones (" + p.pct + "%)"]);
-    else rows.push(["Progress", p.pct + "% (the percentage you set)"]);
-    if (brief && brief.expectedPct !== undefined) rows.push(["Target progress", brief.expectedPct + "% of the time has passed"]);
-    const cd = VL.countdown(g.targetDate, t); if (cd.label) rows.push(["Time remaining", cd.label + (g.targetDate ? " (" + shortDate(g.targetDate) + ", " + g.targetDate.slice(0, 4) + ")" : "")]);
-    let h = '<dl class="ai-dl">' + rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join("") + '</dl>';
-    const ms = GL.milestones(g), doneMs = ms.filter(function (m) { return GL.milestoneDone(m, st.tasks); }), left = ms.filter(function (m) { return !GL.milestoneDone(m, st.tasks); });
-    if (ms.length) h += '<p class="ai-dl-h">Milestones</p><ul class="ai-ms">' + doneMs.map(function (m) { return '<li class="ai-ms-done"><span class="ai-tick" aria-hidden="true">✓</span> <span class="visually-hidden">Done: </span>' + esc(m.text) + '</li>'; }).join("") + left.map(function (m) { return '<li><span class="visually-hidden">Still to do: </span>' + esc(m.text) + (m.due ? ' <span class="ai-dim">' + esc(shortDate(m.due)) + '</span>' : "") + '</li>'; }).join("") + '</ul>';
-    const next = st.tasks.filter(function (x) { return x && x.goalId === g.id && !x.completed && x.date && x.date >= t; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.time).localeCompare(String(b.time)); }).slice(0, 3);
-    h += '<p class="ai-dl-h">Upcoming actions</p>' + (next.length ? '<ul class="ai-ms">' + next.map(function (x) { return '<li>' + esc(x.text) + ' <span class="ai-dim">' + esc(shortDate(x.date)) + '</span></li>'; }).join("") + '</ul>' : '<p class="ai-dim">Nothing is planned for this goal yet.</p>');
-    if (list(g.roadmap).length) h += '<p class="ai-dl-h">Roadmap</p><ol class="ai-road">' + g.roadmap.map(function (r) { return '<li><strong>' + esc(r.label) + '</strong> <span class="ai-dim">' + esc(r.period) + '</span><br>' + esc(r.outcome) + '</li>'; }).join("") + '</ol>';
-    if (R.enabled(AI().settings(), "progress") && AI().signedIn()) h += '<button type="button" class="btn btn-secondary" data-ai="goal-steps" data-id="' + esc(g.id) + '">Recommended next steps</button>';
-    return h;
+  // Every goal's progress against the share of its time that has passed: { goalId: { pct, expected, label } }. Strategy draws it on the SMART goal cards.
+  function paceMap() {
+    const out = {};
+    try {
+      const a = AI(), st = a.readState();
+      (window.JarvisAiContext.build("progress", Object.assign({}, st, { today: today(), habits: [], items: [] }), { input: {} }).goals || []).forEach(function (b) { out[b.id] = { pct: b.progressPct, expected: b.expectedPct, label: paceOf(b, b.expectedPct) }; });
+    } catch (e) { /* no comparison is shown */ }
+    return out;
   }
-  function goalsStripHtml() {
-    const a = AI(), notice = setupNotice(), st = a.readState();
-    const ctxGoals = window.JarvisAiContext.build("progress", Object.assign({}, st, { today: today(), habits: [], items: [] }), { input: {} }).goals || [];
-    let h = '<div class="ai-row"><button type="button" class="btn btn-primary" data-ai="new-goal">New goal with JARVIS</button>' + (R.enabled(a.settings(), "progress") && ctxGoals.length ? '<button type="button" class="btn btn-secondary" data-ai="progress">How am I doing?</button>' : "") + '</div>';
-    if (notice) h += '<p class="ai-notice" role="status">' + esc(notice) + '</p>';
-    if (ctxGoals.length) h += '<ul class="ai-pace">' + ctxGoals.slice(0, 6).map(function (b) {
-      const g = st.goals.filter(function (x) { return x.id === b.id; })[0]; if (!g) return "";
-      const label = paceOf(b, b.expectedPct);
-      return '<li><details class="ai-gd" data-gid="' + esc(g.id) + '"' + (openGoals[g.id] ? " open" : "") + '><summary><span class="ai-pace-name">' + esc(b.name) + (g.ai ? ' <span class="vb-ai" title="Made with JARVIS AI">AI</span>' : "") + '</span>' +
-        '<span class="ai-pace-fig">' + (b.progressPct === undefined ? "" : b.progressPct + "% done" + (b.expectedPct !== undefined ? " · " + b.expectedPct + "% of the time used" : "")) + '</span>' +
-        (label ? '<span class="ai-chip ai-chip-' + (label === "On track" ? "on_track" : label === "Behind" ? "behind" : "at_risk") + '">' + esc(label) + '</span>' : "") + '</summary><div class="ai-gd-body">' + goalDetailHtml(g, b, st) + '</div></details></li>';
-    }).join("") + '</ul><p class="ai-dim">Progress is calculated from each goal’s own measure (milestones, a number or your percentage). Finishing tasks doesn’t count as reaching a goal.</p>';
-    return h;
-  }
-  function renderGoals() { const el = $("aiGoalsRoot"); if (el) el.innerHTML = goalsStripHtml(); }
 
-  /* ---------------- Daily plan buttons (drawn by the Calendar's planner) ---------------- */
+  /* ---------------- the day (the buttons are rows in the JARVIS menu) ---------------- */
 
-  function dayBarInner(date) {
-    const a = AI(), runs = a.runs().filter(function (r) { return r.kind === "daily" && r.key === "daily|" + date; }).sort(function (x, y) { return y.updatedAt - x.updatedAt; });
-    const run = runs[0] || null, notice = setupNotice(), enabled = R.enabled(a.settings(), "daily");
-    const st = a.readState(), locked = st.tasks.filter(function (t) { return t && t.date === date && t.locked && !t.completed; }).length;
-    let h = '<div class="ai-bar-head"><span class="ai-bar-t">JARVIS</span>';
-    if (run && run.status === "running") h += '<span class="ai-dim" role="status">Preparing your day…</span>';
-    else if (run && run.status === "proposed") h += '<span class="ai-ok">A plan is ready</span>';
-    else if (run && run.status === "applied") h += '<span class="ai-ok">Plan approved</span>';
-    h += '</div>';
-    if (!enabled) h += '<p class="ai-notice">Daily plan generation is turned off in Automation Settings.</p>';
-    else if (notice) h += '<p class="ai-notice">' + esc(notice) + '</p>';
-    const busy = run && run.status === "running";
-    h += '<div class="ai-row">';
-    if (run && run.status === "proposed") h += '<button type="button" class="btn btn-primary" data-ai-day="approve" data-date="' + esc(date) + '">Approve plan</button>';
-    else h += '<button type="button" class="btn btn-primary" data-ai-day="generate" data-date="' + esc(date) + '"' + (busy || !enabled ? " disabled" : "") + '>' + (run && run.status === "applied" ? "Generate again" : "Generate my day") + '</button>';
-    if (run && (run.status === "proposed" || run.status === "applied" || run.status === "dismissed")) h += '<button type="button" class="btn btn-secondary" data-ai-day="regen" data-date="' + esc(date) + '"' + (busy ? " disabled" : "") + '>Regenerate plan</button>';
-    h += '<button type="button" class="btn btn-secondary" data-ai-day="adjust" data-date="' + esc(date) + '"' + (busy || !enabled ? " disabled" : "") + '>Adjust workload</button>';
-    h += '<button type="button" class="btn btn-secondary" data-ai-day="locks" data-date="' + esc(date) + '">🔒 Locks' + (locked ? " (" + locked + ")" : "") + '</button></div>';
-    return h;
-  }
-  function dayToolbarHtml(date) {
-    noteDayShown(date);
-    return '<div class="ai-bar" data-ai-day-root data-date="' + esc(date) + '">' + dayBarInner(date) + '</div>';
-  }
-  function renderDayBars() {
-    Array.prototype.forEach.call(document.querySelectorAll("[data-ai-day-root]"), function (el) {
-      const f = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute("data-ai-day") : "";
-      el.innerHTML = dayBarInner(el.getAttribute("data-date"));
-      if (f) { const t = el.querySelector('[data-ai-day="' + f + '"]'); if (t && !t.disabled) t.focus(); }
-    });
-  }
   let dayTimer = 0, dayShown = "";
-  // Opening the Daily plan prepares a proposal on its own when that is switched on (never applied without approval). Only when the Daily
-  // plan is actually on screen, and only for TODAY: the Calendar draws in the background and you may browse other days, and neither may
-  // start a (paid) request.
+  // Opening the Daily Planner on TODAY prepares a proposal on its own when that is switched on (never applied without approval). Only when the
+  // Daily Planner is really on screen for today: browsing other days or drawing in the background never starts a (paid) request.
   function checkDayVisible() {
-    const t = today();
-    if (dayShown === t) return;
-    const el = document.querySelector('[data-ai-day-root][data-date="' + t + '"]');
-    if (!el || el.offsetParent === null) return;
+    const t = today(), P = window.JarvisPlanner, ctx = P && P.context ? P.context() : null;
+    if (dayShown === t || !ctx || !ctx.active || ctx.tab !== "daily" || ctx.date !== t) return;
     dayShown = t;
     AI().auto("daily", { date: t });
   }
@@ -259,7 +199,7 @@
       body: '<p class="ai-dim">A locked task is never moved, re-timed or put away by JARVIS. Calendar events and time blocks are never moved by JARVIS at all.</p>' +
         (tasks.length ? '<ul class="ai-locks">' + tasks.map(function (t) { return '<li><label class="ai-lock"><input type="checkbox" data-ai-lock="' + esc(t.id) + '"' + (t.locked ? " checked" : "") + '> <span>' + (t.time ? esc(t.time) + " · " : "") + esc(t.text) + '</span></label></li>'; }).join("") + '</ul>' : '<p class="ai-dim">No open tasks on this day.</p>'),
       onChange: function (el) { if (el.hasAttribute && el.hasAttribute("data-ai-lock")) AI().setLock(el.getAttribute("data-ai-lock"), el.checked); },
-      onClose: function () { renderDayBars(); }
+      onClose: function () { refresh(); }
     });
   }
 
@@ -316,7 +256,7 @@
   }
   // After a SMART goal is approved: prepare its roadmap (when that is switched on).
   function planGoal(g) {
-    if (!R.enabled(AI().settings(), "breakdown")) { toast("Goal added. Automatic breakdown is turned off in Automation Settings."); return; }
+    if (!R.enabled(AI().settings(), "breakdown")) { toast("Planning a goal is turned off in Automation Settings. You can add quarterly, monthly and weekly goals yourself."); return; }
     toast("JARVIS is planning “" + g.name + "”…");
     AI().request("breakdown", { goalId: g.id }, {}).then(function (r) { if (!r.ok) { toast(r.error.message); return; } review().open(r.run); });
   }
@@ -421,7 +361,7 @@
           });
         }
       },
-      onClose: function () { renderCards(); renderGoals(); }
+      onClose: function () { refresh(); }
     });
   }
   function redrawSettings(root) { const b = root.querySelector("[data-ai-set]"); if (b) b.innerHTML = settingsBody(); }
@@ -429,56 +369,29 @@
   /* ---------------- clicks ---------------- */
 
   function onClick(e) {
-    const day = e.target.closest && e.target.closest("[data-ai-day]");
-    if (day) { e.preventDefault(); dayClick(day.getAttribute("data-ai-day"), day.getAttribute("data-date")); return; }
     const b = e.target.closest && e.target.closest("[data-ai]");
     if (!b) return;
     const act = b.getAttribute("data-ai");
-    if (act === "ask") assistant();
+    if (act === "menu") openMenu(b);
+    else if (act === "ask") assistant();
     else if (act === "new-goal") goalSheet();
     else if (act === "settings") settingsSheet();
     else if (act === "review") { const r = AI().run(b.getAttribute("data-id")); if (r && r.result) review().open(r); }
-    else if (act === "reschedule") { toast("JARVIS is looking at your missed tasks…"); AI().request("reschedule", {}, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
-    else if (act === "review-week") { toast("JARVIS is reading your week…"); AI().request("review", { kind: "weekly", date: today() }, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
+    else if (act === "reschedule") { toast("JARVIS is looking at your missed tasks\u2026"); AI().request("reschedule", {}, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
+    else if (act === "review-week") { toast("JARVIS is reading your week\u2026"); AI().request("review", { kind: "weekly", date: today() }, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
     else if (act === "goal-steps") { const id = b.getAttribute("data-id"); toast("JARVIS is looking at this goal\u2026"); AI().request("progress", { goalIds: [id] }, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
-    else if (act === "progress") { toast("JARVIS is checking your goals…"); AI().request("progress", {}, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
+    else if (act === "progress") { toast("JARVIS is checking your goals\u2026"); AI().request("progress", {}, { regenerate: true }).then(function (r) { if (!r.ok) toast(r.error.message); else review().open(r.run); }); }
   }
 
-  function onWeekGoalEvent(e) {
-    const t = e.target;
-    if (e.type === "submit" && t.hasAttribute && t.hasAttribute("data-ai-wg-form")) {
-      e.preventDefault();
-      const input = t.querySelector("input"), r = weekGoalChange(function (weeks, ws) { return aA().addWeekGoal(weeks, ws, input.value, { now: Date.now(), makeId: function (p) { return core().uid(p); } }); });
-      if (!r.ok) { t.querySelector("[data-ai-wg-err]").textContent = r.error; return; }
-      input.value = ""; renderCards(); return;
-    }
-    if (e.type === "change" && t.getAttribute && t.getAttribute("data-ai-wg")) {
-      const kind = t.getAttribute("data-ai-wg"), id = t.getAttribute("data-id");
-      if (kind === "done") weekGoalChange(function (weeks, ws) { return aA().setWeekGoalDone(weeks, ws, id, t.checked, { now: Date.now() }); });
-      else if (kind === "step") weekGoalChange(function (weeks, ws) { return aA().setWeekStepDone(weeks, ws, id, t.getAttribute("data-step"), t.checked, { now: Date.now() }); });
-    }
-  }
-  function onWeekGoalClick(e) {
-    const b = e.target.closest && e.target.closest('[data-ai-wg="remove"]');
-    if (!b) return;
-    const id = b.getAttribute("data-id");
-    weekGoalChange(function (weeks, ws) { return aA().removeWeekGoal(weeks, ws, id, { now: Date.now() }); });
-  }
-
-  function refresh() { renderCards(); renderGoals(); renderDayBars(); }
+  function refresh() { renderSlots(); document.dispatchEvent(new CustomEvent("jarvis-ai-ui-changed")); }
   function init() {
-    document.addEventListener("click", function (e) { onClick(e); onWeekGoalClick(e); noteDayShown(); });
-    document.addEventListener("change", onWeekGoalEvent);
-    document.addEventListener("submit", onWeekGoalEvent);
-    document.addEventListener("toggle", function (e) { const d = e.target; if (d && d.classList && d.classList.contains("ai-gd")) openGoals[d.getAttribute("data-gid")] = d.open; }, true);
-    const P = pstore(); if (P && P.subscribe) P.subscribe(function (kind) { if (kind === "weeks") renderCards(); });
-
+    document.addEventListener("click", function (e) { onClick(e); });
     document.addEventListener("jarvis-ai-changed", refresh);
-    ["jarvis-goals-changed", "jarvis-tasks-changed"].forEach(function (ev) { document.addEventListener(ev, function () { renderGoals(); renderCards(); }); });
+    ["jarvis-goals-changed", "jarvis-tasks-changed"].forEach(function (ev) { document.addEventListener(ev, renderSlots); });
     refresh();
     window.setTimeout(refresh, 800);
   }
   document.addEventListener("jarvis-ready-to-start", init, { once: true });
 
-  window.JarvisAIUI = { dayToolbarHtml: dayToolbarHtml, assistant: assistant, goalSheet: goalSheet, settings: settingsSheet, refresh: refresh };
+  window.JarvisAIUI = { buttonHtml: buttonHtml, openMenu: openMenu, available: available, dayStripHtml: dayStripHtml, dayShown: noteDayShown, paceMap: paceMap, assistant: assistant, goalSheet: goalSheet, planGoal: planGoal, settings: settingsSheet, refresh: refresh };
 })();

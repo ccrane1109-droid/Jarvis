@@ -2,7 +2,7 @@
    JARVIS — Planning › one Add and one Search for everything in Planning.
 
    JarvisPlanQuick.openAdd({ date, from, opener })   a task, an event, a time block, a habit, a goal or a milestone. The thing you are looking at
-                                                     (from: "overview" | "calendar" | "habits" | "strategy") is offered first, and the day you are
+                                                     (from: "planner" | "calendar" | "habits" | "strategy") is offered first, and the day you are
                                                      looking at is already filled in.
    JarvisPlanQuick.openSearch({ opener })            tasks, events, habits, time blocks and goals by name. A result opens the real record in the
                                                      screen that owns it, so an edit there is the one edit.
@@ -33,7 +33,7 @@
     milestone: { label: "Milestone", sub: "A checkpoint for the month" },
     routine: { label: "Routine", sub: "Put a reusable sequence on days" }
   };
-  const FIRST = { overview: "task", calendar: "event", habits: "habit", strategy: "goal" };
+  const FIRST = { planner: "task", calendar: "event", habits: "habit", strategy: "goal" };
   const ORDER = ["task", "event", "block", "habit", "goal", "milestone", "routine"];
 
   function newHabit() {

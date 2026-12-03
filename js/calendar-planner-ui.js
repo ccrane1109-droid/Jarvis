@@ -1,5 +1,5 @@
 /* ==========================================================================
-   JARVIS — Calendar › Day: the daily planner (the screen).
+   JARVIS — the day planner's pieces: drawn in the Planner (where the schedule is built) and, read-only, in the Calendar (where it is followed).
 
    One connected planning system: this file owns almost no data. What is on a day comes from what already exists (calendar events,
    your tasks in the To-Do list, the plan's time blocks, goal dates); the Calendar (calendar-ui.js) hands it to this file and draws
@@ -7,8 +7,12 @@
    the plan's storage, so it is backed up with everything else. The rules are in day-planner-logic.js.
 
    What this file draws:
-     the Daily plan (Top 3, tasks still to schedule, notes, an end-of-day reflection), a timeline in time order with the free time
-     between things, the Add menu (task, event or time block), and the task form.
+     for the Planner: the top three, the tasks still to schedule, the notes and end-of-day reflection, the timeline with its free
+     time (a free stretch is a button that plans something there), the Add menu (task, habit, time block, event) and the task form.
+     for the Calendar: the day as a schedule to follow (the same timeline, free time as plain words), the day's top three to tick,
+     and a button that opens the day in the Planner. The Calendar builds nothing here but events.
+   Two screens use it, each with its own "host" (what it gives this file: see attach() and attachPlanner()); the one whose panel is
+   on screen is the one that is used.
 
    Nothing is reported as done unless it was saved. A box you are typing in is saved when you leave it, when you press Enter, and
    when the page is hidden, so nothing typed is lost.
@@ -21,7 +25,16 @@
   const UI_KEY = "jarvisCalPlannerUi", SAVE_MS = 600, SHOW_TASKS = 5;
   const LENGTHS = [[0, "Just a time (no block)"], [15, "15 minutes"], [30, "30 minutes"], [45, "45 minutes"], [60, "1 hour"], [90, "1 hour 30 minutes"], [120, "2 hours"], [180, "3 hours"]];
 
-  let host = null;            // what the Calendar gives this file: see attach()
+  const hosts = { cal: null, planner: null };      // what each screen gives this file: see attach() and attachPlanner()
+  let forced = "";        // while a screen draws itself it says so (runAs), so it uses its own host even when its panel is not the one on screen
+  function current() {
+    if (forced) return hosts[forced] || null;
+    const pp = document.getElementById("panel-planning");
+    return hosts.planner && pp && pp.classList.contains("active") ? hosts.planner : (hosts.cal || hosts.planner);
+  }
+  function runAs(name, fn) { const prev = forced; forced = name; try { return fn(); } finally { forced = prev; } }
+  const host = new Proxy({}, { get: function (_, k) { const h = current(); return h ? h[k] : undefined; } });
+  function onPlanner() { return !!hosts.planner && current() === hosts.planner; }
   let pending = null;         // a note being typed: { type, date, index, text, timer }
   let selfWrite = 0;          // set while this file saves the day's record, so its own save does not redraw the page under the cursor
   let ui = readUi();
@@ -41,8 +54,6 @@
     return { plan: "", habits: false, habitsList: true, ref: false, allTasks: false, showHabits: true };
   }
   function saveUi() { try { window.localStorage.setItem(UI_KEY, JSON.stringify({ plan: ui.plan, habits: ui.habits, habitsList: ui.habitsList, ref: ui.ref, showHabits: ui.showHabits })); } catch (e) { /* the choice is only for this visit */ } }
-  // The Daily plan is open by default on a wide screen and folded on a phone, so the schedule is the first thing there.
-  function planOpen() { return ui.plan ? ui.plan === "open" : !isPhone(); }
 
   /* ---------------- saving the day's record ---------------- */
 
@@ -80,9 +91,10 @@
     try { const w = W.winOf(S ? S.settings() : null); if (w && w.end > w.start) return { start: w.start, end: w.end }; } catch (e) { /* the default window is used */ }
     return { start: 360, end: 1320 };
   }
-  function freeRowHtml(r, past) {
+  function freeRowHtml(r, past, follow) {
     if (past) return "";
     const t0 = toTime(r.start), t1 = toTime(r.end);
+    if (follow) return '<div class="cdp-free is-static"><span class="cdp-free-time">' + esc(label(t0)) + ' <small>' + esc(label(t1)) + '</small></span> <span class="cdp-free-bar" aria-hidden="true"></span> <span class="cdp-free-main"><span>Free \u00b7 ' + esc(D.hm(r.minutes)) + '</span></span></div>';
     return '<div class="cdp-free"><button type="button" class="cdp-free-btn" data-cdp="free" data-start="' + t0 + '" data-end="' + t1 + '" aria-label="' + esc(label(t0) + " " + label(t1) + " Free · " + D.hm(r.minutes) + " + Plan, plan something here") + '">' +
       '<span class="cdp-free-time">' + esc(label(t0)) + ' <small>' + esc(label(t1)) + '</small></span> <span class="cdp-free-bar" aria-hidden="true"></span> ' +
       '<span class="cdp-free-main"><span>Free · ' + esc(D.hm(r.minutes)) + '</span> <em>+ Plan</em></span></button></div>';
@@ -94,7 +106,8 @@
   const PARTS = [{ id: "morning", label: "Morning", from: 0 }, { id: "afternoon", label: "Afternoon", from: 720 }, { id: "evening", label: "Evening", from: 1020 }];
   function partIndex(min) { return min < 720 ? 0 : min < 1020 ? 1 : 2; }
   function isDoneRow(r) { return r.type === "item" && !!r.item.completed; }
-  function timelineHtml(date, tl) {
+  // follow: the Calendar's way (a free stretch is words; nothing here plans anything). Without it, a free stretch is a button that plans something there.
+  function timelineHtml(date, tl, follow) {
     const t = host.today(), past = date < t, isToday = date === t, nowMin = host.nowMin();
     const rows = tl.rows.filter(function (r) { return !(r.type === "free" && past); });
     const live = rows.filter(function (r) { return !isDoneRow(r); }), done = rows.filter(isDoneRow);
@@ -104,13 +117,13 @@
     let out = "", markedNow = !isToday, part = -1;
     live.forEach(function (r) {
       const pi = partIndex(r.start);
-      if (pi !== part) { part = pi; out += '<h4 class="cdp-part">' + PARTS[pi].label + '</h4>'; }
+      if (pi !== part) { part = pi; out += '<h3 class="cdp-part">' + PARTS[pi].label + '</h3>'; }
       if (!markedNow && r.end > nowMin && (r.type === "free" || !r.point || r.start >= nowMin)) {
         // the row that is on now (or comes next): a line above it, unless it is happening right now
         if (r.start > nowMin) out += nowRowHtml();
         markedNow = true;
       }
-      if (r.type === "free") out += freeRowHtml(r, past);
+      if (r.type === "free") out += freeRowHtml(r, past, follow);
       else if (r === nextRow) out += '<div class="cdp-next"><span class="cdp-next-tag">' + (r.start <= nowMin ? "Now" : "Up next") + '</span>' + host.rowHtml(r.item) + '</div>';
       else out += host.rowHtml(r.item);
     });
@@ -128,7 +141,7 @@
   //   planned = time taken inside your planner hours by events, time blocks and tasks with a time (a task with a time and no block counts a
   //   short while); habits take no time because a habit has no length; free = what is left of your hours, from now on for today.
   function glanceHtml(dates, items) {
-    if (!D || !host) return "";
+    if (!D || !current()) return "";
     const t = host.today(), win = dayWindow();
     const days = dates.map(function (d) {
       const di = host.dayItems(items, d), tl = D.timeline({ date: d, items: di, window: win, nowMin: host.nowMin(), today: t });
@@ -189,17 +202,21 @@
     const n = r.top.length + r.doItems.length + r.stopItems.length;
     let html = '<div class="cdp-sec cdp-ref"><button type="button" class="cdp-ref-h" data-cdp="ref-toggle" aria-expanded="' + ui.ref + '"><span>From your weekly plan</span><span class="cdp-plan-sum">' + n + (n === 1 ? " item" : " items") + ' \u00b7 optional</span><span class="cdp-chev" aria-hidden="true"></span></button>';
     if (ui.ref) {
-      const list = function (title, arr, fn) { return arr.length ? '<h4 class="cdp-ref-t">' + title + '</h4><ul class="cdp-ref-list">' + arr.map(fn).join("") + '</ul>' : ""; };
+      const list = function (title, arr, fn) { return arr.length ? '<h3 class="cdp-ref-t">' + title + '</h3><ul class="cdp-ref-list">' + arr.map(fn).join("") + '</ul>' : ""; };
       html += '<div class="cdp-ref-body">' + list("Top three this week", r.top, function (x) { return '<li class="' + (x.done ? "is-done" : "") + '">' + (x.done ? "&#10003; " : "") + esc(x.text) + '</li>'; }) +
         list("Things to do this week", r.doItems, function (x) { return '<li class="' + (x.done ? "is-done" : "") + '">' + (x.done ? "&#10003; " : "") + esc(x.text) + '</li>'; }) +
         list("Things to stop doing", r.stopItems, function (x) { return '<li>' + esc(x.text) + '</li>'; }) +
-        '<button type="button" class="cal-more" data-cdp="open-strategy">Change these in Strategy</button></div>';
+        '<button type="button" class="cal-more" data-cdp="open-strategy" data-date="' + date + '">Change these in the Weekly Planner</button></div>';
     }
     return html + '</div>';
   }
-  function openStrategy() {
-    const b = document.getElementById("navBtnStrategy"); if (b) b.click();
-    window.setTimeout(function () { if (window.JarvisPlan && window.JarvisPlan.go) window.JarvisPlan.go("weekly"); }, 0);
+  // The weekly plan is made in the Planner's Weekly tab; this opens it on the week of `date`.
+  function openStrategy(date) { openPlanner(date || host.date(), "weekly"); }
+  // Open the Planner on a day (or its week). The Calendar's way into the place where the schedule is built.
+  function openPlanner(date, tab) {
+    const P = window.JarvisPlanner;
+    if (P && P.open) P.open(tab || "daily", { date: date });
+    else { const b = document.getElementById("navBtnPlanning"); if (b) b.click(); }
   }
 
   /* ---------------- Daily plan ---------------- */
@@ -236,32 +253,26 @@
     if (!G || !G.stepsForDay || date < host.today()) return "";
     const list = G.stepsForDay(date, 3);
     if (!list.length) return "";
-    return '<div class="cdp-sec"><h4 class="cdp-h">From your goals</h4><ul class="cdp-gsteps">' + list.map(function (s) {
+    return '<div class="cdp-sec"><h3 class="cdp-h">From your goals</h3><ul class="cdp-gsteps">' + list.map(function (s) {
       return '<li class="cdp-gs' + (s.overdue ? " is-overdue" : "") + '"><span class="cdp-gs-main"><span class="cdp-gs-t">' + esc(s.title) + '</span><span class="cdp-gs-s">' + esc(s.goalName + (s.due ? " \u00b7 " + host.dayName(s.due, { month: "short", day: "numeric" }) : "")) + '</span></span>' +
         '<button type="button" class="btn btn-secondary cdp-sched" data-cdp="goal-step" data-key="' + esc(s.key) + '" aria-label="' + esc("Add to day: " + s.title) + '">Add to day</button></li>';
     }).join("") + '</ul></div>';
   }
-  function planSummary(top, unsched) {
-    const set = top.filter(function (s) { return !s.empty; }), done = set.filter(function (s) { return s.done; }).length, open = unsched.filter(function (t) { return !t.completed; }).length;
-    const a = set.length ? "Top 3: " + done + " of " + set.length + " done" : "Set your top 3";
-    return a + (open ? " · " + open + " to schedule" : "");
+  // The Planner's pieces of a day. Each is drawn on its own so the Planner can lay them out; they save the same day record the Calendar reads.
+  function topPanelHtml(date) {
+    const S = store(), h = habits(), view = S ? D.view(S.all("days"), date) : D.view([], date);
+    return topHtml(date, D.topItems(view, h ? h.getTasks() : []));
   }
-  function planHtml(date, view, tasks, unsched) {
-    const top = D.topItems(view, tasks), open = planOpen(), isToday = date === host.today();
-    let html = '<section class="cdp-plan' + (open ? " is-open" : "") + '" aria-labelledby="cdpPlanH"><h3 class="cdp-plan-h" id="cdpPlanH"><button type="button" class="cdp-plan-toggle" data-cdp="plan-toggle" aria-expanded="' + open + '" aria-controls="cdpPlanBody">' +
-      '<span class="cdp-plan-name">Daily plan</span><span class="cdp-plan-sum">' + esc(planSummary(top, unsched)) + '</span><span class="cdp-chev" aria-hidden="true"></span></button></h3>' +
-      (window.JarvisAIUI && window.JarvisAIUI.dayToolbarHtml ? window.JarvisAIUI.dayToolbarHtml(date) : "");
-    if (open) {
-      html += '<div class="cdp-plan-body" id="cdpPlanBody">' +
-        '<div class="cdp-sec"><h4 class="cdp-h">Top 3 ' + (isToday ? "today" : "for this day") + '</h4>' + topHtml(date, top) + '</div>' +
-        '<div class="cdp-sec"><div class="cdp-h-row"><h4 class="cdp-h">Still to schedule</h4><span class="cdp-h-btns"><button type="button" class="cal-more" data-cdp="add-task">+ Add task</button><button type="button" class="cal-more" data-cdp="add-habit">+ Add habit</button></span></div>' + unschedHtml(date, unsched) + '</div>' +
-        goalStepsHtml(date) +
-        refHtml(date) +
-        '<div class="cdp-sec"><label class="cdp-h" for="cdpNotes">Notes for the day</label><textarea id="cdpNotes" class="cdp-area" data-note="notes" rows="2" maxlength="' + D.NOTE_MAX + '" placeholder="Anything to remember today">' + esc(view.notes) + '</textarea></div>' +
-        '<div class="cdp-sec"><label class="cdp-h" for="cdpRefl">End-of-day reflection</label><div class="cdp-prompts" role="group" aria-label="Quick questions, about two minutes">' + ["Went well: ", "Got in the way: ", "One change for tomorrow: "].map(function (q) { return '<button type="button" class="cal-chip-btn" data-cdp="prompt" data-q="' + esc(q) + '">' + esc(q.replace(/: $/, "")) + '</button>'; }).join("") + '</div><textarea id="cdpRefl" class="cdp-area" data-note="reflection" rows="2" maxlength="' + D.NOTE_MAX + '" placeholder="What went well? What will you change tomorrow?">' + esc(view.reflection) + '</textarea></div>' +
-        '</div>';
-    }
-    return html + '</section>';
+  // Open tasks planned for the day that have no time yet (never an overdue one), each with Schedule.
+  function toSchedulePanelHtml(date) {
+    const h = habits(), S = store(), PX = window.JarvisPlannerLogic;
+    const list = PX && h ? PX.tasksToSchedule(h.getTasks(), S ? S.all("links") : [], date) : D.unscheduled(h ? h.getTasks() : [], date).filter(function (t) { return !t.completed; });
+    return unschedHtml(date, list);
+  }
+  function reviewPanelHtml(date) {
+    const S = store(), view = S ? D.view(S.all("days"), date) : D.view([], date);
+    return '<div class="cdp-sec"><label class="cdp-h" for="cdpNotes">Notes for the day</label><textarea id="cdpNotes" class="cdp-area" data-note="notes" rows="2" maxlength="' + D.NOTE_MAX + '" placeholder="Anything to remember today">' + esc(view.notes) + '</textarea></div>' +
+      '<div class="cdp-sec"><label class="cdp-h" for="cdpRefl">End-of-day reflection</label><div class="cdp-prompts" role="group" aria-label="Quick questions, about two minutes">' + ["Went well: ", "Got in the way: ", "One change for tomorrow: "].map(function (q) { return '<button type="button" class="cal-chip-btn" data-cdp="prompt" data-q="' + esc(q) + '">' + esc(q.replace(/: $/, "")) + '</button>'; }).join("") + '</div><textarea id="cdpRefl" class="cdp-area" data-note="reflection" rows="2" maxlength="' + D.NOTE_MAX + '" placeholder="What went well? What will you change tomorrow?">' + esc(view.reflection) + '</textarea></div>';
   }
 
   /* ---------------- the Day screen ---------------- */
@@ -312,26 +323,30 @@
     const list = D.unscheduled(tasks, date).filter(function (t) { return !t.completed && !t.habitId; });
     if (!list.length) return "";
     return '<p class="cdp-untimed"><span class="cdp-untimed-k">No time yet</span> ' + list.slice(0, 3).map(function (t) { return '<button type="button" class="cal-more" data-cdp="task-open" data-id="' + esc(t.id) + '">' + esc(t.text) + '</button>'; }).join("") +
-      (list.length > 3 ? ' <button type="button" class="cal-more" data-cdp="plan-toggle">+' + (list.length - 3) + ' more</button>' : "") + '</p>';
+      (list.length > 3 ? ' <button type="button" class="cal-more" data-cdp="open-planner" data-date="' + date + '">+' + (list.length - 3) + ' more in the Planner</button>' : "") + '</p>';
   }
 
+  // The Calendar's Day: the schedule to follow. What is on it was built in the Planner (or is an event); the top three is shown to tick; a button opens the
+  // day in the Planner, where it is changed.
+  function followBarHtml(date) {
+    return '<section class="cdp-follow-bar" aria-label="Planned in the Planner"><div class="cdp-follow-top"><h3 class="cdp-h">Top 3</h3>' + topMiniHtml(date) + '</div>' +
+      '<button type="button" class="btn btn-secondary cdp-follow-go" data-cdp="open-planner" data-date="' + date + '">Plan this day</button></section>';
+  }
   function dayHtml(date, items) {
-    const S = store(), h = habits(), tasks = h ? h.getTasks() : [];
+    const h = habits(), tasks = h ? h.getTasks() : [];
     const tl = D.timeline({ date: date, items: items, window: dayWindow(), nowMin: host.nowMin(), today: host.today() });
-    const view = S ? D.view(S.all("days"), date) : D.view([], date), unsched = D.unscheduled(tasks, date);
     const allDay = tl.allDay.concat(tl.untimed).filter(function (it) { return it.source !== "task"; });
     const t = host.today();
-    let html = '<div class="cdp" data-date="' + date + '">';
-    html += '<div class="cdp-side">' + planHtml(date, view, tasks, unsched) + '</div>';
-    html += '<div class="cdp-main">';
+    let html = '<div class="cdp cdp-follow" data-date="' + date + '"><div class="cdp-main">';
+    html += followBarHtml(date);
     html += summaryHtml(date, tl, items);
     if (allDay.length) html += '<div class="cdp-allday" role="group" aria-label="All day">' + allDay.map(host.chipHtml).join("") + '</div>';
-    if (!planOpen()) html += untimedLineHtml(date, tasks);
+    html += untimedLineHtml(date, tasks, true);
     html += habitsNoteHtml(date);
     html += habitsHtml(date);
-    const rows = timelineHtml(date, tl);
+    const rows = timelineHtml(date, tl, true);
     html += rows ? '<div class="cdp-timeline" role="group" aria-label="Schedule">' + rows + '</div>' :
-      '<div class="cal-empty"><p>' + (date < t ? "Nothing was scheduled." : "Nothing scheduled yet.") + '</p><button type="button" class="btn btn-primary" data-cdp="add" data-date="' + date + '">+ Add</button></div>';
+      '<div class="cal-empty"><p>' + (date < t ? "Nothing was scheduled." : "Nothing scheduled yet.") + '</p><button type="button" class="btn btn-primary" data-cdp="open-planner" data-date="' + date + '">Plan this day</button></div>';
     html += '</div></div>';
     return html;
   }
@@ -346,12 +361,6 @@
         '<button type="button" class="cdp-slot-text" data-cdp="top-open" data-i="' + s.index + '">' + esc(s.text) + '</button></li>';
     }).join("") + '</ol>';
   }
-  // Tasks dated that day with no time yet, under the day's top three, each with Schedule.
-  function weekUnschedHtml(date) {
-    const h = habits(), list = D.unscheduled(h ? h.getTasks() : [], date).filter(function (t) { return !t.completed; });
-    if (!list.length) return "";
-    return '<div class="cdw-unsched"><h4 class="cdp-h">Still to schedule</h4>' + unschedHtml(date, list) + '</div>';
-  }
   // Week on a phone: a compact strip of the seven days; the chosen day's plan below it.
   function weekHtml(dates, items, sel) {
     const t = host.today(), win = dayWindow();
@@ -362,11 +371,11 @@
     }).join("") + '</div>';
     const dayItems = host.dayItems(items, sel), tl = D.timeline({ date: sel, items: dayItems, window: win, nowMin: host.nowMin(), today: t });
     const allDay = tl.allDay.concat(tl.untimed).filter(function (it) { return it.source !== "task"; });
-    const rows = timelineHtml(sel, tl);
+    const rows = timelineHtml(sel, tl, true);
     let html = '<div class="cdw">' + strip + '<section class="cdw-panel" data-date="' + sel + '" aria-label="' + esc(host.dayName(sel)) + '"><div class="cdw-head"><h3>' + esc((sel === t ? "Today \u00b7 " : "") + host.dayName(sel, { weekday: "long", month: "short", day: "numeric" })) + '</h3>' +
-      '<button type="button" class="cal-more" data-cal="goto-day" data-date="' + sel + '">Open day</button></div>' + topMiniHtml(sel) + summaryHtml(sel, tl, dayItems) + habitsNoteHtml(sel) + habitsHtml(sel) + weekUnschedHtml(sel) + refHtml(sel);
+      '<button type="button" class="cal-more" data-cal="goto-day" data-date="' + sel + '">Open day</button></div>' + topMiniHtml(sel) + summaryHtml(sel, tl, dayItems) + habitsNoteHtml(sel) + habitsHtml(sel) + untimedLineHtml(sel, habits() ? habits().getTasks() : []);
     if (allDay.length) html += '<div class="cdp-allday" role="group" aria-label="All day">' + allDay.map(host.chipHtml).join("") + '</div>';
-    html += rows ? '<div class="cdp-timeline" role="group" aria-label="Schedule">' + rows + '</div>' : '<div class="cal-empty"><p>Nothing scheduled.</p><button type="button" class="btn btn-primary" data-cdp="add" data-date="' + sel + '">+ Add</button></div>';
+    html += rows ? '<div class="cdp-timeline" role="group" aria-label="Schedule">' + rows + '</div>' : '<div class="cal-empty"><p>Nothing scheduled.</p><button type="button" class="btn btn-primary" data-cdp="open-planner" data-date="' + sel + '">Plan this day</button></div>';
     return html + '</section></div>';
   }
   // Week on a wide screen: under the day names, each day's top three.
@@ -384,6 +393,17 @@
 
   function openAdd(o) {
     const opts = o || {}, date = opts.date || host.date(), opener = opts.opener || document.activeElement;
+    if (!onPlanner()) {            // the Calendar: an event, or a way into the Planner
+      window.JarvisMenu.open({
+        title: "Add", opener: opener,
+        rows: [
+          { key: "event", label: "Event", sub: "An appointment or meeting" },
+          { key: "plan", label: "Plan in the Planner", sub: "Tasks, habits and time blocks are built there" }
+        ],
+        onPick: function (key) { if (key === "event") host.openEvent({ date: date, time: opts.time }); else openPlanner(date); }
+      });
+      return;
+    }
     window.JarvisMenu.open({
       title: "Add", opener: opener,
       rows: [
@@ -688,7 +708,7 @@
     if (!el) return;
     flush();
     const act = el.getAttribute("data-cdp"), date = dateOf(el);
-    if (act === "plan-toggle") { ui.plan = planOpen() ? "closed" : "open"; saveUi(); host.render(); const b = document.querySelector('[data-cdp="plan-toggle"]'); if (b) b.focus(); return; }
+    if (act === "open-planner") { openPlanner(date); return; }
     if (act === "habits-toggle") { ui.habitsList = !ui.habitsList; saveUi(); host.render(); const b = document.querySelector('[data-cdp="habits-toggle"]'); if (b) b.focus(); return; }
     if (act === "prompt") {          // a quick question: its words are put into the reflection for you to finish; nothing is decided for you
       const ta = document.getElementById("cdpRefl"), q = el.getAttribute("data-q") || "";
@@ -698,7 +718,7 @@
     if (act === "done-toggle") { ui.done = !ui.done; host.render(); const b = document.querySelector('[data-cdp="done-toggle"]'); if (b) b.focus(); return; }
     if (act === "glance-toggle") { ui.glance = !ui.glance; host.render(); const b = document.querySelector('[data-cdp="glance-toggle"]'); if (b) b.focus(); return; }
     if (act === "ref-toggle") { ui.ref = !ui.ref; saveUi(); host.render(); const b = document.querySelector('[data-cdp="ref-toggle"]'); if (b) b.focus(); return; }
-    if (act === "open-strategy") { openStrategy(); return; }
+    if (act === "open-strategy") { openStrategy(date); return; }
     if (act === "wk-day") { host.select(date); return; }
     if (act === "all-tasks") { ui.allTasks = !ui.allTasks; host.render(); const b = document.querySelector('[data-cdp="all-tasks"]'); if (b) b.focus(); return; }
     if (act === "free") { openAdd({ date: date, time: el.getAttribute("data-start"), end: el.getAttribute("data-end"), opener: el }); return; }
@@ -753,22 +773,30 @@
   /* ---------------- joining the Calendar ---------------- */
 
   // host: { date(), today(), nowMin(), dayName(date, opts), dayItems(items, date), select(date), rowHtml(item), chipHtml(item), render(), changed(), notify(), say(text), notice(text, label, fn), openEvent({ date, time }) }
+  function bindSurface(el) {
+    el.addEventListener("click", onClick);
+    el.addEventListener("input", onInput);
+    el.addEventListener("change", onChange);
+    el.addEventListener("keydown", onKeydown);
+  }
+  // The Planner: its host, and the element whose taps, typing and keys are this file's (the top three, notes, free-time buttons...).
+  function attachPlanner(h, el) {
+    hosts.planner = h;
+    if (el) bindSurface(el);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); });
+  }
   function attach(h) {
-    host = h;
+    hosts.cal = h;
     const stage = document.getElementById("calStage");
-    if (stage) {
-      stage.addEventListener("click", onClick);
-      stage.addEventListener("input", onInput);
-      stage.addEventListener("change", onChange);
-      stage.addEventListener("keydown", onKeydown);
-    }
+    if (stage) bindSurface(stage);
     const gl = document.getElementById("calGlance");
     if (gl) gl.addEventListener("click", onClick);
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); });
     const S = store();
     if (S && S.subscribe) S.subscribe(function (kind) {
-      if (kind !== "days" || selfWrite || !host) return;
+      if (kind !== "days" || selfWrite || !current()) return;
       const a = document.activeElement;
       if (a && a.closest && a.closest("#calStage") && /^(input|textarea|select)$/i.test(a.tagName)) return;   // not under your cursor
       host.render();
@@ -776,6 +804,8 @@
   }
 
   window.JarvisCalPlanner = {
-    dayWindow: dayWindow, attach: attach, overbooked: overbooked, glanceHtml: glanceHtml, dayHtml: dayHtml, weekHtml: weekHtml, weekPrioHtml: weekPrioHtml, openAdd: openAdd, saveDay: saveDay, pickTop: pickTop, openTopTask: openTopTask, openTask: openTaskSheet, openHabit: openHabitSheet, habitsShown: habitsShown, setHabitsShown: setHabitsShown, openCategories: openCategories, openHours: openHours, flush: flush
+    dayWindow: dayWindow, runAs: runAs, attach: attach, attachPlanner: attachPlanner, overbooked: overbooked, glanceHtml: glanceHtml, dayHtml: dayHtml, weekHtml: weekHtml,
+    timelineHtml: timelineHtml, summaryHtml: summaryHtml, habitsHtml: habitsHtml, habitsNoteHtml: habitsNoteHtml, topPanelHtml: topPanelHtml, toSchedulePanelHtml: toSchedulePanelHtml, reviewPanelHtml: reviewPanelHtml,
+    goalStepsHtml: goalStepsHtml, refHtml: refHtml, openPlanner: openPlanner, weekPrioHtml: weekPrioHtml, openAdd: openAdd, saveDay: saveDay, pickTop: pickTop, openTopTask: openTopTask, openTask: openTaskSheet, openHabit: openHabitSheet, habitsShown: habitsShown, setHabitsShown: setHabitsShown, openCategories: openCategories, openHours: openHours, flush: flush
   };
 })();

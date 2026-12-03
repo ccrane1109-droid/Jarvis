@@ -53,11 +53,12 @@
     return h + '</ol>';
   }
 
-  function priorityCard(m, p) {
+  // extra: { smartName } is the SMART goal it serves, shown on the card
+  function priorityCard(m, p, extra) {
     const ms = m.milestonesOf(p.id);
-    const rows = ms.length ? '<h4 class="sp-h4">Monthly milestones</h4><ul class="sp-ms-list">' + ms.map(function (n) { return milestoneRow(m, n); }).join("") + '</ul>' : '<p class="sp-dim">No milestones yet. Break this priority into steps by month.</p>';
-    const add = '<button type="button" class="btn btn-secondary" data-act="add-milestone" data-parent="' + esc(p.id) + '">Add milestone</button>';
-    return A.nodeCard(p, { children: rows, add: add, parentLine: true });
+    const rows = ms.length ? '<h4 class="sp-h4">Monthly goals under it</h4><ul class="sp-ms-list">' + ms.map(function (n) { return milestoneRow(m, n); }).join("") + '</ul>' : '<p class="sp-dim">No monthly goals under it yet. Break it into steps by month.</p>';
+    const add = '<button type="button" class="btn btn-secondary" data-act="add-milestone" data-parent="' + esc(p.id) + '">Add monthly goal</button>';
+    return A.nodeCard(p, Object.assign({ children: rows, add: add, parentLine: true }, extra || {}));
   }
 
   function monthBlock(m, mk, q) {
@@ -112,26 +113,13 @@
     return h;
   }
 
-  A.register("quarterly", {
-    html: function () {
-      const m = A.model(), year = state.year, q = state.quarter, today = A.store.today();
-      const key = PL.quarterKey(year, q), I = window.JarvisPlanInsights;
-      let h = '<h2 class="visually-hidden">Quarterly plan</h2><div class="sp-head">' + stepper(String(year), "year-nav", "year-nav", "Previous year", "Next year") + '</div>';
-      h += timeline(m, year, today);
-      const late = m.all("priority").concat(m.all("milestone")).filter(function (n) { return inQuarter(n, year, q) && m.health(n.id) === "overdue"; });
-      h += '<h2 class="sp-h2 sp-qtitle">Q' + q + ' ' + year + ' <span class="sp-dim">' + QNAME[q] + '</span></h2>' + overdueBox(m, late);
-      const ov = I.quarterOverview(A.ictx(), year, q);
-      h += A.section("q-perf", "How the quarter is going", overviewHtml(ov, m), { open: true, summary: (ov.actual === null ? "no data yet" : ov.actual + "% done") + " · " + ov.expected + "% of the time" + (ov.behind.length ? " · " + ov.behind.length + " behind" : "") });
-      const pri = m.prioritiesOf(year, q), live = pri.filter(function (p) { return p.status !== "dropped"; });
-      h += '<h3 class="sp-h3">Priorities <span class="sp-dim">(' + live.length + ' of ' + PL.MAX_PER_SLOT + ')</span></h3><div class="sp-stack">' + pri.map(function (p) { return priorityCard(m, p); }).join("") + '</div>';
-      for (let i = live.length; i < PL.MAX_PER_SLOT; i++) h += '<button type="button" class="sp-slot" data-act="add-quarter-priority" aria-label="Add quarterly priority ' + (i + 1) + ' of ' + PL.MAX_PER_SLOT + '"><span aria-hidden="true">+</span> Add quarterly priority</button>';
-      const money = m.periods("quarter", key);
-      h += A.section("q-money", "Revenue, budget and hiring for the quarter", A.periodBlock("quarter", key) + '<button type="button" class="btn btn-secondary" data-act="period" data-scope="quarter" data-key="' + key + '">Edit Q' + q + ' targets</button>',
-        { open: false, summary: money.revenueTarget === null ? (money.revenueActual === null ? "nothing entered" : esc(A.money(money.revenueActual))) : esc(A.money(money.revenueActual === null ? 0 : money.revenueActual)) + " of " + esc(A.money(money.revenueTarget)) });
-      h += '<h3 class="sp-h3">Month by month</h3><div class="sp-months">' + PL.quarterMonths(year, q).map(function (mk) { return monthBlock(m, mk, q); }).join("") + '</div>';
-      return h;
-    }
-  });
+  // The pieces the Strategy page (strategy-ui.js) and the Planner (planner-month-ui.js) put together. The Quarterly and Monthly screens that
+  // used to hold them are gone: these are the same cards, figures and forms, drawn where they are needed.
+  A.quarterViews = {
+    names: QNAME, milestoneRow: milestoneRow, timeline: timeline, priorityCard: priorityCard,
+    overview: function (year, q) { return overviewHtml(window.JarvisPlanInsights.quarterOverview(A.ictx(), year, q), A.model()); },
+    overdue: function (year, q) { const m = A.model(); return overdueBox(m, m.all("priority").concat(m.all("milestone")).filter(function (n) { return inQuarter(n, year, q) && m.health(n.id) === "overdue"; })); }
+  };
 
   /* ---------------- Monthly ---------------- */
 
@@ -250,26 +238,16 @@
     return A.section("m-review", "Monthly review", h, { open: ended && !r.reviewedAt, summary: r.reviewedAt ? "reviewed" : ended ? "ready to write" : "not written yet" });
   }
 
-  A.register("monthly", {
-    html: function () {
-      const m = A.model(), mk = state.month, I = window.JarvisPlanInsights;
-      let h = '<h2 class="visually-hidden">Monthly plan</h2><div class="sp-head">' + stepper(A.monthLabel(mk), "month-nav", "month-nav", "Previous month", "Next month") + '</div>';
-      const late = m.overdueMilestones().filter(function (n) { return n.month === mk; });
-      h += overdueBox(m, late);
-      const ov = I.monthOverview(A.ictx(), mk);
-      h += A.section("m-overview", "Overview", monthOverviewHtml(ov), { open: true, summary: (ov.milestones.total ? ov.milestones.done + " of " + ov.milestones.total + " milestones" : "no milestones") + " · " + (ov.tasks.total ? ov.tasks.done + " of " + ov.tasks.total + " tasks" : "no tasks") });
-      const ms = m.milestonesIn(mk);
-      h += A.section("m-milestones", "Milestones", (ms.length ? '<div class="sp-stack">' + ms.map(function (n) { return A.nodeCard(n, { parentLine: true }); }).join("") + '</div>' : '<p class="sp-dim">No milestones for this month yet.</p>') +
-        '<button type="button" class="btn btn-secondary" data-act="add-milestone" data-month="' + esc(mk) + '">Add milestone</button>', { open: true, summary: A.plural(ms.length, "milestone") });
-      const fin = m.periods("month", mk);
-      h += A.section("m-finance", "Finances", financeHtml(m, mk), { open: false, summary: (fin.revenueActual === null ? "no revenue entered" : esc(A.money(fin.revenueActual)) + (fin.revenueTarget ? " of " + esc(A.money(fin.revenueTarget)) : "")) + " · " + (fin.spendActual === null ? "no spending entered" : esc(A.money(fin.spendActual)) + " spent") });
-      const r = monthLists();
-      h += A.section("m-tasks", "Tasks", filterBar(r) + '<div id="spMonthGroups">' + groupsHtml(r, m) + '</div>', { open: true, summary: A.plural(r.linkedCount, "linked task") });
-      h += A.section("m-inbox", "Task inbox", '<p class="sp-dim">Tasks this month that don\'t count toward any goal yet. Link one, give it a time, or put it away.</p><div id="spInbox">' + inboxHtml(r) + '</div>', { open: false, summary: '<span id="spInboxSum">' + esc(A.plural(r.inbox.all, "task") + " waiting") + '</span>' });
-      h += monthReviewHtml(mk);
-      return h;
-    }
-  });
+  A.monthViews = {
+    milestoneRow: milestoneRow,
+    overview: function (mk) { return monthOverviewHtml(window.JarvisPlanInsights.monthOverview(A.ictx(), mk)); },
+    finance: function (mk) { return financeHtml(A.model(), mk); },
+    review: monthReviewHtml,
+    overdue: function (mk) { const m = A.model(); return overdueBox(m, m.overdueMilestones().filter(function (n) { return n.month === mk; })); },
+    // The month's tasks with their filters, and the inbox of tasks that count toward nothing yet.
+    tasks: function () { const r = monthLists(), m = A.model(); return { count: r.linkedCount, html: filterBar(r) + '<div id="spMonthGroups">' + groupsHtml(r, m) + '</div>' }; },
+    inbox: function () { const r = monthLists(); return { count: r.inbox.all, html: '<p class="sp-dim">Tasks this month that don\'t count toward any goal yet. Link one, give it a time, or put it away.</p><div id="spInbox">' + inboxHtml(r) + '</div>' }; }
+  };
 
   /* ---------------- clicks ---------------- */
 

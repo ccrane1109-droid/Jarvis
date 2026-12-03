@@ -1,14 +1,14 @@
 # Vision Board
 
-A picture board and a few words at the top of **Planning → Habits → Progress → Goals**, so the goals below it start from why you are doing them. A small
+A picture board and a few words at the top of **Planning → Strategy** (it moved there from Habits → Progress → Goals), so the plan below it starts from why you are doing it. A small
 preview is on Home. Your attached five-year vision board is the first picture.
 
 ```
 Vision Board                                           [ Hide ]
  ┌──────────────┐  My five-year vision
  │  the board   │  "In five years…"          Target: Dec 3, 2031 · 5 years left
- │ (tap = full  │  Long-term goals
- │   screen)    │   Reach $100k in revenue  AI        25%  ▬▬▬▬░░░░
+ │ (tap = full  │
+ │   screen)    │
  └──────────────┘
  [▢][▢][▢]  Caption ______   [Replace] [Show on Home] [←][→] [Remove]
  [ Add picture ]  3 of 10 pictures
@@ -21,7 +21,8 @@ Vision Board                                           [ Hide ]
   **Show on Home** chooses the Home preview.
 * **Write your five-year vision and its target date.** They start empty: nothing is written for you. The card shows how long is left ("5 years, 2 months
   left").
-* **See your long-term goals** (open goals made with the SMART flow, marked long-term, or due a year or more away) with their real progress.
+* **Your long-term goals are the section right below it.** The card no longer lists them: **1–5-year SMART goals** (the next section of Strategy) shows them
+  with their real progress, so there is one list and not two. If you wrote a vision in the older settings, the card offers **Use it as my vision**.
 * **Hide or expand** the card (remembered on this phone).
 * **Home** shows the preview picture, the vision (three lines), the countdown, and **Open Vision Board**.
 

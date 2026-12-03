@@ -1,5 +1,7 @@
 # Planning overhaul
 
+> **Update:** the *Overview* described in Phase 2b was replaced by the **Planner** (Daily, Weekly and Monthly tabs). What it showed is in the Daily Planner; the Overview's layouts (Simple, Balanced, Advanced, My own) were not carried over. See [planner-and-strategy.md](planner-and-strategy.md). The records, links and rules this file describes are unchanged.
+
 This file is the working record of the Planning overhaul: what each phase changed, what was checked, and what is still limited. It is updated phase by phase. Nothing here is a plan for something that does not exist: a feature is listed only once it works and has a test.
 
 ## Phase 1 — One occurrence, one completion

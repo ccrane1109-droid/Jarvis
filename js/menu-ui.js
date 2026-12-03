@@ -9,7 +9,19 @@
 (function () {
   "use strict";
 
-  let overlay = null, returnFocus = null, handler = null, onDismiss = null, picked = false;
+  let overlay = null, returnFocus = null, returnSig = "", handler = null, onDismiss = null, picked = false;
+
+  // A screen can be drawn again while its menu is open (the Planner does, when something changes), which replaces the button that opened the menu.
+  // This notes how to find the new copy of it, so focus still goes back to the same button.
+  function sigOf(el) {
+    if (!el || !el.getAttribute) return "";
+    if (el.id) return "#" + el.id;
+    let sel = el.tagName.toLowerCase(), any = false;
+    Array.prototype.forEach.call(el.attributes, function (a) { if (/^data-(pl|ai|act|cdp|id|key|tab|date|i)$/.test(a.name)) { sel += "[" + a.name + '="' + String(a.value).replace(/"/g, '\\"') + '"]'; any = true; } });
+    if (!any) return "";
+    const host = el.parentNode && el.parentNode.closest ? el.parentNode.closest("[id]") : null;      // scoped to the screen it was on, so a copy on another screen is not picked
+    return (host ? "#" + host.id + " " : "") + sel;
+  }
 
   function esc(v) {
     return String(v === undefined || v === null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; });
@@ -21,8 +33,12 @@
     overlay.parentNode && overlay.parentNode.removeChild(overlay);
     const dismiss = !picked && onDismiss ? onDismiss : null;
     overlay = null; handler = null; onDismiss = null; picked = false;
-    if (restore !== false && returnFocus && returnFocus.focus && document.contains(returnFocus)) returnFocus.focus();
-    returnFocus = null;
+    if (restore !== false) {
+      let back = returnFocus && returnFocus.focus && document.contains(returnFocus) ? returnFocus : null;
+      if (!back && returnSig) { try { back = document.querySelector(returnSig); } catch (e) { back = null; } }
+      if (back && back.focus) back.focus();
+    }
+    returnFocus = null; returnSig = "";
     if (dismiss) window.setTimeout(dismiss, 0);      // closed without choosing a row
   }
 
@@ -41,6 +57,7 @@
     close(false);
     const rows = (o && o.rows) || [];
     returnFocus = (o && o.opener) || document.activeElement;
+    returnSig = sigOf(returnFocus);
     handler = o && o.onPick;
     onDismiss = o && typeof o.onDismiss === "function" ? o.onDismiss : null; picked = false;
     overlay = document.createElement("div");

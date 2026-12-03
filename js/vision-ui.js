@@ -67,23 +67,15 @@
 
   /* ---------------- drawing the card in Goals ---------------- */
 
-  function goalsHtml() {
-    const h = window.JarvisHabits && window.JarvisHabits.getGoals ? window.JarvisHabits : null;
-    const goals = V.longTermGoals(h ? h.getGoals() : [], today(), 3);
-    if (!goals.length) return '<p class="vb-muted">No long-term goals yet. Describe one to JARVIS and it becomes a SMART goal with a plan behind it.</p>';
-    return '<ul class="vb-goals">' + goals.map(function (g) {
-      return '<li class="vb-goal"><div class="vb-goal-row"><span class="vb-goal-name">' + esc(g.name) + (g.ai ? ' <span class="vb-ai" title="Made with JARVIS AI">AI</span>' : '') + '</span>' +
-        '<span class="vb-goal-pct">' + (g.pct === null ? "No progress data yet" : g.pct + "%") + '</span></div>' +
-        '<div class="vb-bar" aria-hidden="true"><span style="width:' + (g.pct === null ? 0 : g.pct) + '%"></span></div>' +
-        (g.due ? '<span class="vb-goal-due">Due ' + esc(fmtDate(g.due)) + '</span>' : '') + '</li>';
-    }).join("") + '</ul>';
+  // The three-year vision written in Strategy before the Vision board held it. It is still saved; here it is offered as the starting text.
+  function oldVision() {
+    try { const P = window.JarvisPlanStore; if (!P) return ""; if (P.init) P.init(); const s = P.settings(); return s && typeof s.vision === "string" ? s.vision.trim().slice(0, V.STATEMENT_MAX) : ""; } catch (e) { return ""; }
   }
-
   function statementHtml() {
     if (editing) {
       return '<form class="vb-form" id="vbEditForm" novalidate>' +
         '<label class="vb-label" for="vbStatement">My five-year vision</label>' +
-        '<textarea id="vbStatement" class="vb-input" rows="5" maxlength="' + V.STATEMENT_MAX + '" placeholder="In five years, I…">' + esc(board.statement) + '</textarea>' +
+        '<textarea id="vbStatement" class="vb-input" rows="5" maxlength="' + V.STATEMENT_MAX + '" placeholder="In five years, I…">' + esc(board.statement || oldVision()) + '</textarea>' +
         '<label class="vb-label" for="vbTarget">Target date</label>' +
         '<input type="date" id="vbTarget" class="vb-input" value="' + esc(board.targetDate) + '">' +
         '<p class="vb-error" id="vbFormError" role="alert"></p>' +
@@ -91,9 +83,9 @@
     }
     const cd = V.countdown(board.targetDate, today());
     return '<div class="vb-vision">' +
-      (board.statement ? '<p class="vb-statement">' + esc(board.statement) + '</p>' : '<p class="vb-muted">Write the vision these pictures stand for, and the date you are aiming for.</p>') +
+      (board.statement ? '<p class="vb-statement">' + esc(board.statement) + '</p>' : oldVision() ? '<p class="vb-muted">Your earlier three-year vision: \u201c' + esc(oldVision()) + '\u201d</p>' : '<p class="vb-muted">Write the vision these pictures stand for, and the date you are aiming for.</p>') +
       (board.targetDate ? '<p class="vb-target"><strong>Target:</strong> ' + esc(fmtDate(board.targetDate)) + (cd.label ? ' · <span class="vb-count vb-' + cd.tone + '">' + esc(cd.label) + '</span>' : '') + '</p>' : '') +
-      '<button type="button" class="vb-link" data-vb="edit">' + (board.statement || board.targetDate ? "Edit vision" : "Write my vision") + '</button></div>';
+      '<button type="button" class="vb-link" data-vb="edit">' + (board.statement || board.targetDate ? "Edit vision" : oldVision() ? "Use it as my vision" : "Write my vision") + '</button></div>';
   }
 
   function render() {
@@ -114,13 +106,13 @@
     h += '<div id="vbBody">';
     if (!l.length) {
       // no pictures (you removed them all): the vision and the long-term goals are still shown
-      h += '<div class="vb-main"><div class="vb-media"><p class="vb-muted">No pictures yet. Add the images that remind you why you work.</p></div><div class="vb-side">' + statementHtml() + '<h3 class="vb-sub">Long-term goals</h3>' + goalsHtml() + '</div></div>';
+      h += '<div class="vb-main"><div class="vb-media"><p class="vb-muted">No pictures yet. Add the images that remind you why you work.</p></div><div class="vb-side">' + statementHtml() + '</div></div>';
     } else if (img) {
       const src = srcOf(img, false);
       h += '<div class="vb-main"><div class="vb-media">' +
         (src ? '<button type="button" class="vb-hero" data-vb="view" aria-label="View full screen: ' + esc(label(img)) + '"><img class="vb-img" alt="' + esc(label(img)) + '" src="' + esc(src) + '" width="' + (img.w || 1122) + '" height="' + (img.h || 1402) + '"></button><span class="vb-hint">Tap the picture to see it full screen</span>'
           : '<div class="vb-hero vb-missing" role="img" aria-label="Picture not on this device yet"><p>This picture is still syncing to this device.</p></div>') +
-        '</div><div class="vb-side">' + statementHtml() + '<h3 class="vb-sub">Long-term goals</h3>' + goalsHtml() + '</div></div>';
+        '</div><div class="vb-side">' + statementHtml() + '</div></div>';
       h += '<div class="vb-thumbs" role="group" aria-label="Pictures on the board">' + l.map(function (r) {
         const t = srcOf(r, true);
         return '<button type="button" class="vb-thumb' + (r.id === img.id ? ' is-active' : '') + '" data-vb="pick" data-id="' + esc(r.id) + '" aria-label="' + esc(label(r)) + (r.id === primaryId ? ", shown on Home" : "") + '" aria-pressed="' + (r.id === img.id ? "true" : "false") + '">' +
