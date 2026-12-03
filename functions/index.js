@@ -5,6 +5,9 @@
      VAPID_PUBLIC_KEY       secret  — created by scripts/setup-vapid.js (push notifications)
      VAPID_PRIVATE_KEY      secret  — created by scripts/setup-vapid.js, never shown
      OWNER_UID              param   — the only Firebase Auth user allowed in
+     ANTHROPIC_API_KEY      secret  — the key for the AI planning features (set with firebase functions:secrets:set)
+     AI_MODEL               param   — which Claude model plans (default claude-opus-5-5)
+     AI_DAILY_LIMIT         param   — most AI requests per day (default 60)
    ========================================================================== */
 
 "use strict";
@@ -21,6 +24,7 @@ const reminderLog = require("./lib/reminder-log");
 const push = require("./lib/push");
 const delivery = require("./lib/delivery");
 const shopify = require("./lib/shopify");
+const ai = require("./lib/ai");
 const webpush = require("web-push");
 const { makeGuard } = require("./lib/guard");
 
@@ -28,6 +32,9 @@ initializeApp();
 
 const VAPID_PUBLIC_KEY = defineSecret("VAPID_PUBLIC_KEY");
 const VAPID_PRIVATE_KEY = defineSecret("VAPID_PRIVATE_KEY");
+const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
+const AI_MODEL = defineString("AI_MODEL", { default: ai.DEFAULT_MODEL, description: "Which Claude model does the planning." });
+const AI_DAILY_LIMIT = defineString("AI_DAILY_LIMIT", { default: String(ai.DEFAULT_DAILY_LIMIT), description: "Most AI planning requests allowed per day (a cost guard)." });
 const OWNER_UID = defineString("OWNER_UID", {
   description: "Firebase Auth UID of the only account allowed to use the server (Firebase console > Authentication > Users)."
 });
@@ -66,6 +73,22 @@ exports.reminders = onCall(
 exports.shopify = onCall(
   Object.assign({}, BASE, { timeoutSeconds: 90 }),
   (request) => guarded("shopify", () => shopify.handle(uidOf(request), request.data || {}, deps())));
+
+// AI planning (owner only): goals, breakdowns, monthly / weekly / daily plans, rescheduling, review and progress insights and the
+// assistant. It only PROPOSES: the page shows each answer and the person applies it. The Anthropic key is a secret that only this
+// function can read. Costs money per request (Anthropic's price for the chosen model), capped by AI_DAILY_LIMIT.
+exports.ai = onCall(
+  Object.assign({}, BASE, { secrets: [ANTHROPIC_API_KEY], timeoutSeconds: 180, memory: "512MiB" }),
+  (request) => guarded("ai", () => {
+    const Anthropic = require("@anthropic-ai/sdk");
+    const Client = Anthropic.default || Anthropic;
+    return ai.handle(uidOf(request), request.data || {}, deps({
+      apiKey: ANTHROPIC_API_KEY.value(),
+      model: AI_MODEL.value(),
+      dailyLimit: parseInt(AI_DAILY_LIMIT.value(), 10),
+      makeClient: (key) => new Client({ apiKey: key, timeout: 150000, maxRetries: 1 })
+    }));
+  }));
 
 // Phone notifications: turning them on for a phone, sending a test, and (below) the
 // once-a-minute run that sends reminders that have come due.

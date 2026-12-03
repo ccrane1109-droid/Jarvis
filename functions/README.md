@@ -11,6 +11,7 @@ browsers cannot read, so none of them reach a browser or this repo:
 | `reminders` | Reminders: create, edit, delete, turn on or off, time zone and quiet hours (Habits → Reminders). Stores them and works out when each is next due, daylight saving included. Also what you do about each one: mark it done, skip it, snooze it, undo that, and the recent history | Nothing beyond free-tier Firestore |
 | `notifications` | Phone notifications: remembers which phones you turned notifications on for, and sends the "Send a test now" and "Test in 90 seconds" messages | Nothing (free push services from Apple, Google, Mozilla and Microsoft) |
 | `shopify` | Business tab → Shopify store: connect, check, disconnect. Exchanges your app's Client ID and Client Secret for a short-lived access token, reads the store's name to prove it works, and keeps the credentials server-side. Also reads the last 30 days of orders (name, time, total, whether cancelled or a test) to total them for the Sales snapshot. Reads no customer details, stores no orders, and writes nothing to the store | Nothing (Shopify doesn't charge for these calls; Firebase's free tier covers it) |
+| `ai` | AI planning (SMART goals, breakdowns, monthly / weekly / daily plans, rescheduling, review and progress insights, the JARVIS assistant). Takes a compact copy of your saved goals, plan, tasks, habits, calendar and reviews from the app, asks Claude for a structured answer, checks it, and sends it back as a **proposal**: it never changes your data. Your Anthropic key is a Firebase secret only this function can read | **Yes, Anthropic's per-request price** for the model you choose (default `claude-opus-5-5`; see "AI planning" below). A daily request limit (default 60) caps it |
 | `reminderTick` | Runs **every minute** (Cloud Scheduler). Finds reminders that are due, records each one once, and sends it to your phones. Reminders more than 30 minutes late are marked missed, not sent | Free tier covers it; see "Reminder delivery" below |
 
 ## One-time setup
@@ -84,6 +85,34 @@ Run it after `npm ci` and `firebase use` (steps above) and **before**
 secrets. If it says the keys already exist, that's fine: leave them. Replacing
 them (`node scripts/setup-vapid.js --force-new`) makes every phone turn
 notifications on again.
+
+
+### B3. AI planning (optional; needed for the Vision-board-to-daily-plan features)
+
+JARVIS's AI features call Claude through the `ai` function, so the key never reaches the browser. Without this step the app
+shows "AI isn't set up yet" and nothing else changes.
+
+1. Create an API key in the Claude Console (console.anthropic.com → API keys). Set a monthly spend limit there first.
+2. Store it as a secret (it is asked for, never printed or committed):
+   ```
+   cd ~/Jarvis && npx firebase-tools functions:secrets:set ANTHROPIC_API_KEY
+   ```
+3. Deploy: `npx firebase-tools deploy --only functions`. If the deploy asks for `ANTHROPIC_API_KEY`, enter the same key.
+4. Optional settings (answer the prompts, or put them in `functions/.env.jarvis-f01e7`):
+   * `AI_MODEL` (default `claude-opus-5-5`). A cheaper model, for example `claude-sonnet-5-5`, costs less per request.
+   * `AI_DAILY_LIMIT` (default `60`): the most AI requests per day, counted by the server. At the limit the app says so.
+5. In JARVIS: Planning → Overview → the **JARVIS** card → ⚙ (Automation Settings) → **Test the connection**.
+
+What is stored on the server for this: `aiUsage/{uid}_{day}` (the day's request and token counts) and
+`aiResults/{uid}_{requestId}` (the last answer for a request id, so a page refresh or a second tap gets the same answer back
+instead of a second billed one; each is marked with an `expiresAt` seven days out, and can be removed in the Firebase console
+or with a Firestore TTL policy on `expiresAt`). Browsers have no rule for either, so they can't read or write them. The server
+logs counts and error codes only, never your goals, tasks or reflections.
+
+**Scheduled generation.** Plans are prepared when you open the app or the relevant screen (monthly on the first open of a new
+month, weekly on the first open of a new week, daily when you open the Daily plan), not by a server clock. Your goals, tasks and
+calendar live on your phone (and in your backup), so a server timer would have to read your backup and spend money while you are
+asleep; that is not built. A server timer can be added later if you want plans waiting before you open the app.
 
 ### C. Check it worked
 

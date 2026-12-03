@@ -249,7 +249,8 @@
   function planHtml(date, view, tasks, unsched) {
     const top = D.topItems(view, tasks), open = planOpen(), isToday = date === host.today();
     let html = '<section class="cdp-plan' + (open ? " is-open" : "") + '" aria-labelledby="cdpPlanH"><h3 class="cdp-plan-h" id="cdpPlanH"><button type="button" class="cdp-plan-toggle" data-cdp="plan-toggle" aria-expanded="' + open + '" aria-controls="cdpPlanBody">' +
-      '<span class="cdp-plan-name">Daily plan</span><span class="cdp-plan-sum">' + esc(planSummary(top, unsched)) + '</span><span class="cdp-chev" aria-hidden="true"></span></button></h3>';
+      '<span class="cdp-plan-name">Daily plan</span><span class="cdp-plan-sum">' + esc(planSummary(top, unsched)) + '</span><span class="cdp-chev" aria-hidden="true"></span></button></h3>' +
+      (window.JarvisAIUI && window.JarvisAIUI.dayToolbarHtml ? window.JarvisAIUI.dayToolbarHtml(date) : "");
     if (open) {
       html += '<div class="cdp-plan-body" id="cdpPlanBody">' +
         '<div class="cdp-sec"><h4 class="cdp-h">Top 3 ' + (isToday ? "today" : "for this day") + '</h4>' + topHtml(date, top) + '</div>' +
