@@ -1397,8 +1397,22 @@
     const have = habits.filter(function (h) { return String(h.name).toLowerCase() === name.toLowerCase(); })[0];
     if (have) return { ok: true, habit: have, existed: true };
     const made = { id: window.JarvisCore.uid("habit"), name: name, targetDays: clampInt(f.targetDays, 1, 7, 7), dailyTarget: clampInt(f.dailyTarget, 1, 50, 1), completions: {}, createdAt: Date.now() };
+    if (f.ai && typeof f.ai === "object") made.ai = { run: String(f.ai.run || "").slice(0, 80), op: String(f.ai.op || "").slice(0, 40), at: Number(f.ai.at) || Date.now() };   // made by JARVIS AI (see ai-apply-logic.js)
+    if (typeof f.goalId === "string" && f.goalId) made.goalId = f.goalId.slice(0, 80);
     const r = changeHabits(function (list) { return { ok: true, habits: list.concat([made]) }; });
     return r.ok ? { ok: true, habit: made, existed: false } : { ok: false, error: r.error };
+  }
+  // Undo for a habit JARVIS AI just made: removes it without asking (it has no history yet). A habit you made yourself is only ever deleted from Routines, with a confirmation.
+  function removeCreatedHabit(id) {
+    const h = habits.find(function (hh) { return hh.id === id; });
+    if (!h || !h.ai) return false;
+    const hasHistory = h.completions && Object.keys(h.completions).length > 0;
+    if (hasHistory) return changeHabits(function (list) { return HS ? HS.archive(list, id, Date.now()) : { ok: false, habits: list }; }).ok;      // you have used it: keep the history, archive it
+    habits = habits.filter(function (hh) { return hh.id !== id; });
+    saveHabits();
+    if (PC) { const un = PC.dropHabitLinks(tasks, id); if (un !== tasks) { tasks = un; saveTasks(); renderTaskList(); } }
+    renderAllHabitViews();
+    return true;
   }
   function unplanHabit(id) { return changeHabits(function (list) { return HP.clearPlan(list, id); }); }
   // A different time on one day only; the habit's usual time and days are not touched.
@@ -1501,5 +1515,5 @@
     return { date: day, groups: { morning: t.groups.morning.map(plain), afternoon: t.groups.afternoon.map(plain), evening: t.groups.evening.map(plain), anytime: t.groups.anytime.map(plain) }, flexible: t.flexible.map(plain), paused: t.paused.map(plain), counts: t.counts };
   }
 
-  window.JarvisHabits = { skipHabitDay: skipHabitDay, pauseHabit: pauseHabit, resumeHabit: resumeHabit, archiveHabit: archiveHabit, unarchiveHabit: unarchiveHabit, getTodayDetail: getTodayDetail, editHabit: editHabit, duplicateCheck: duplicateCheck, duplicateScan: duplicateScan, linkTaskToHabit: linkTaskToHabit, linkTasksToHabit: linkTasksToHabit, unlinkTask: unlinkTask, keepSeparate: keepSeparate, habitAllowsLink: habitAllowsLink, getSnapshotInfo: getSnapshotInfo, addHabit: addHabit, getHabits: getHabits, setHabitDay: setHabitDay, stepHabitDay: stepHabitDay, planHabit: planHabit, restoreHabitPlan: restoreHabitPlan, unplanHabit: unplanHabit, moveHabitDay: moveHabitDay, assignHabitDay: assignHabitDay, clearHabitAssignment: clearHabitAssignment, setHabitDuration: setHabitDuration, init: init, getSummary: getSummary, getToday: getToday, toggleToday: toggleToday, onSubTabChange: onSubTabChange, getTasks: getTasks, commitTasks: commitTasks, getSelectedDate: getSelectedDate, addTask: addTask, selectDate: selectDate, getGoals: function () { return goals; }, commitGoals: commitGoals, releaseGoalTasks: releaseGoalTasks };
+  window.JarvisHabits = { removeCreatedHabit: removeCreatedHabit, skipHabitDay: skipHabitDay, pauseHabit: pauseHabit, resumeHabit: resumeHabit, archiveHabit: archiveHabit, unarchiveHabit: unarchiveHabit, getTodayDetail: getTodayDetail, editHabit: editHabit, duplicateCheck: duplicateCheck, duplicateScan: duplicateScan, linkTaskToHabit: linkTaskToHabit, linkTasksToHabit: linkTasksToHabit, unlinkTask: unlinkTask, keepSeparate: keepSeparate, habitAllowsLink: habitAllowsLink, getSnapshotInfo: getSnapshotInfo, addHabit: addHabit, getHabits: getHabits, setHabitDay: setHabitDay, stepHabitDay: stepHabitDay, planHabit: planHabit, restoreHabitPlan: restoreHabitPlan, unplanHabit: unplanHabit, moveHabitDay: moveHabitDay, assignHabitDay: assignHabitDay, clearHabitAssignment: clearHabitAssignment, setHabitDuration: setHabitDuration, init: init, getSummary: getSummary, getToday: getToday, toggleToday: toggleToday, onSubTabChange: onSubTabChange, getTasks: getTasks, commitTasks: commitTasks, getSelectedDate: getSelectedDate, addTask: addTask, selectDate: selectDate, getGoals: function () { return goals; }, commitGoals: commitGoals, releaseGoalTasks: releaseGoalTasks };
 })();

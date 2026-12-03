@@ -198,7 +198,8 @@
   // picked: a list of op indexes (sensitive ops included only if listed).
   function apply(ops, picked, state, ctx) {
     const c = Object.assign({ now: Date.now(), today: "", runId: "", makeId: function (p) { return p + "_" + Math.random().toString(36).slice(2, 10); } }, ctx || {});
-    let st = normalizeState(state);
+    const init = normalizeState(state);
+    let st = Object.assign({}, init);                  // shares the lists with `init`; a list is replaced (never edited) when something changes, so reference equality says which changed
     const made = {}, f = finder(st, made), pick = {};
     list(picked).forEach(function (i) { pick[i] = true; });
     const result = { ok: true, created: { goals: [], nodes: [], tasks: [], weekGoals: [], habits: [] }, changed: [], skipped: [], effects: [], counts: {}, undo: null };
@@ -363,6 +364,7 @@
       }
     });
     result.state = st;
+    result.touched = {}; Object.keys(init).forEach(function (k) { result.touched[k] = st[k] !== init[k]; });
     result.undo = undo;
     result.counts = { goals: result.created.goals.length, nodes: result.created.nodes.length, tasks: result.created.tasks.length, weekGoals: result.created.weekGoals.length, habits: result.effects.filter(function (e) { return e.kind === "habit.create"; }).length, changed: result.changed.length, skipped: result.skipped.length };
     return result;
@@ -375,7 +377,7 @@
   function undo(state, rec, ctx) {
     const c = Object.assign({ now: Date.now() }, ctx || {}), st = normalizeState(state), kept = [];
     let removed = 0;
-    if (!isObj(rec)) return { state: st, kept: kept, removed: 0 };
+    if (!isObj(rec)) return { state: st, kept: kept, removed: 0, touched: {} };
     // A record put back gets a fresh time stamp: the other device may hold the newer, changed copy, and the newer stamp must win there too.
     const restore = function (listRef, before, tombstoneMissing, stampBack) {
       let out = listRef.slice();
@@ -406,7 +408,15 @@
     st.links = st.links.map(function (l) { return isObj(l) && createdTasks.indexOf(l.id) !== -1 && !l.deletedAt && !st.tasks.some(function (t) { return t && t.id === l.id; }) ? PL.tombstone(l, c.now) : l; });
     st.weeks = restore(st.weeks, list(rec.weeks && rec.weeks.before), true, true);
     st.days = restore(st.days, list(rec.days && rec.days.before), true, true);
-    return { state: st, kept: kept, removed: removed };
+    const touched = {
+      goals: list(rec.goals && rec.goals.created).length > 0 || list(rec.goals && rec.goals.before).length > 0,
+      tasks: createdTasks.length > 0 || list(rec.tasks && rec.tasks.before).length > 0,
+      nodes: createdNodes.length > 0 || list(rec.nodes && rec.nodes.before).length > 0,
+      links: list(rec.links && rec.links.before).length > 0 || createdTasks.length > 0,
+      weeks: list(rec.weeks && rec.weeks.before).length > 0,
+      days: list(rec.days && rec.days.before).length > 0
+    };
+    return { state: st, kept: kept, removed: removed, touched: touched };
   }
 
   return { preview: preview, apply: apply, undo: undo, normalizeState: normalizeState, norm: norm };

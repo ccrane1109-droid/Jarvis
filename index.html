@@ -168,6 +168,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
       <div class="card-title-row"><h2 class="card-title" id="hmVisionTitle">My vision</h2></div>
       <div id="hmVisionBody" class="hm-vision"></div>
     </div>
+    <div class="card hm-card ai-scope hidden" id="hmAiCard" aria-labelledby="hmAiCardT"></div>
     <div class="card hm-card hidden" id="hmPlanCard" aria-labelledby="hmPlanTitle">
       <div class="card-title-row"><h2 class="card-title" id="hmPlanTitle">Today's focus</h2><button type="button" class="btn btn-secondary hm-plan-open" data-open-strategy>Open Strategy</button></div>
       <div id="hmPlanBody" class="hm-body"></div>
@@ -192,6 +193,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
   <!-- ===================== PLANNING (Overview; Calendar, Habits and Strategy are the three panels below) ===================== -->
   <section id="panel-planning" class="tab-panel ov-scope" role="tabpanel" aria-labelledby="navBtnPlanning">
     <div class="panel-header"><h1>Planning</h1></div>
+    <div class="card hm-card ai-scope hidden" id="poAiCard" aria-labelledby="poAiCardT"></div>
     <div id="poRoot" class="ov-root"></div>
   </section>
 
@@ -2303,6 +2305,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 <div id="habits-goals" class="habits-sub-panel gd-scope" role="tabpanel" aria-labelledby="habitsSubNavGoals">
       <div class="sm-pills" role="group" aria-label="Progress views"><button type="button" class="sm-pill" data-subgo="habits-progress" aria-pressed="false">Consistency</button><button type="button" class="sm-pill is-on" data-subgo="habits-goals" aria-pressed="true">Goals</button></div>
       <section id="vbRoot" class="vb-scope card" aria-labelledby="vbTitle"></section>
+      <section id="aiGoalsRoot" class="ai-scope ai-goals-root card" aria-label="JARVIS goal tools"></section>
       <div id="gdRoot"></div>
       <div id="gdUndo" class="cal-undo hidden" role="status"></div>
       <p id="gdLive" class="visually-hidden" role="status" aria-live="polite"></p>
@@ -3310,6 +3313,13 @@ npx firebase-tools deploy --only firestore:rules</pre>
 <script src="js/goals-ui.js?v=104"></script>
 <script src="js/vision-logic.js?v=104"></script>
 <script src="js/vision-ui.js?v=104"></script>
+<script src="js/ai-schemas.js?v=104"></script>
+<script src="js/ai-context-logic.js?v=104"></script>
+<script src="js/ai-apply-logic.js?v=104"></script>
+<script src="js/ai-run-logic.js?v=104"></script>
+<script src="js/ai-core.js?v=104"></script>
+<script src="js/ai-review-ui.js?v=104"></script>
+<script src="js/ai-ui.js?v=104"></script>
 <script src="js/plan-insights-ui.js?v=104"></script>
 <script src="js/plan-home-ui.js?v=104"></script>
 <script src="js/mealprep-ui.js?v=104"></script>

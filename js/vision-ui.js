@@ -113,7 +113,8 @@
     }
     h += '<div id="vbBody">';
     if (!l.length) {
-      h += '<div class="vb-empty"><p class="vb-muted">No pictures yet. Add the images that remind you why you work.</p></div>';
+      // no pictures (you removed them all): the vision and the long-term goals are still shown
+      h += '<div class="vb-main"><div class="vb-media"><p class="vb-muted">No pictures yet. Add the images that remind you why you work.</p></div><div class="vb-side">' + statementHtml() + '<h3 class="vb-sub">Long-term goals</h3>' + goalsHtml() + '</div></div>';
     } else if (img) {
       const src = srcOf(img, false);
       h += '<div class="vb-main"><div class="vb-media">' +
