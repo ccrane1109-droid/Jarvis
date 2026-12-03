@@ -172,7 +172,7 @@
           { const d = dupGoal(st, op); if (d) row.status = "duplicate"; made[op.ref] = { kind: "goal", id: d ? d.id : "~" + op.ref, label: op.name }; }
           break;
         case "node.create":
-          row.kind = { objective: "Yearly objective", priority: "Quarterly priority", milestone: "Monthly milestone" }[op.nodeType]; row.title = op.title;
+          row.kind = { objective: "Yearly objective", priority: "Quarterly goal", milestone: "Monthly goal" }[op.nodeType]; row.title = op.title;
           row.detail = op.nodeType === "objective" ? String(op.year) : op.nodeType === "priority" ? op.year + " Q" + op.quarter : op.month;
           row.parent = parentName(op.parent) || parentName(op.goal);
           { const pid = op.parent ? f.node(op.parent) : "", d = pid && pid.charAt(0) !== "~" ? dupNode(st, op, pid) : (!op.parent ? dupNode(st, op, "") : null); if (d) row.status = "duplicate"; made[op.ref] = { kind: "node", id: d ? d.id : "~" + op.ref, label: op.title }; }
@@ -296,7 +296,7 @@
           const goalId = op.goal ? f.goal(op.goal) : "";
           if (op.goal && !goalId) return skip(index, "Its goal wasn't added");
           { const d = dupNode(st, op, parentId); if (d) { made[op.ref] = { kind: "node", id: d.id, label: d.title }; return skip(index, "You already have this plan item"); } }
-          const r = PL.addNode(st.nodes, { type: op.nodeType, title: op.title, criteria: op.criteria || "", successMetric: op.successMetric || "", parentId: parentId, year: op.year, quarter: op.quarter, month: op.month, due: op.due || "", weight: op.weight || 1, status: "active", measure: "tasks" }, ctxP());
+          const r = PL.addNode(st.nodes, { type: op.nodeType, title: op.title, criteria: op.criteria || "", successMetric: op.successMetric || "", parentId: parentId, year: op.year, quarter: op.quarter, month: op.month, due: op.due || "", weight: op.weight || 1, status: "active", measure: "tasks", smartGoalId: goalId }, ctxP());
           if (!r.ok) return skip(index, Object.keys(r.errors || {}).map(function (k) { return r.errors[k]; })[0] || "The plan wouldn't accept it");
           const rec = Object.assign({}, r.node, { smartGoalId: goalId, ai: mark(c, op) });
           st.nodes = r.nodes.map(function (n) { return n.id === rec.id ? rec : n; });
@@ -520,12 +520,49 @@
     const week = Object.assign({}, base.week, { goals: fn(list(base.week.goals)), updatedAt: c.now });
     return { ok: true, weeks: base.weeks.map(function (w) { return w && w.id === week.id ? week : w; }), week: week };
   }
-  // A goal you write yourself for the week: it needs no parent (this is where goals unrelated to your SMART goals go).
+  // A goal you write yourself for the week. It needs no parent: one with a SMART goal (ctx.goalId) or a plan item (ctx.parentId) shows as
+  // SMART-linked, and one with neither is independent.
   function addWeekGoal(weeks, weekStart, title, ctx) {
     const c = Object.assign({ now: Date.now(), makeId: function (p) { return p + "_" + Math.random().toString(36).slice(2, 10); } }, ctx || {}), t = String(title || "").replace(/\s+/g, " ").trim().slice(0, 140);
     if (!t) return { ok: false, weeks: weeks, error: "Write the goal first." };
     if (weekGoalsOf(weeks, weekStart).some(function (g) { return norm(g.title) === norm(t); })) return { ok: false, weeks: weeks, error: "You already have that goal this week." };
-    return writeWeekGoals(weeks, weekStart, function (gs) { return gs.concat([{ id: c.makeId("wg"), title: t, steps: [], done: false, parentId: "", goalId: "", createdAt: c.now, updatedAt: c.now }]); }, c);
+    const goalId = typeof c.goalId === "string" ? c.goalId : "", parentId = typeof c.parentId === "string" ? c.parentId : "";
+    const steps = list(c.steps).map(function (x) { return String(x || "").replace(/\s+/g, " ").trim().slice(0, 140); }).filter(Boolean).slice(0, 12).map(function (x) { return { id: c.makeId("st"), text: x, done: false }; });
+    return writeWeekGoals(weeks, weekStart, function (gs) { return gs.concat([{ id: c.makeId("wg"), title: t, steps: steps, done: false, parentId: parentId, goalId: goalId, createdAt: c.now, updatedAt: c.now }]); }, c);
+  }
+  // Changes one weekly goal. patch: { title, goalId, parentId, steps: [texts], addStep: "text", removeStep: stepId }. Only what is named changes.
+  function editWeekGoal(weeks, weekStart, id, patch, ctx) {
+    const c = Object.assign({ now: Date.now(), makeId: function (p) { return p + "_" + Math.random().toString(36).slice(2, 10); } }, ctx || {}), p = patch || {};
+    const cur = weekGoalsOf(weeks, weekStart).filter(function (g) { return g.id === id; })[0];
+    if (!cur) return { ok: false, weeks: weeks, error: "That goal isn't there any more." };
+    let title = cur.title;
+    if (p.title !== undefined) {
+      title = String(p.title || "").replace(/\s+/g, " ").trim().slice(0, 140);
+      if (!title) return { ok: false, weeks: weeks, error: "Write the goal first." };
+      if (weekGoalsOf(weeks, weekStart).some(function (g) { return g.id !== id && norm(g.title) === norm(title); })) return { ok: false, weeks: weeks, error: "You already have that goal this week." };
+    }
+    let step = null;
+    if (p.addStep !== undefined) {
+      const text = String(p.addStep || "").replace(/\s+/g, " ").trim().slice(0, 140);
+      if (!text) return { ok: false, weeks: weeks, error: "Write the step first." };
+      if (list(cur.steps).length >= 12) return { ok: false, weeks: weeks, error: "A goal holds twelve steps." };
+      step = { id: c.makeId("st"), text: text, done: false };
+    }
+    return writeWeekGoals(weeks, weekStart, function (gs) {
+      return gs.map(function (g) {
+        if (g.id !== id) return g;
+        const next = Object.assign({}, g, { title: title, updatedAt: c.now });
+        if (p.goalId !== undefined) next.goalId = typeof p.goalId === "string" ? p.goalId : "";
+        if (p.parentId !== undefined) next.parentId = typeof p.parentId === "string" ? p.parentId : "";
+        if (Array.isArray(p.steps)) {      // the whole list of step texts: a step whose words are unchanged keeps its tick
+          const keep = {}; list(g.steps).forEach(function (x) { keep[norm(x.text)] = x; });
+          next.steps = p.steps.map(function (x) { return String(x || "").replace(/\s+/g, " ").trim().slice(0, 140); }).filter(Boolean).slice(0, 12).map(function (x) { return keep[norm(x)] || { id: c.makeId("st"), text: x, done: false }; });
+        }
+        if (step) next.steps = list(g.steps).concat([step]);
+        if (p.removeStep) next.steps = list(g.steps).filter(function (x) { return x.id !== p.removeStep; });
+        return next;
+      });
+    }, c);
   }
   function setWeekGoalDone(weeks, weekStart, id, done, ctx) {
     const c = Object.assign({ now: Date.now() }, ctx || {});
@@ -540,5 +577,5 @@
     return writeWeekGoals(weeks, weekStart, function (gs) { return gs.filter(function (g) { return g.id !== id; }); }, c);
   }
 
-  return { preview: preview, apply: apply, undo: undo, normalizeState: normalizeState, norm: norm, takenOn: takenOn, weekGoalsOf: weekGoalsOf, addWeekGoal: addWeekGoal, setWeekGoalDone: setWeekGoalDone, setWeekStepDone: setWeekStepDone, removeWeekGoal: removeWeekGoal };
+  return { preview: preview, apply: apply, undo: undo, normalizeState: normalizeState, norm: norm, takenOn: takenOn, weekGoalsOf: weekGoalsOf, addWeekGoal: addWeekGoal, editWeekGoal: editWeekGoal, setWeekGoalDone: setWeekGoalDone, setWeekStepDone: setWeekStepDone, removeWeekGoal: removeWeekGoal };
 });

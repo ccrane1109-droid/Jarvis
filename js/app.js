@@ -307,10 +307,10 @@
   // Two sections hold several screens each. Every screen is still its own panel with its own header button (the ones
   // for Workout, Nutrition, Calendar, Habits and Strategy are hidden, and keep their old ids); the section's tab bar,
   // drawn at the top of each of its panels, presses them. A tab is [header button id, label, panel id]; the first
-  // one is the section's Overview, and it is also what the section's button in the bottom bar opens.
+  // one is the section's first screen (Health: Overview; Planning: the Planner), and it is also what the section's button in the bottom bar opens.
   const SECTIONS = [
     { name: "Health", tabs: [["navBtnHealth", "Overview", "panel-health"], ["navBtnWorkout", "Workout", "panel-workout"], ["navBtnNutrition", "Nutrition", "panel-nutrition"]] },
-    { name: "Planning", tabs: [["navBtnPlanning", "Overview", "panel-planning"], ["navBtnCalendar", "Calendar", "panel-calendar"], ["navBtnHabits", "Habits", "panel-habits"], ["navBtnStrategy", "Strategy", "panel-strategy"]] }
+    { name: "Planning", tabs: [["navBtnPlanning", "Planner", "panel-planning"], ["navBtnCalendar", "Calendar", "panel-calendar"], ["navBtnHabits", "Habits", "panel-habits"], ["navBtnStrategy", "Strategy", "panel-strategy"]] }
   ];
   // Which bottom-bar / header button a panel belongs to (the bar highlights the section, not the screen inside it).
   const NAV_OF_PANEL = { "panel-home": "navBtnHome", "panel-business": "navBtnBusiness", "panel-learning": "navBtnLearning" };
@@ -321,7 +321,7 @@
     return p ? p.id : "";
   }
 
-  // Open a screen from anywhere (the two Overviews use it): press the section's header button, then the screen's own tab
+  // Open a screen from anywhere (the Health overview and the Planner use it): press the section's header button, then the screen's own tab
   // inside it. Keyboard focus lands on the section's tab in the new screen instead of staying on a button that is now hidden.
   function openScreen(mainBtnId, subBtnId) {
     const main = document.getElementById(mainBtnId);
@@ -477,7 +477,7 @@
       if (targetId === "panel-calendar" && window.JarvisCalendar && typeof window.JarvisCalendar.onShow === "function") window.JarvisCalendar.onShow();
       if (targetId === "panel-home" && window.JarvisHome && typeof window.JarvisHome.onShow === "function") window.JarvisHome.onShow();
       if (targetId === "panel-health" && window.JarvisHealthOverview && typeof window.JarvisHealthOverview.onShow === "function") window.JarvisHealthOverview.onShow();
-      if (targetId === "panel-planning" && window.JarvisPlanningOverview && typeof window.JarvisPlanningOverview.onShow === "function") window.JarvisPlanningOverview.onShow();
+      if (targetId === "panel-planning" && window.JarvisPlanner && typeof window.JarvisPlanner.onShow === "function") window.JarvisPlanner.onShow();
       if (targetId === "panel-business" && window.JarvisShopify && typeof window.JarvisShopify.onShow === "function") window.JarvisShopify.onShow();
       if (window.JarvisPlan) {
         if (targetId === "panel-strategy" && typeof window.JarvisPlan.onShow === "function") window.JarvisPlan.onShow();
@@ -687,9 +687,9 @@
         if (window.console) console.error("The Health overview failed to start; Workout and Nutrition are unaffected", err);
       }
       try {
-        if (window.JarvisPlanningOverview && typeof window.JarvisPlanningOverview.init === "function") window.JarvisPlanningOverview.init();
+        if (window.JarvisPlanner && typeof window.JarvisPlanner.init === "function") window.JarvisPlanner.init();
       } catch (err) {
-        if (window.console) console.error("The Planning overview failed to start; Calendar, Habits and Strategy are unaffected", err);
+        if (window.console) console.error("The Planner failed to start; Calendar, Habits and Strategy are unaffected", err);
       }
       try {
         if (window.JarvisRetiredUI && typeof window.JarvisRetiredUI.init === "function") window.JarvisRetiredUI.init();

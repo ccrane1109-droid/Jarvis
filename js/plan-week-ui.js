@@ -167,19 +167,16 @@
     return A.section("wk-review", "Weekly review", h, { open: over && !reviewed, summary: reviewed ? "reviewed" : over ? "ready to write" : carry.length ? A.plural(carry.length, "unfinished task") : "not written yet" });
   }
 
-  A.register("weekly", {
-    html: function () {
-      store.init();
-      const c = wctx(); cachedCtx = c;
-      const st = W.weekStats(c);
-      let h = '<h2 class="visually-hidden" data-focus-top>Weekly plan</h2>' + headHtml(c) + (window.JarvisIntentionsUI ? window.JarvisIntentionsUI.html(c.weekStart) : "") + glanceHtml(c) + topHtml(c);
-      h += '<div class="pw-panels">' + statsHtml(c, st) + reviewHtml(c, st) + '</div>';
-      return h;
-    },
+  // The pieces the Planner's Weekly tab and the Strategy page put together. The Weekly screen that held them is gone: these are the same
+  // figures, forms and records (jarvisPlanWeeks), drawn where they are needed.
+  A.weekViews = {
+    ctx: function () { store.init(); const c = wctx(); cachedCtx = c; return c; },
+    stats: function (c) { return W.weekStats(c); },
+    glance: glanceHtml, top: topHtml, numbers: statsHtml, review: reviewHtml,
+    intentions: function (ws) { return window.JarvisIntentionsUI ? window.JarvisIntentionsUI.html(ws) : ""; },
     after: function () { if (window.JarvisIntentionsUI) window.JarvisIntentionsUI.after(); },
-    change: function () {},
-    submit: function () {}
-  });
+    title: weekTitle, dayLabel: dayLabel
+  };
 
   /* ---------------- sheets: a block, a category ---------------- */
 
@@ -449,7 +446,7 @@
     A.render();
   };
   A.acts["carry-apply"] = function () {
-    const c = wctx(), ids = Array.prototype.map.call(document.querySelectorAll('#spView input[name="carry"]:checked'), function (e) { return e.value; });
+    const c = wctx(), ids = Array.prototype.map.call(document.querySelectorAll('input[name="carry"]:checked'), function (e) { return e.value; });
     if (!ids.length) { A.notice("Tick the tasks to carry forward first.", ""); return; }
     const target = W.carryTarget(c), before = A.tasks();
     const h = habits();

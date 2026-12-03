@@ -6,7 +6,7 @@ Five screens were grouped under two sections, so the bottom bar went from six bu
 Home | Health | Planning | Business | More
          |         |                      |
          |         |                      +-- Learning
-         |         +-- Overview  Calendar  Habits  Strategy
+         |         +-- Planner  Calendar  Habits  Strategy
          +-- Overview  Workout  Nutrition
 ```
 
@@ -20,7 +20,7 @@ them, the same data and the same buttons. They now sit under a tab bar that name
   *More* holds Learning; when Learning is open the *More* button is renamed *Learning*.
 - **Header (wider screens):** Home, Health, Planning, Business, Learning.
 - **Tab bar inside a section:** the first thing on every screen of Health and Planning. Health has *Overview, Workout,
-  Nutrition*; Planning has *Overview, Calendar, Habits, Strategy*. It is the same bar on every screen of its section, so
+  Nutrition*; Planning has *Planner, Calendar, Habits, Strategy* (the Planner replaced the Planning Overview: see [planner-and-strategy.md](planner-and-strategy.md)). It is the same bar on every screen of its section, so
   moving between them is one tap, and the tab you are on is highlighted. The bar does not scroll sideways at 320 px.
 - **Pressing Health or Planning** opens that section's Overview. Pressed again while you are on its Overview, it scrolls
   to the top. Pressed while you are on one of the screens inside it (Workout, Calendar...), it goes back to the Overview.
@@ -48,7 +48,9 @@ Two cards. Everything on them is read from Workout and Nutrition; nothing is sto
 | **Workout** | *In progress* (name, time, sets done) with **Resume workout**, or the routine scheduled for today, *This week* (workouts) and *Last workout* (name and day). With nothing logged it says so. Buttons: **Open Workout**, *Routines*, *Progress*. | `JarvisWorkout.getSummary()`, the routine scheduled for today, and the live-workout state (`JarvisWorkoutUI.activeInfo()`) |
 | **Nutrition** | Calories today (with the target, what is left or over, and a bar, only if a target is set), protein, carbs and fat (with targets if set), water in cups. With nothing logged: "Nothing logged yet today". Buttons: **+ Log Food**, *Open Nutrition*, *Foods*, *History*. | `JarvisNutrition.getToday()`, the same totals and targets the Nutrition Today screen shows |
 
-## Planning › Overview
+## Planning › Overview (replaced)
+
+> The Planning Overview described below no longer exists. Its tab is now the **Planner** (Daily, Weekly and Monthly), described in [planner-and-strategy.md](planner-and-strategy.md). The rest of this section is kept as a record of the earlier design.
 
 Three cards.
 

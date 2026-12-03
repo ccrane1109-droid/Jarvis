@@ -111,7 +111,7 @@
 
   function sortItems(a, b) { return (a.allDay ? 0 : 1) - (b.allDay ? 0 : 1) || (a.startMin || 0) - (b.startMin || 0) || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0); }
   // The list itself comes from the shared schedule service, so the Calendar, the Day planner and Home can never disagree about a day.
-  // Habits are left out here only if you hid them on the Calendar (forceHabits shows them anyway, for the Overview and the assistant).
+  // Habits are left out here only if you hid them on the Calendar (forceHabits shows them anyway, for the Planner and the assistant).
   function allItems(from, to, keepLinked, forceHabits) {
     return SCH.items(from, to, { keepLinked: keepLinked, habits: forceHabits ? true : habitsShown() });
   }
@@ -1112,7 +1112,7 @@
     // Every item from..to (dates in the view zone): events, your tasks and your personal goals, with no filters applied.
     // (Planned habits are not in this list: Home and the planning assistant read it, and habits are drawn from their own records on the Calendar and Day planner.)
     itemsBetween: function (from, to) { return allItems(from, to, true).filter(function (it) { return it.source !== "habit"; }); },
-    // What the Overview shows: the same items, one row for one occurrence (a task that stands for a habit is the habit's row), habits included
+    // What the Planner shows: the same items, one row for one occurrence (a task that stands for a habit is the habit's row), habits included
     // whether or not they are drawn on the Calendar. Dates in the view zone.
     planItems: function (from, to) { return allItems(from, to, false, true); },
     // Open an event's popup from another screen (Home).

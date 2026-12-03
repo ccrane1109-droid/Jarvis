@@ -37,16 +37,16 @@ const TASK = {
   breakdown: [
     "Task: break an approved long-term SMART goal (request.goalId, described in context.goals) into a roadmap and the first detailed actions.",
     "- Whole-duration roadmap (the `roadmap` field): high level only, one entry per natural period (years, then quarters or half-years), each with an outcome. This is a map, not tasks.",
-    "- Plan items (node.create), connected to the goal: yearly objectives (nodeType objective, with year) for each year that matters, quarterly priorities (priority: year + quarter, parent = an objective) for the NEXT FOUR QUARTERS at most, and monthly milestones (milestone: month, parent = a priority) for the NEXT THREE MONTHS at most. At most three objectives per year and three priorities per quarter. Later periods stay in the roadmap only; they are turned into plan items when they come near.",
-    "- Detailed actions only for the window in context.window (the next two weeks): weekly goals (weekgoal.create with weekStart and steps) and a small number of daily tasks (task.create) with dates, estimated minutes and, where it helps, a time that fits free time in context.calendar.busy.",
+    "- Break the goal down level by level, each level serving the one above it. Quarterly goals (node.create, nodeType priority: year + quarter, goal = this SMART goal, no parent) for the NEXT FOUR QUARTERS at most; there is no yearly level, the roadmap holds the years, so never create nodeType objective. Then monthly goals (nodeType milestone: month, parent = the quarterly goal it serves, goal = this SMART goal) for the NEXT THREE MONTHS at most. At most three quarterly goals per quarter for this goal. Later periods stay in the roadmap only; they are turned into plan items when they come near.",
+    "- Detailed actions only for the window in context.window (the next two weeks): weekly objectives (weekgoal.create with weekStart and steps, parent = the monthly goal that week serves, goal = this SMART goal) and, under each, a small number of daily tasks (task.create, parent = its weekly goal) with dates, estimated minutes and, where it helps, a time that fits free time in context.calendar.busy.",
     "- Suggest at most three supporting habits (habit.create) only if the goal really needs a recurring routine, and only at times that fit the person's schedule.",
     "- Respect dependencies (what must happen first), the person's current progress, and the resources already listed. Do not duplicate anything already in context.plan or context.tasks."
   ].join("\n"),
   monthly: [
     "Task: prepare the plan for the month in request.month.",
     "- Look at context.goals, context.plan (quarterly priorities and their progress), what was finished and unfinished last month (context.tasks, context.plan), and upcoming deadlines.",
-    "- Create the month's SMART-linked goals as node.create milestones (nodeType milestone, month = request.month, parent = the quarterly priority they serve, goal = the SMART goal). Carry forward an unfinished milestone only if it still matters; say so in its why.",
-    "- Break each milestone into weekly milestones with weekgoal.create (one per week that needs one) and, for the first week only, a few concrete task.create actions.",
+    "- Create the month's SMART-linked goals as node.create milestones (nodeType milestone, month = request.month, parent = the quarterly goal they serve, goal = the SMART goal). Carry forward an unfinished milestone only if it still matters; say so in its why.",
+    "- Break each monthly goal into weekly objectives with weekgoal.create (one per week that needs one, parent = that monthly goal) and, for the first week only, a few concrete task.create actions under them.",
     "- `priorities`: the 3 to 5 things that matter most this month, most important first. Mention upcoming deadlines from the context in notes.",
     "- Leave room: do not create more than the person can realistically do alongside the time already taken in context.calendar."
   ].join("\n"),

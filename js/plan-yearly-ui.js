@@ -65,29 +65,20 @@
     return '<div class="sp-year' + (isNow ? " is-now" : "") + '" id="spYear' + year + '">' + A.section("yr-" + year, "Year " + (index + 1) + " · " + year + (isNow ? " (this year)" : ""), b, { open: isNow || firstOpen, summary: sum }) + '</div>';
   }
 
-  function goalsPanel(m) {
-    const goals = A.goals().filter(function (g) { return !m.all("objective").concat(m.all("priority"), m.all("milestone")).some(function (n) { return n.measure === "goal" && n.goalId === g.id; }); });
-    if (!goals.length) return "";
-    return A.section("yr-goals", "Your personal goals", '<p class="sp-dim">These are the goals you already track under Habits → Goals. They are unchanged. Add one to the plan to follow its progress here.</p>' +
-      '<ul class="sp-sublist">' + goals.slice(0, 12).map(function (g) {
-        const pct = m.goalPct(g);
-        return '<li><span>' + esc(g.name) + '</span> <span class="sp-dim">' + (pct === null ? "no progress set" : pct + "%") + '</span> <button type="button" class="btn btn-secondary" data-act="adopt-goal" data-id="' + esc(g.id) + '" aria-label="Add the goal ' + esc(g.name) + ' to the plan">Add to plan</button></li>';
-      }).join("") + '</ul>', { open: false, summary: A.plural(goals.length, "goal") + " not in the plan yet" });
-  }
-
-  A.register("yearly", {
-    html: function () {
-      const m = A.model(), s = m.settings, years = PL.planYears(s), today = store.today();
+  // The yearly objectives, their themes and money, as the Strategy page shows them (under the SMART goals). The three-year roadmap screen that held
+  // them is gone; the objectives, themes and targets are the same records.
+  A.yearViews = {
+    sections: function () {
+      const m = A.model(), years = PL.planYears(m.settings), today = store.today();
       const nowIn = years.some(function (y) { return String(y) === today.slice(0, 4); });
-      let h = '<div class="sp-head"><h2 class="sp-h2" data-focus-top>Three-year roadmap</h2><div class="sp-head-btns"><button type="button" class="btn btn-secondary" data-act="breakdown">Break down a goal</button><button type="button" class="btn btn-secondary" data-act="templates">Templates</button><button type="button" class="btn btn-secondary" data-act="plan-settings">Settings</button></div></div>';
-      h += A.section("yr-vision", "Your vision", (s.vision ? '<p class="sp-vision-text">' + esc(s.vision) + '</p>' : '<p class="sp-dim">Write where you want to be in three years. It stays at the top of your roadmap.</p>') +
-        '<button type="button" class="btn btn-secondary" data-act="plan-settings">' + (s.vision ? "Edit vision" : "Write your vision") + '</button>', { open: !s.vision, summary: s.vision ? esc(s.vision.length > 60 ? s.vision.slice(0, 57) + "…" : s.vision) : "not written yet" });
-      h += '<ol class="sp-rail" aria-label="Timeline from Year 1 to Year 3">' + years.map(function (y, i) { return timelineItem(m, y, i, today); }).join("") + '</ol>';
-      h += '<div class="sp-roadmap">' + years.map(function (y, i) { return yearSection(m, y, i, today, !nowIn && i === 0); }).join("") + '</div>';
-      h += goalsPanel(m);
-      return h;
+      return '<div class="sp-roadmap">' + years.map(function (y, i) { return yearSection(m, y, i, today, !nowIn && i === 0); }).join("") + '</div>';
+    },
+    summary: function () {
+      const m = A.model(), years = PL.planYears(m.settings);
+      const n = years.reduce(function (t, y) { return t + m.objectivesOf(y).filter(function (o) { return o.status !== "dropped"; }).length; }, 0);
+      return A.plural(n, "objective");
     }
-  });
+  };
 
   A.acts["add-objective"] = function (el) { A.openNodeSheet({ type: "objective", year: Number(el.getAttribute("data-year")) }); };
   A.acts["add-priority"] = function (el) {
@@ -95,12 +86,6 @@
     if (!o) return;
     const today = store.today(), q = String(o.year) === today.slice(0, 4) ? PL.quarterOfDate(today) : 1;
     A.openNodeSheet({ type: "priority", year: o.year, quarter: q, parentId: o.id });
-  };
-  A.acts["adopt-goal"] = function (el) {
-    const g = A.goals().filter(function (x) { return x.id === el.getAttribute("data-id"); })[0];
-    if (!g) return;
-    const s = store.settings(), thisYear = Number(store.today().slice(0, 4));
-    A.openNodeSheet({ type: "objective", year: PL.planYears(s).indexOf(thisYear) !== -1 ? thisYear : s.startYear, measure: "goal", goalId: g.id, title: g.name });
   };
   // From the timeline: open that year's section and scroll to it.
   A.acts["year-jump"] = function (el) {

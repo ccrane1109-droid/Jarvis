@@ -80,7 +80,7 @@ test("the plan items respect the plan's own rules, and say what was refused", ()
   const r = A.apply(ops, all(ops), empty(), ctx());
   assert.equal(PL.liveNodes(r.state.nodes).filter((n) => n.type === "priority").length, 3);
   assert.equal(r.skipped.length, 2);
-  assert.match(r.skipped[0].reason, /holds 3 priorities/);
+  assert.match(r.skipped[0].reason, /holds 3 (SMART-linked|independent) goals/);
   assert.match(r.skipped[1].reason, /parent wasn't added/);
 });
 
@@ -216,7 +216,7 @@ test("Undo removes everything a run made, but keeps a task you have since finish
 
 test("the review rows say what each change is and where it belongs", () => {
   const ops = breakdown(), rows = A.preview(ops, empty(), ctx());
-  assert.deepEqual(rows.map((r) => r.kind), ["Goal", "Yearly objective", "Quarterly priority", "Monthly milestone", "Weekly goal", "Task", "Task", "Habit"]);
+  assert.deepEqual(rows.map((r) => r.kind), ["Goal", "Yearly objective", "Quarterly goal", "Monthly goal", "Weekly goal", "Task", "Task", "Habit"]);
   assert.equal(rows[2].parent, "Year 1: launch");
   assert.equal(rows[5].parent, "Pick a manufacturer");
   assert.equal(rows[6].parent, "January: samples");
@@ -336,4 +336,48 @@ test("this week's goals: you can add your own, tick them and their steps, and re
   assert.deepEqual(A.weekGoalsOf(weeks, "2026-12-03")[1].steps.map((s) => s.done), [true, false]);
   weeks = A.removeWeekGoal(weeks, "2026-12-03", list1[0].id, ctx()).weeks;
   assert.deepEqual(A.weekGoalsOf(weeks, "2026-12-03").map((g) => g.title), ["Order the samples"]);
+});
+
+test("weekly goals: a new goal can be linked to a SMART goal or a plan item, with steps", () => {
+  const r = A.addWeekGoal([], "2026-12-03", "Choose a manufacturer", ctx({ goalId: "g_long", parentId: "n_m1", steps: ["Email three", "  ", "Compare quotes"] }));
+  assert.equal(r.ok, true);
+  const g = A.weekGoalsOf(r.weeks, "2026-12-03")[0];
+  assert.deepEqual([g.goalId, g.parentId, g.steps.map((s) => s.text), g.steps.map((s) => s.done)], ["g_long", "n_m1", ["Email three", "Compare quotes"], [false, false]], "blank steps are dropped");
+  const none = A.addWeekGoal([], "2026-12-03", "Call the bank", ctx({ goalId: 7, parentId: null }));
+  const n = A.weekGoalsOf(none.weeks, "2026-12-03")[0];
+  assert.deepEqual([n.goalId, n.parentId], ["", ""], "anything that is not an id means independent");
+});
+
+test("weekly goals: editing changes only what is named and keeps the ticks on steps whose words are unchanged", () => {
+  let weeks = A.addWeekGoal([], "2026-12-03", "Choose a manufacturer", ctx({ steps: ["Email three", "Compare quotes"] })).weeks;
+  const g0 = A.weekGoalsOf(weeks, "2026-12-03")[0];
+  weeks = A.setWeekStepDone(weeks, "2026-12-03", g0.id, g0.steps[0].id, true, ctx()).weeks;
+  const link = A.editWeekGoal(weeks, "2026-12-03", g0.id, { goalId: "g_long" }, ctx());
+  assert.equal(link.ok, true);
+  let g = A.weekGoalsOf(link.weeks, "2026-12-03")[0];
+  assert.deepEqual([g.title, g.goalId, g.steps.map((s) => s.done)], ["Choose a manufacturer", "g_long", [true, false]], "linking leaves the title and steps alone");
+  const steps = A.editWeekGoal(link.weeks, "2026-12-03", g0.id, { steps: ["Email three", "Visit one", "compare   QUOTES"] }, ctx());
+  g = A.weekGoalsOf(steps.weeks, "2026-12-03")[0];
+  assert.deepEqual(g.steps.map((s) => [s.text, s.done]), [["Email three", true], ["Visit one", false], ["Compare quotes", false]], "a step with the same words keeps its tick, wherever it moved");
+  const unlink = A.editWeekGoal(steps.weeks, "2026-12-03", g0.id, { goalId: "", parentId: "" }, ctx());
+  g = A.weekGoalsOf(unlink.weeks, "2026-12-03")[0];
+  assert.deepEqual([g.goalId, g.parentId], ["", ""], "it can go back to independent");
+});
+
+test("weekly goals: editing is refused cleanly for blank or repeated titles, a missing goal, and too many steps", () => {
+  const mk = ctx();                                            // one id counter, so the two goals do not share an id
+  let weeks = A.addWeekGoal([], "2026-12-03", "One", mk).weeks;
+  weeks = A.addWeekGoal(weeks, "2026-12-03", "Two", mk).weeks;
+  const [one, two] = A.weekGoalsOf(weeks, "2026-12-03");
+  assert.match(A.editWeekGoal(weeks, "2026-12-03", one.id, { title: "  " }, ctx()).error, /Write the goal/);
+  assert.match(A.editWeekGoal(weeks, "2026-12-03", one.id, { title: " TWO " }, ctx()).error, /already have that goal/);
+  assert.equal(A.editWeekGoal(weeks, "2026-12-03", one.id, { title: "ONE" }, ctx()).ok, true, "its own title in other letters is fine");
+  assert.match(A.editWeekGoal(weeks, "2026-12-03", "wg_missing", { title: "x" }, ctx()).error, /isn't there any more/);
+  assert.match(A.editWeekGoal(weeks, "2026-12-03", two.id, { addStep: "  " }, ctx()).error, /Write the step/);
+  const many = A.editWeekGoal(weeks, "2026-12-03", two.id, { steps: Array.from({ length: 15 }, (_, i) => "Step " + i) }, ctx());
+  assert.equal(A.weekGoalsOf(many.weeks, "2026-12-03")[1].steps.length, 12, "a goal holds twelve steps");
+  assert.match(A.editWeekGoal(many.weeks, "2026-12-03", two.id, { addStep: "One more" }, ctx()).error, /twelve/);
+  const after = A.editWeekGoal(weeks, "2026-12-03", one.id, { addStep: "A step" }, ctx());
+  const stepId = A.weekGoalsOf(after.weeks, "2026-12-03")[0].steps[0].id;
+  assert.deepEqual(A.weekGoalsOf(A.editWeekGoal(after.weeks, "2026-12-03", one.id, { removeStep: stepId }, ctx()).weeks, "2026-12-03")[0].steps, [], "a step can be removed");
 });

@@ -6485,3 +6485,198 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .ai-ms { margin: 0 0 6px; padding-left: 18px; display: grid; gap: 4px; }
 .ai-ms-done { color: var(--text-dim); list-style: none; margin-left: -18px; }
 .ai-tick { color: #7fe3a8; }
+
+/* ==========================================================================
+   Strategy page: the six sections (strategy-ui.js). The cards, steppers and sheets are the plan's own (.sp-*).
+   ========================================================================== */
+.sp-scope #vbRoot { margin: 0 0 14px; }
+.sp-cats { display: grid; gap: 14px; }
+@media (min-width: 900px) { .sp-cats { grid-template-columns: 1fr 1fr; align-items: start; } }
+.sp-cat { min-width: 0; }
+.sp-cat-h { margin: 6px 0 8px; }
+.sp-cat-add { margin-top: 10px; width: 100%; justify-content: center; text-align: center; min-height: 44px; }
+.sp-back { margin: 8px 0; }
+.sp-linkcount { list-style: none; margin: 0 0 10px; padding: 0; display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 14px; }
+.sp-smart .sp-card-badges { display: flex; gap: 6px; align-items: center; }
+
+/* weekly goals */
+.sp-wglist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sp-wg { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2, var(--surface)); }
+.sp-wg.is-done .sp-wg-t { text-decoration: line-through; color: var(--text-dim); }
+.sp-wg-main { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.sp-wg-main input, .sp-wg-step input { width: 22px; height: 22px; flex: 0 0 22px; margin-top: 1px; }
+.sp-wg .sp-card-parent { display: block; padding-left: 32px; }
+.sp-wg-steps { list-style: none; margin: 2px 0 0; padding: 0 0 0 32px; display: grid; gap: 2px; }
+.sp-wg-step { display: flex; align-items: flex-start; gap: 8px; min-height: 36px; font-size: 14px; cursor: pointer; }
+.sp-wg-done { text-decoration: line-through; color: var(--text-dim); }
+.sp-wg-acts { display: flex; gap: 8px; padding-left: 32px; margin-top: 4px; }
+.sp-wg-acts .btn { min-height: 40px; padding: 6px 14px; }
+
+/* reviews */
+.sp-rvlist { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.sp-rv { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; }
+.sp-rv details { min-width: 0; }
+.sp-rv summary { display: grid; gap: 2px; cursor: pointer; list-style: none; min-height: 44px; align-content: center; }
+.sp-rv summary::-webkit-details-marker { display: none; }
+.sp-rv-t { font-weight: 600; }
+.sp-rv summary .sp-dim { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.sp-rv .sp-facts { margin-top: 6px; }
+.sp-rv > .btn { min-height: 44px; }
+
+/* ==========================================================================
+   Planner (planner-ui.js, planner-week-ui.js, planner-month-ui.js). Phone first: one column, 16px gutters, 44px touch targets.
+   ========================================================================== */
+.pl-root { display: block; }
+.pl-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 0 0 12px; background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; }
+.pl-tab { min-height: 44px; padding: 6px 4px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--text-dim); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.15; cursor: pointer; text-align: center; }
+.pl-tab:hover { color: var(--text); }
+.pl-tab.is-on, .pl-tab[aria-selected="true"] { color: #fff; background: var(--accent-dim); border-color: var(--accent); }
+.pl-tab:focus-visible, .pl-root button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pl-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+.pl-stepper { display: flex; align-items: center; gap: 6px; flex: 1 1 260px; min-width: 0; }
+.pl-stepper .btn { min-width: 44px; min-height: 44px; padding: 0 12px; font-size: 20px; line-height: 1; }
+.pl-nav-label { flex: 1; min-width: 0; text-align: center; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.pl-now { min-height: 44px; }
+.pl-tools { display: flex; gap: 8px; align-items: stretch; margin: 0 0 12px; flex-wrap: wrap; }
+.pl-tools .btn { min-height: 44px; }
+.pl-tools .pl-more { margin-left: auto; min-width: 44px; }
+.pl-more-t { display: none; }
+.pl-body { display: grid; gap: 12px; align-items: start; }
+.pl-card { padding: 14px; }
+.pl-card-head { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; flex-wrap: wrap; }
+.pl-card-title { margin: 0; font-size: 17px; font-weight: 700; }
+.pl-card-meta { margin-left: auto; font-size: 13px; color: var(--text-dim); }
+.pl-sub { margin: 12px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+.pl-sub:first-child { margin-top: 0; }
+.pl-undo { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 40; }
+
+/* a day's schedule */
+.pl-timeline { margin-top: 8px; }
+.pl-row { display: flex; align-items: center; gap: 4px; min-height: 52px; border-top: 1px solid var(--card-border); }
+.pl-row:first-child { border-top: 0; }
+.pl-row.is-done .pl-row-title { color: var(--text-dim); text-decoration: line-through; }
+.pl-row-main { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 74px 1fr; column-gap: 8px; align-items: baseline; padding: 6px 2px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pl-row-time { font-size: 13px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.pl-row-title { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.pl-row-meta { grid-column: 2; font-size: 12px; color: var(--text-dim); }
+.pl-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--card-hover); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.cdp-free.is-static { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px 2px; color: var(--text-dim); font-size: 13px; }
+.cdp-follow-bar { display: grid; gap: 8px; padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card); }
+.cdp-follow-bar .cdp-h { margin: 0 0 4px; }
+.cdp-follow-go { min-height: 44px; width: 100%; }
+.pl-focus .cdp-top { margin: 0 0 4px; }
+
+/* goals behind the day */
+.pl-goals { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 2px; }
+.pl-goal { display: grid; gap: 0; }
+.pl-goal-main { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+.pl-goal-main input { width: 22px; height: 22px; flex: 0 0 22px; }
+.pl-goal.is-done .pl-goal-t { color: var(--text-dim); text-decoration: line-through; }
+.pl-goal-t { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.pl-goal-sub { padding-left: 32px; font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.pl-month-line { margin: 8px 0 0; font-size: 13px; color: var(--text-dim); }
+.pl-month-k { font-weight: 700; color: var(--text); margin-right: 4px; }
+
+/* earlier tasks sheet */
+.pl-earlier { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pl-earlier-i { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--card-border); }
+.pl-earlier-t { display: flex; flex-direction: column; font-weight: 600; overflow-wrap: anywhere; }
+.pl-earlier-b { display: flex; gap: 6px; flex-wrap: wrap; }
+.pl-earlier-b .btn { min-height: 44px; }
+
+/* weekly planner: the seven days */
+.pl-days { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.pl-day { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 12px; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 56px; }
+.pl-day:hover { background: var(--card-hover); }
+.pl-day.is-today { border-color: var(--accent); }
+.pl-day-name { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.pl-day-n, .pl-day-free { font-size: 13px; color: var(--text-dim); text-align: right; }
+.pl-day-flags { grid-column: 1 / -1; font-size: 12px; color: var(--text-dim); }
+.pl-place-day { margin: 0 0 6px; }
+.pl-wtop .pw-top { margin: 0; }
+.pl-intent > * { margin-top: 0; }
+
+/* habits across the week */
+.pl-hgrid { display: grid; gap: 0; font-size: 14px; }
+.pl-hrow { display: grid; grid-template-columns: minmax(84px, 1.6fr) repeat(7, minmax(30px, 1fr)); align-items: center; min-height: 44px; border-top: 1px solid var(--card-border); }
+.pl-hhead { border-top: 0; font-size: 12px; color: var(--text-dim); min-height: 28px; }
+.pl-hname { padding-right: 6px; overflow-wrap: anywhere; font-weight: 600; font-size: 13px; }
+.pl-hcell { display: grid; place-items: center; text-align: center; font-size: 12px; color: var(--text-dim); }
+.pl-hcell.is-today { color: var(--accent-hover); font-weight: 700; }
+.pl-hcount.is-done { color: var(--green); font-weight: 700; }
+.pl-htick { width: 36px; height: 44px; }
+.pl-htick > span { width: 22px; height: 22px; font-size: 12px; }
+
+/* monthly planner */
+.pl-mglist { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
+.pl-mg { display: flex; align-items: flex-start; gap: 8px; }
+.pl-mg-check { flex: none; display: grid; place-items: center; min-width: 32px; min-height: 44px; cursor: pointer; }
+.pl-mg-check input { width: 22px; height: 22px; }
+.pl-mg-main { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.pl-mg-t { font-weight: 600; overflow-wrap: anywhere; }
+.pl-mg-s { font-size: 12px; color: var(--text-dim); overflow-wrap: anywhere; }
+.pl-mg.is-done .pl-mg-t { color: var(--text-dim); text-decoration: line-through; }
+.pl-mg-badge { flex: none; align-self: center; }
+.pl-weeks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pl-week { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 12px; min-height: 48px; border: 1px solid var(--card-border); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pl-week:hover { background: var(--card-hover); }
+.pl-week-t { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.pl-week-s { font-size: 13px; color: var(--text-dim); }
+.pl-mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.pl-mhead { text-align: center; font-size: 12px; color: var(--text-dim); padding: 2px 0; }
+.pl-mday { position: relative; min-height: 48px; display: grid; place-items: center; padding: 2px; border: 1px solid var(--card-border); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+.pl-mday:hover { background: var(--card-hover); }
+.pl-mday.is-out { opacity: 0.45; }
+.pl-mday.is-today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.pl-mnum { font-size: 15px; font-weight: 600; }
+.pl-mdot { position: absolute; right: 3px; bottom: 2px; min-width: 16px; padding: 0 3px; border-radius: 8px; background: var(--accent-dim); color: #fff; font-size: 10px; line-height: 16px; text-align: center; }
+.pl-mday.has-n .pl-mnum { color: var(--accent-hover); }
+
+@media (min-width: 700px) {
+  .pl-more-t { display: inline; }
+  .pl-tabs { max-width: 520px; }
+  .pl-days { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  .pl-day { grid-template-columns: 1fr; }
+  .pl-day-n, .pl-day-free { text-align: left; }
+  .pl-body { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+  .pl-body > .pl-wtop, .pl-body > .pl-wreview, .pl-body > .pl-intent { grid-column: 1 / -1; }
+  .pl-undo { left: 50%; right: auto; transform: translateX(-50%); width: min(520px, 92vw); bottom: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .pl-tab, .pl-day, .pl-mday { transition: none; } }
+
+/* JARVIS: one compact button (a star and the word, with a count of plans waiting) and a slim strip; everything else is in its menu */
+.ai-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; }
+.ai-btn-i { color: var(--purple); font-size: 16px; line-height: 1; }
+.ai-btn-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 20px; text-align: center; }
+.ai-btn-n.is-busy { background: var(--accent-dim); }
+.ai-strip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 8px 12px; border: 1px solid var(--accent-dim); border-radius: 12px; background: var(--bg-elevated); font-size: 14px; }
+.ai-strip .btn { min-height: 44px; flex: none; }
+.hm-ai-slot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 4px 4px 4px 14px; border: 1px solid var(--card-border); border-radius: 14px; background: var(--card); }
+.hm-ai-slot.hidden { display: none; }
+.hm-ai-t { font-size: 14px; color: var(--text-dim); }
+
+/* fit and touch size on a phone (checked from 320px wide) */
+.pl-body { grid-template-columns: minmax(0, 1fr); }
+.pl-body > *, .pl-card { min-width: 0; }
+.sp-cats { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .sp-cats { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (min-width: 700px) { .pl-body { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); } }
+.pl-tab { display: flex; align-items: center; justify-content: center; min-height: 44px; height: auto; }
+.pl-row-main { align-self: stretch; align-items: center; min-height: 44px; }
+.pl-scope .btn, .sp-scope .btn { min-height: 44px; }
+.sp-wg-step { min-height: 44px; }
+.cdp-untimed .cal-more { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; }
+.pl-mday.is-out { opacity: 1; }
+.pl-mday.is-out .pl-mnum { color: var(--text-dim); font-weight: 400; }
+.pl-card-head { min-width: 0; }
+.pl-mg-badge { max-width: 38%; }
+.pl-month-line .sp-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; }
+/* habits across the week on a narrow phone: the name on its own line, then seven cells that fill the row (about 42px each at 320px) */
+@media (max-width: 520px) {
+  .pl-hrow { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .pl-hrow > .pl-hname { grid-column: 1 / -1; padding: 8px 0 0; }
+  .pl-hhead > .pl-hname { display: none; }
+  .pl-htick { width: 100%; }
+}
+.pl-card-grid { padding-left: 8px; padding-right: 8px; }
+.pl-mgrid { gap: 3px; }

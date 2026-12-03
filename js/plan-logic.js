@@ -38,7 +38,7 @@
     ingredients: "jarvisPlanIngredients", blocks: "jarvisPlanBlocks", weeks: "jarvisPlanWeeks", templates: "jarvisPlanTemplates", reviews: "jarvisPlanReviews", intentions: "jarvisPlanIntentions", days: "jarvisPlanDays"
   };
   const TYPES = ["objective", "priority", "milestone"];
-  const TYPE_LABEL = { objective: "Yearly objective", priority: "Quarterly priority", milestone: "Monthly milestone" };
+  const TYPE_LABEL = { objective: "Yearly objective", priority: "Quarterly goal", milestone: "Monthly goal" };
   const MEASURES = [
     { key: "tasks", label: "Tasks I complete", hint: "Progress is the share of linked tasks that are done." },
     { key: "revenue", label: "Revenue", hint: "Progress is the revenue you have entered for the months it covers." },
@@ -197,6 +197,12 @@
     node.habitIds = (Array.isArray(i.habitIds) ? i.habitIds : []).filter(function (h, k, a) { return typeof h === "string" && h && a.indexOf(h) === k; }).slice(0, MAX_HABITS);
     node.due = "";
     if (i.due !== undefined && i.due !== null && i.due !== "") { if (isDate(i.due)) node.due = i.due; else errors.due = "Pick a valid deadline."; }
+    // The SMART goal it belongs to (optional). It decides whether this shows as "SMART-linked" or "independent" in Strategy. A link to a goal that is
+    // gone is dropped rather than refused, so an old item can still be edited.
+    if (Object.prototype.hasOwnProperty.call(i, "smartGoalId")) {
+      const sg = typeof i.smartGoalId === "string" ? i.smartGoalId : "";
+      node.smartGoalId = sg && (!Array.isArray(c.goals) || c.goals.some(function (x) { return x && x.id === sg; })) ? sg : "";
+    }
 
     // where it sits in time
     let parent = null;
@@ -248,15 +254,16 @@
     }
     node.status = STATUSES.some(function (s) { return s.key === i.status; }) ? i.status : "active";
 
-    // three to a slot
+    // three to a slot (a quarter holds three SMART-linked goals and three independent ones, so a new SMART goal can always have its own)
     if (!errors.year && !errors.quarter && (type === "objective" || type === "priority")) {
+      const linked = !!node.smartGoalId;
       const same = liveNodes(nodes).filter(function (n) {
-        return n.id !== c.selfId && n.type === type && n.year === node.year && (type === "objective" || n.quarter === node.quarter) && n.status !== "dropped";
+        return n.id !== c.selfId && n.type === type && n.year === node.year && (type === "objective" || (n.quarter === node.quarter && !!n.smartGoalId === linked)) && n.status !== "dropped";
       });
       if (node.status !== "dropped" && same.length >= MAX_PER_SLOT) {
         errors.title = type === "objective"
           ? "A year holds " + MAX_PER_SLOT + " objectives. Drop or delete one first, or put this in another year."
-          : "A quarter holds " + MAX_PER_SLOT + " priorities. Drop or delete one first, or put this in another quarter.";
+          : "A quarter holds " + MAX_PER_SLOT + " " + (linked ? "SMART-linked" : "independent") + " goals. Drop or delete one first, or put this in another quarter.";
       }
     }
     return { ok: Object.keys(errors).length === 0, errors: errors, node: node };
