@@ -174,7 +174,24 @@
     }
     return { ok: true };
   }
-  function ctxFor(run) { return { now: now(), today: today(), runId: run.id, makeId: function (p) { return core().uid(p); } }; }
+  function ctxFor(run) {
+    const c = { now: now(), today: today(), runId: run.id, makeId: function (p) { return core().uid(p); } };
+    if (run.kind === "breakdown" && run.input && run.input.goalId && run.result && run.result.roadmap) c.attach = { goalId: run.input.goalId, roadmap: run.result.roadmap };
+    return c;
+  }
+  // What a proposed time is checked against: the calendar, protected times and the day limit (so a plan can't quietly land on top of them).
+  function envFor(ops) {
+    const dates = []; (ops || []).forEach(function (o) { if (o && typeof o.date === "string") dates.push(o.date); });
+    const st = readState();
+    st.tasks.forEach(function (t) { if (t && t.date && (ops || []).some(function (o) { return o && o.op === "task.update" && o.id === t.id; })) dates.push(t.date); });
+    if (!dates.length) return null;
+    dates.sort();
+    const from = dates[0], to = dates[dates.length - 1], SC = window.JarvisSchedule, P = store();
+    let items = [];
+    try { if (SC && SC.items) items = SC.items(PL.addDays(from, -1), PL.addDays(to, 1)); } catch (e) { items = []; }
+    const lim = P && P.settings ? Number(P.settings().dailyLimitHours) : 0;
+    return { busy: X.busyList(items, st.tasks, from, to), protected: settings.protected, limitMin: lim > 0 ? Math.round(lim * 60) : 0 };
+  }
 
   function runEffects(effects, run) {
     const h = habits(), made = [], notes = [];
@@ -224,6 +241,8 @@
     emit("runs");
     return { ok: true, kept: u.kept, removed: u.removed };
   }
+  // Plans you approved, newest first, that can still be taken back.
+  function applied() { return runs.filter(function (r) { return r.status === "applied" && r.applied && r.applied.undo; }).sort(function (a, b) { return b.updatedAt - a.updatedAt; }).slice(0, 8); }
   function dismiss(runId) { const run = R.byId(runs, runId); if (!run) return; patchRun(runId, { status: "dismissed" }); emit("runs"); }
 
   /* ---------------- the server connection ---------------- */
@@ -301,8 +320,8 @@
   window.JarvisAI = {
     init: init, request: request, apply: apply, undo: undo, dismiss: dismiss, auto: auto, resume: resume, check: check,
     settings: function () { return settings; }, runs: function () { return runs.slice(); }, run: function (id) { return R.byId(runs, id); }, pending: function () { return R.pending(runs, now()); },
-    state: function () { return state; }, chat: function () { return chat.slice(); }, appendChat: appendChat,
-    contextFor: contextFor, readState: readState, preview: function (ops) { return A.preview(ops, readState(), { now: now(), today: today() }); },
+    applied: applied, state: function () { return state; }, chat: function () { return chat.slice(); }, appendChat: appendChat,
+    contextFor: contextFor, readState: readState, preview: function (ops) { return A.preview(ops, readState(), { now: now(), today: today() }, envFor(ops)); },
     setFeature: setFeature, setMaster: setMaster, addProtected: addProtected, removeProtected: removeProtected, addInsight: addInsight, removeInsight: removeInsight, setLock: setLock,
     signedIn: signedIn, onChange: function (fn) { listeners.push(fn); return function () { const i = listeners.indexOf(fn); if (i !== -1) listeners.splice(i, 1); }; }
   };

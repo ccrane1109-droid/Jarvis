@@ -105,8 +105,63 @@
 
   /* ---------------- the review rows ---------------- */
 
+  /* ---------------- checking a proposed time against what is already there ---------------- */
+
+  function minOf(t) { const m = /^(\d{2}):(\d{2})$/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+  function clock(min) { const h = Math.floor(min / 60) % 24, m = min % 60; return timeLabel((h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m); }
+  function dow(date) { return new Date(date + "T12:00:00Z").getUTCDay(); }
+  // Stretches of this day that are taken: busy items (events, blocks, other timed tasks) and protected times (a protected time that
+  // runs past midnight, like sleep, takes the end of the day and the start of the next).
+  function takenOn(date, busy, prot, skipId) {
+    const out = [];
+    list(busy).forEach(function (b) {
+      if (b.date !== date || (skipId && b.id === skipId)) return;
+      const s0 = minOf(b.start), e0 = minOf(b.end) === null ? (s0 === null ? null : s0 + 30) : minOf(b.end);
+      if (s0 !== null && e0 !== null && e0 > s0) out.push({ start: s0, end: e0, label: b.title || "something on your calendar" });
+    });
+    list(prot).forEach(function (p) {
+      const a = minOf(p.start), z = minOf(p.end); if (a === null || z === null) return;
+      const days = list(p.days).length ? p.days : [0, 1, 2, 3, 4, 5, 6], today = dow(date), prev = (today + 6) % 7;
+      if (z > a) { if (days.indexOf(today) !== -1) out.push({ start: a, end: z, label: p.label || "protected time" }); }
+      else {                                                         // past midnight: [a, 24:00) today, and [0, z) from yesterday's start
+        if (days.indexOf(today) !== -1) out.push({ start: a, end: 1440, label: p.label || "protected time" });
+        if (days.indexOf(prev) !== -1) out.push({ start: 0, end: z, label: p.label || "protected time" });
+      }
+    });
+    return out;
+  }
+  // -> "Overlaps School (8:00 AM–1:00 PM)" or "" ; the length is the one given, the saved estimate, or 30 minutes (the Calendar's own default).
+  function conflictOf(op, st, env) {
+    if (!env || (op.op !== "task.create" && op.op !== "task.update")) return "";
+    const t = op.op === "task.update" ? st.tasks.filter(function (x) { return x && x.id === op.id; })[0] : null;
+    const date = op.date || (t && t.date), time = op.time || (t && t.time);
+    if (!date || !time || minOf(time) === null) return "";
+    const l = t ? PL.linkOf(st.links, t.id) : null, len = op.durationMin || (l && l.estMin) || 30, a = minOf(time), z = a + len;
+    const hit = takenOn(date, env.busy, env.protected, t ? t.id : "").filter(function (x) { return a < x.end && z > x.start; })[0];
+    return hit ? "Overlaps " + hit.label + " (" + clock(hit.start) + "–" + clock(hit.end) + ")" : "";
+  }
+  function dayLoadWarning(ops, i, st, env) {
+    if (!env || !env.limitMin) return "";
+    const op = ops[i];
+    if (op.op !== "task.create" && op.op !== "task.update") return "";
+    const t = op.op === "task.update" ? st.tasks.filter(function (x) { return x && x.id === op.id; })[0] : null, date = op.date || (t && t.date);
+    if (!date || !(op.time || (t && t.time))) return "";
+    const lenOf = function (task, o) { const l = task ? PL.linkOf(st.links, task.id) : null; return (o && o.durationMin) || (l && l.estMin) || 30; };
+    let total = 0; const seen = {};
+    st.tasks.forEach(function (x) { if (x && !x.completed && x.date === date && x.time && !seen[x.id]) { seen[x.id] = true; total += lenOf(x, null); } });
+    for (let k = 0; k <= i; k++) {
+      const o = ops[k]; if (o.op !== "task.create" && o.op !== "task.update") continue;
+      const tk = o.op === "task.update" ? st.tasks.filter(function (x) { return x && x.id === o.id; })[0] : null, d2 = o.date || (tk && tk.date);
+      if (d2 !== date || !(o.time || (tk && tk.time))) continue;
+      if (tk && seen[tk.id]) { if (o.date && tk.date !== o.date) total += 0; continue; }
+      if (!tk) total += lenOf(null, o);
+    }
+    return total > env.limitMin ? "Takes the day past your " + Math.round(env.limitMin / 60 * 10) / 10 + "-hour limit" : "";
+  }
+
   // -> [{ index, op, icon, title, detail, parent, why, sensitive, ai: true, status: "new"|"duplicate"|"locked"|"missing", checked }]
-  function preview(ops, state, ctx) {
+  // env (optional): { busy: [{ date, start, end, title, id }], protected: [{ label, days, start, end }], limitMin }: rows that would land on top of something say so.
+  function preview(ops, state, ctx, env) {
     const st = normalizeState(state), made = {}, f = finder(st, made), out = [];
     list(ops).forEach(function (op, index) {
       const row = { index: index, op: op.op, title: "", detail: "", parent: "", why: op.why || "", sensitive: !!op.sensitive, status: "new", checked: !op.sensitive, kind: "" };
@@ -183,6 +238,10 @@
           break;
         }
         default: row.kind = "Change"; row.title = op.op;
+      }
+      if (row.status === "new") {
+        const conflict = conflictOf(op, st, env) || dayLoadWarning(list(ops), index, st, env);
+        if (conflict) { row.warning = conflict; row.checked = false; row.conflict = true; }
       }
       if (row.status !== "new") row.checked = false;
       out.push(row);
@@ -332,6 +391,7 @@
           if (!ids.length) return skip(index, "None of those tasks were added");
           const ws = mondayOf(op.weekStart);
           remember(undo.weeks.before, st.weeks, "wk_" + ws);
+          (undo.weeks.topIds = undo.weeks.topIds || []).push("wk_" + ws);
           const top = ids.map(function (id) { const t = st.tasks.filter(function (x) { return x && x.id === id; })[0]; return { taskId: id, text: t ? t.text : "" }; });
           const r = PWL.setWeek(st.weeks, ws, { top: top }, { now: c.now });
           if (!r.ok) return skip(index, r.error || "That isn't a week");
@@ -363,6 +423,15 @@
         default: break;
       }
     });
+    // A breakdown's whole-duration roadmap is kept on the goal it was made for (the map; later periods become plan items as they come near).
+    const att = c.attach;
+    if (att && att.goalId && list(att.roadmap).length && (result.created.nodes.length || result.created.tasks.length || result.created.weekGoals.length || result.effects.length || result.changed.length)) {
+      const g = st.goals.filter(function (x) { return x && x.id === att.goalId; })[0];
+      if (g) {
+        remember(undo.goals.before, st.goals, g.id);
+        st.goals = st.goals.map(function (x) { return x.id === g.id ? Object.assign({}, x, { roadmap: list(att.roadmap).slice(0, 24), roadmapAt: c.now, updatedAt: c.now }) : x; });
+      }
+    }
     result.state = st;
     result.touched = {}; Object.keys(init).forEach(function (k) { result.touched[k] = st[k] !== init[k]; });
     result.undo = undo;
@@ -406,8 +475,27 @@
     st.links = restore(st.links, list(rec.links && rec.links.before), true, true);
     // links made for tasks that were removed
     st.links = st.links.map(function (l) { return isObj(l) && createdTasks.indexOf(l.id) !== -1 && !l.deletedAt && !st.tasks.some(function (t) { return t && t.id === l.id; }) ? PL.tombstone(l, c.now) : l; });
-    st.weeks = restore(st.weeks, list(rec.weeks && rec.weeks.before), true, true);
-    st.days = restore(st.days, list(rec.days && rec.days.before), true, true);
+    // The day's and the week's records can hold things that are yours (notes, a reflection, a review), so only what the run put there is taken back:
+    // the top three, and the weekly goals it made. A record the run created and that holds nothing else is removed (as a marker, so the other device drops it too).
+    const emptyTop = [{ taskId: "", text: "" }, { taskId: "", text: "" }, { taskId: "", text: "" }];
+    list(rec.days && rec.days.before).forEach(function (b) {
+      st.days = st.days.map(function (d) {
+        if (!isObj(d) || d.id !== b.id) return d;
+        const next = Object.assign({}, d, { top: b.rec ? b.rec.top : emptyTop, updatedAt: c.now });
+        return !b.rec && !String(d.notes || "").trim() && !String(d.reflection || "").trim() ? PL.tombstone(next, c.now) : next;
+      });
+    });
+    const topIds = list(rec.weeks && rec.weeks.topIds);
+    list(rec.weeks && rec.weeks.before).forEach(function (b) {
+      st.weeks = st.weeks.map(function (w) {
+        if (!isObj(w) || w.id !== b.id) return w;
+        const goalsLeft = list(w.goals).filter(function (g) { return !(g && g.ai && g.ai.run === rec.run); });
+        const next = Object.assign({}, w, { goals: goalsLeft, updatedAt: c.now });
+        if (topIds.indexOf(w.id) !== -1) next.top = b.rec ? b.rec.top : [];
+        const mine = ["wins", "lessons", "nextFocus", "unfinished", "onPriorities"].some(function (k) { return String(w[k] || "").trim(); }) || w.reviewedAt || goalsLeft.length || (list(next.top).length && !(topIds.indexOf(w.id) !== -1));
+        return !b.rec && !mine ? PL.tombstone(next, c.now) : next;
+      });
+    });
     const touched = {
       goals: list(rec.goals && rec.goals.created).length > 0 || list(rec.goals && rec.goals.before).length > 0,
       tasks: createdTasks.length > 0 || list(rec.tasks && rec.tasks.before).length > 0,
@@ -419,5 +507,38 @@
     return { state: st, kept: kept, removed: removed, touched: touched };
   }
 
-  return { preview: preview, apply: apply, undo: undo, normalizeState: normalizeState, norm: norm };
+  /* ---------------- this week's goals (yours and the AI's), kept in the week's own record ---------------- */
+
+  function weekGoalsOf(weeks, weekStart) {
+    const ws = mondayOf(weekStart), w = list(weeks).filter(function (x) { return isObj(x) && !x.deletedAt && x.weekStart === ws; })[0];
+    return w ? list(w.goals).filter(function (g) { return isObj(g) && g.id && g.title; }) : [];
+  }
+  function writeWeekGoals(weeks, weekStart, fn, ctx) {
+    const c = Object.assign({ now: Date.now() }, ctx || {}), ws = mondayOf(weekStart);
+    const base = PWL.setWeek(list(weeks), ws, {}, { now: c.now });
+    if (!base.ok) return { ok: false, weeks: weeks, error: base.error };
+    const week = Object.assign({}, base.week, { goals: fn(list(base.week.goals)), updatedAt: c.now });
+    return { ok: true, weeks: base.weeks.map(function (w) { return w && w.id === week.id ? week : w; }), week: week };
+  }
+  // A goal you write yourself for the week: it needs no parent (this is where goals unrelated to your SMART goals go).
+  function addWeekGoal(weeks, weekStart, title, ctx) {
+    const c = Object.assign({ now: Date.now(), makeId: function (p) { return p + "_" + Math.random().toString(36).slice(2, 10); } }, ctx || {}), t = String(title || "").replace(/\s+/g, " ").trim().slice(0, 140);
+    if (!t) return { ok: false, weeks: weeks, error: "Write the goal first." };
+    if (weekGoalsOf(weeks, weekStart).some(function (g) { return norm(g.title) === norm(t); })) return { ok: false, weeks: weeks, error: "You already have that goal this week." };
+    return writeWeekGoals(weeks, weekStart, function (gs) { return gs.concat([{ id: c.makeId("wg"), title: t, steps: [], done: false, parentId: "", goalId: "", createdAt: c.now, updatedAt: c.now }]); }, c);
+  }
+  function setWeekGoalDone(weeks, weekStart, id, done, ctx) {
+    const c = Object.assign({ now: Date.now() }, ctx || {});
+    return writeWeekGoals(weeks, weekStart, function (gs) { return gs.map(function (g) { return g.id === id ? Object.assign({}, g, { done: !!done, updatedAt: c.now }) : g; }); }, c);
+  }
+  function setWeekStepDone(weeks, weekStart, id, stepId, done, ctx) {
+    const c = Object.assign({ now: Date.now() }, ctx || {});
+    return writeWeekGoals(weeks, weekStart, function (gs) { return gs.map(function (g) { return g.id === id ? Object.assign({}, g, { steps: list(g.steps).map(function (s) { return s.id === stepId ? Object.assign({}, s, { done: !!done }) : s; }), updatedAt: c.now }) : g; }); }, c);
+  }
+  function removeWeekGoal(weeks, weekStart, id, ctx) {
+    const c = Object.assign({ now: Date.now() }, ctx || {});
+    return writeWeekGoals(weeks, weekStart, function (gs) { return gs.filter(function (g) { return g.id !== id; }); }, c);
+  }
+
+  return { preview: preview, apply: apply, undo: undo, normalizeState: normalizeState, norm: norm, takenOn: takenOn, weekGoalsOf: weekGoalsOf, addWeekGoal: addWeekGoal, setWeekGoalDone: setWeekGoalDone, setWeekStepDone: setWeekStepDone, removeWeekGoal: removeWeekGoal };
 });

@@ -152,3 +152,12 @@ test("an empty account still builds a valid context (nothing is invented)", () =
   assert.equal(c.today, TODAY);
   assert.equal(c.vision, undefined);
 });
+
+test("a missed habit is history, never an overdue task", () => {
+  const d = data({ tasks: data().tasks.concat([{ id: "t_habit", text: "Read", date: "2026-12-01", completed: false, habitId: "h_read" }]) });
+  const c = X.build("reschedule", d, { input: {} });
+  assert.ok(!c.tasks.overdue.some((t) => t.id === "t_habit"), "not offered for rescheduling");
+  assert.equal(c.tasks.counts.overdue, 1, "and not counted as overdue");
+  const open = c.tasks.open.find((t) => t.id === "t_habit");
+  assert.equal(open && open.overdueDays, undefined);
+});

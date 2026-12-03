@@ -251,3 +251,89 @@ test("when the goal in a proposal already exists, new items attach to YOUR goal 
   assert.deepEqual(r.skipped.map((s) => s.reason), ["You already have this goal"]);
   assert.equal(A.preview(ops, first.state, ctx())[1].parent, "Reach $100k revenue");
 });
+
+test("Undo takes back only what the plan put in a day or week, never your own notes or review", () => {
+  const st = Object.assign(empty(), { tasks: [{ id: "task_1", text: "A", date: TODAY, completed: false }] });
+  const ops = [{ op: "day.top3", date: TODAY, items: ["task_1"], why: "w", sensitive: false }, { op: "week.top3", weekStart: "2026-11-30", items: ["task_1"], why: "w", sensitive: false }];
+  const r = A.apply(ops, [0, 1], st, ctx());
+  // after the plan was applied you wrote a note for the day and a review for the week
+  const days = r.state.days.map((d) => Object.assign({}, d, { notes: "Remember the dentist", reflection: "Long day" }));
+  const weeks = r.state.weeks.map((w) => Object.assign({}, w, { wins: "Shipped samples", reviewedAt: 5 }));
+  const u = A.undo(Object.assign({}, r.state, { days: days, weeks: weeks }), r.undo, ctx({ now: NOW + 1 }));
+  const day = u.state.days.find((d) => d.id === "pd_" + TODAY), wk = u.state.weeks.find((w) => w.id === "wk_2026-11-30");
+  assert.ok(!day.deletedAt && day.notes === "Remember the dentist" && day.reflection === "Long day", "your note and reflection stay");
+  assert.deepEqual(day.top.map((x) => x.taskId), ["", "", ""], "only the top three goes");
+  assert.ok(!wk.deletedAt && wk.wins === "Shipped samples" && wk.reviewedAt === 5, "your review stays");
+  assert.deepEqual(wk.top, []);
+});
+
+test("a breakdown's roadmap is kept on the goal it was for, and Undo takes it off again", () => {
+  const first = A.apply([goalOp()], [0], empty(), ctx({ runId: "run_1" }));
+  const gid = first.state.goals[0].id, roadmap = [{ label: "Year 1", period: "2027", outcome: "Launch" }, { label: "Year 2", period: "2028", outcome: "Reach $100k" }];
+  const ops = [taskOp({ ref: "t1", goal: gid })];
+  const r = A.apply(ops, [0], first.state, ctx({ runId: "run_2", attach: { goalId: gid, roadmap: roadmap } }));
+  assert.deepEqual(r.state.goals[0].roadmap, roadmap);
+  assert.ok(r.touched.goals && r.touched.tasks);
+  const u = A.undo(r.state, r.undo, ctx({ now: NOW + 1 }));
+  assert.equal(u.state.goals[0].roadmap, undefined, "back to how the goal was");
+  // nothing applied -> the roadmap is not attached
+  const none = A.apply(ops, [], first.state, ctx({ runId: "run_3", attach: { goalId: gid, roadmap: roadmap } }));
+  assert.equal(none.state.goals[0].roadmap, undefined);
+});
+
+test("a proposed time that lands on something already there says so and is switched off", () => {
+  const st = Object.assign(empty(), { tasks: [{ id: "task_a", text: "Write copy", date: TODAY, time: "", completed: false }] });
+  const env = { busy: [{ date: TODAY, start: "08:00", end: "13:00", title: "School", kind: "event" }, { date: TODAY, start: "14:00", end: "14:30", title: "Dentist", kind: "task", id: "task_dentist" }],
+    protected: [{ label: "Sleep", days: [0, 1, 2, 3, 4, 5, 6], start: "22:30", end: "06:30" }, { label: "Dinner", days: [4], start: "18:00", end: "19:00" }], limitMin: 120 };
+  const ops = [
+    { op: "task.update", id: "task_a", time: "12:30", durationMin: 60, why: "w", sensitive: false },                 // overlaps School
+    { op: "task.update", id: "task_a", time: "16:00", durationMin: 60, why: "w", sensitive: false },                 // free
+    taskOp({ ref: "t1", text: "Late work", date: TODAY, time: "23:00", durationMin: 30, goal: undefined }),          // inside sleep
+    taskOp({ ref: "t2", text: "Early", date: "2026-12-04", time: "06:00", durationMin: 30, goal: undefined }),       // sleep carried over from yesterday
+    taskOp({ ref: "t3", text: "Dinner time work", date: TODAY, time: "18:15", durationMin: 20, goal: undefined }),   // 2026-12-03 is a Thursday: Dinner is protected
+    taskOp({ ref: "t4", text: "Just after school", date: TODAY, time: "13:00", durationMin: 30, goal: undefined })   // touching, not overlapping
+  ];
+  const rows = A.preview(ops, st, ctx(), env);
+  assert.match(rows[0].warning, /Overlaps School \(8:00 AM–1:00 PM\)/);
+  assert.equal(rows[0].checked, false);
+  assert.equal(rows[1].warning, undefined);
+  assert.equal(rows[1].checked, true);
+  assert.match(rows[2].warning, /Overlaps Sleep/);
+  assert.match(rows[3].warning, /Overlaps Sleep/, "a protected time past midnight covers the early morning of the next day");
+  assert.match(rows[4].warning, /Overlaps Dinner/);
+  assert.equal(rows[5].warning, undefined, "ending exactly when something starts is fine");
+  assert.equal(A.preview(ops, st, ctx())[0].warning, undefined, "without the calendar it says nothing");
+});
+
+test("a plan that takes the day past your limit says so", () => {
+  const st = Object.assign(empty(), { tasks: [{ id: "task_x", text: "Existing", date: TODAY, time: "09:00", completed: false }] });
+  const ops = [taskOp({ ref: "t1", text: "A", date: TODAY, time: "10:00", durationMin: 45, goal: undefined }), taskOp({ ref: "t2", text: "B", date: TODAY, time: "11:00", durationMin: 60, goal: undefined })];
+  const rows = A.preview(ops, st, ctx(), { busy: [], protected: [], limitMin: 120 });     // 30 (existing, no estimate) + 45 = 75, + 60 = 135 > 120
+  assert.equal(rows[0].warning, undefined);
+  assert.match(rows[1].warning, /past your 2-hour limit/);
+  assert.equal(rows[1].checked, false);
+});
+
+test("this week's goals: you can add your own, tick them and their steps, and remove them", () => {
+  let weeks = [];
+  const r1 = A.addWeekGoal(weeks, "2026-12-03", "Finish the logo", ctx());
+  assert.equal(r1.ok, true);
+  weeks = r1.weeks;
+  const list1 = A.weekGoalsOf(weeks, "2026-12-04");              // any day of the week finds the same week
+  assert.deepEqual([list1.length, list1[0].title, list1[0].parentId, list1[0].goalId, list1[0].ai], [1, "Finish the logo", "", "", undefined], "a goal of your own needs no parent");
+  assert.equal(A.addWeekGoal(weeks, "2026-12-03", "  finish the LOGO ", ctx()).ok, false, "not twice");
+  assert.match(A.addWeekGoal(weeks, "2026-12-03", "  ", ctx()).error, /Write the goal/);
+  weeks = A.setWeekGoalDone(weeks, "2026-12-03", list1[0].id, true, ctx()).weeks;
+  assert.equal(A.weekGoalsOf(weeks, "2026-12-03")[0].done, true);
+  // an AI goal with steps keeps working next to it
+  const ops = [goalOp(), { op: "weekgoal.create", ref: "w1", weekStart: "2026-11-30", title: "Order the samples", goal: "g1", steps: ["Pick sizes", "Pay"], why: "w", sensitive: false }];
+  const made = A.apply(ops, [0, 1], Object.assign(empty(), { weeks: weeks }), ctx());
+  weeks = made.state.weeks;
+  const both = A.weekGoalsOf(weeks, "2026-12-03");
+  assert.deepEqual(both.map((g) => g.title), ["Finish the logo", "Order the samples"]);
+  const ai = both[1];
+  weeks = A.setWeekStepDone(weeks, "2026-12-03", ai.id, ai.steps[0].id, true, ctx()).weeks;
+  assert.deepEqual(A.weekGoalsOf(weeks, "2026-12-03")[1].steps.map((s) => s.done), [true, false]);
+  weeks = A.removeWeekGoal(weeks, "2026-12-03", list1[0].id, ctx()).weeks;
+  assert.deepEqual(A.weekGoalsOf(weeks, "2026-12-03").map((g) => g.title), ["Order the samples"]);
+});

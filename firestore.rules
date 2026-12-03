@@ -41,6 +41,10 @@ service cloud.firestore {
         allow read, write: if false;
       }
 
+      // AI planning. aiUsage (a day's request and token counts) and aiResults (the last answer for a request id, so a refresh doesn't
+      // generate twice) are written only by the server's `ai` function and have no rule on purpose: a browser can neither read nor
+      // write them. See functions/lib/ai.js and docs/ai-planning.md.
+
       // Reminders are created and edited only through the server's
       // `reminders` function, which checks them and works out when each is due.
       match /reminders/{reminderId} {

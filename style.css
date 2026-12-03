@@ -6458,3 +6458,30 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .ai-days .ai-label { width: 100%; margin: 0; }
 .ai-day { padding: 2px 0; }
 @media (prefers-reduced-motion: reduce) { .ai-scope *, .ai-bar * { transition: none !important; } }
+/* this week's goals, goal progress details */
+.ai-wg { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 8px; }
+.ai-wg-item { padding: 6px 12px 2px; border: 1px solid var(--card-border); border-radius: var(--radius-sm); background: var(--bg-elevated); }
+.ai-wg-main, .ai-wg-step { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 4px 0; cursor: pointer; overflow-wrap: anywhere; }
+.ai-wg-main input, .ai-wg-step input { width: 22px; height: 22px; margin-top: 8px; flex: 0 0 auto; }
+.ai-wg-main span, .ai-wg-step span { padding-top: 8px; }
+.ai-wg-steps { list-style: none; margin: 0 0 0 28px; padding: 0; }
+.ai-wg-parent { display: block; margin: -4px 0 2px 32px; font-size: 13px; }
+.ai-wg-add { margin-top: 8px; }
+.ai-wg-add .ai-row { flex-wrap: nowrap; }
+.ai-wg-add .ai-input { flex: 1 1 auto; min-width: 0; }
+.ai-done { text-decoration: line-through; color: var(--text-dim); }
+.ai-gd { border: 1px solid var(--card-border); border-radius: var(--radius-sm); background: var(--bg-elevated); }
+.ai-gd summary { display: grid; gap: 2px; padding: 10px 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.ai-gd summary::-webkit-details-marker { display: none; }
+.ai-gd summary:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 2px; }
+.ai-gd summary::after { content: "Details"; justify-self: end; color: #8db6ff; font-size: 12px; margin-top: -18px; }
+.ai-gd[open] summary::after { content: "Hide"; }
+.ai-gd-body { padding: 0 12px 12px; }
+.ai-dl { margin: 0 0 8px; display: grid; gap: 4px; }
+.ai-dl > div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ai-dl dt { color: var(--text-dim); font-size: 13px; }
+.ai-dl dd { margin: 0; font-size: 14px; }
+.ai-dl-h { margin: 10px 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #9db8ff; }
+.ai-ms { margin: 0 0 6px; padding-left: 18px; display: grid; gap: 4px; }
+.ai-ms-done { color: var(--text-dim); list-style: none; margin-left: -18px; }
+.ai-tick { color: #7fe3a8; }

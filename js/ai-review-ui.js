@@ -168,7 +168,7 @@
       close(); if (opts.onApplied && g) opts.onApplied(g);
     }
   }
-  function refreshRows() { cur.rows = A.preview(cur.ops, ai().readState(), { now: Date.now(), today: core().todayISODate() }); }
+  function refreshRows() { cur.rows = ai().preview(cur.ops); }
 
   function close() { const P = app(); if (P) P.closeSheet(); cur = null; }
 

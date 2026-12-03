@@ -77,7 +77,8 @@
     if (GL.isDate(g.targetDate) && start && g.targetDate > start) expected = Math.max(0, Math.min(100, Math.round(100 * diff(start, today) / diff(start, g.targetDate))));
     const sm = isObj(g.smart) ? g.smart : null;
     const measurable = p.mode === "numeric" ? clean({ start: g.startValue === undefined ? undefined : p.start, current: g.currentValue === undefined ? undefined : p.current, target: p.target, unit: p.unit }) : p.mode === "milestones" ? { done: p.done, total: p.total } : null;
-    return clean({ id: g.id, name: cut(g.name, 80), category: g.category, priority: g.priority, due: GL.isDate(g.targetDate) ? g.targetDate : "", mode: p.mode, progressPct: p.pct, expectedPct: expected, measurable: measurable, completed: !!g.completed || undefined,
+    const road = list(g.roadmap).slice(0, 12).map(function (r) { return clean({ label: cut(r.label, 40), period: cut(r.period, 24), outcome: cut(r.outcome, 120) }); });
+    return clean({ id: g.id, roadmap: road, name: cut(g.name, 80), category: g.category, priority: g.priority, due: GL.isDate(g.targetDate) ? g.targetDate : "", mode: p.mode, progressPct: p.pct, expectedPct: expected, measurable: measurable, completed: !!g.completed || undefined,
       longTerm: g.longTerm || undefined, smart: sm ? clean({ specific: cut(sm.specific, 160), measurable: cut(sm.measurable, 160), startingPoint: cut(sm.startingPoint, 160), obstacles: list(sm.obstacles).slice(0, 4).map(function (x) { return cut(x, 80); }), needsStart: sm.needsStart || undefined }) : undefined,
       milestones: p.mode === "milestones" ? GL.milestones ? list(g.milestones).slice(0, 8).map(function (m) { return clean({ id: m.id, text: cut(m.text, 60), done: !!m.done || undefined, due: m.due }); }) : undefined : undefined });
   }
@@ -88,7 +89,7 @@
   function taskBrief(t, ctx) {
     const l = ctx.linkOf[t.id];
     return clean({ id: t.id, text: cut(t.text, 90), date: t.date, time: t.time, durationMin: l && l.estMin ? l.estMin : undefined, priority: t.priority === "medium" ? "" : t.priority, goalId: t.goalId, nodeId: l && l.nodeId, locked: t.locked || undefined,
-      overdueDays: t.date && !t.completed && t.date < ctx.today && t.kind !== "scheduled" ? diff(t.date, ctx.today) : undefined, ai: t.ai ? true : undefined });
+      overdueDays: t.date && !t.completed && t.date < ctx.today && t.kind !== "scheduled" && !t.habitId ? diff(t.date, ctx.today) : undefined, habit: t.habitId ? true : undefined, ai: t.ai ? true : undefined });
   }
   function habitBrief(h, today) {
     const days = h.completions && isObj(h.completions) ? h.completions : {};
@@ -98,6 +99,14 @@
     if (planDays.length && PL.isDate(h.planFrom || "")) { planned = 0; for (let i = 1; i <= 14; i++) { const d = addDays(today, -i); if (d >= h.planFrom && planDays.indexOf(new Date(d + "T12:00:00Z").getUTCDay()) !== -1) planned++; } }
     else if (Number(h.targetDays) > 0) planned = Math.round(Number(h.targetDays) * 2);
     return clean({ id: h.id, name: cut(h.name, 60), time: h.planTime, days: planDays.length ? planDays : undefined, durationMin: h.planDuration, targetDaysPerWeek: h.targetDays, done14: done, planned14: planned });
+  }
+
+  // The timed things inside a window, in time order: events, time blocks, planned habits and timed tasks (a locked task is marked).
+  function busyList(items, tasks, from, to) {
+    return list(items).filter(function (it) { return isObj(it) && it.date >= from && it.date <= to && !it.allDay && it.time && ["event", "block", "habit", "task", "meal"].indexOf(it.source) !== -1; }).map(function (it) {
+      const t = it.source === "task" ? list(tasks).filter(function (x) { return x && x.id === it.id; })[0] : null;
+      return clean({ date: it.date, start: it.time, end: it.endTime, title: cut(it.title, 50), kind: it.source, id: it.source === "task" ? it.id : undefined, locked: (t && t.locked) || it.locked || undefined });
+    }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.start.localeCompare(b.start); });
   }
 
   // data: { today, nowHm, zone, weekStartDay, vision, goals, tasks, nodes, links, weeks, days, habits, items, planSettings, aiSettings }
@@ -130,15 +139,13 @@
     const inWindow = openSorted.filter(function (t) { return !t.date || t.date <= horizonEnd; });
     const recentFrom = addDays(today, -(kind === "monthly" ? 35 : 14));
     const done = live.filter(function (t) { return t.completed && t.date >= recentFrom; }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, CAPS.tasksDone);
-    const overdue = open.filter(function (t) { return t.date && t.date < today && t.kind !== "scheduled"; });
+    // A task that stands for one day of a habit is history once its day has passed: a missed habit is never an overdue task.
+    const overdue = open.filter(function (t) { return t.date && t.date < today && t.kind !== "scheduled" && !t.habitId; });
     const tasksOut = clean({ open: inWindow.slice(0, CAPS.tasksOpen).map(function (t) { return taskBrief(t, ctx); }), overdue: kind === "reschedule" ? overdue.slice(0, 40).map(function (t) { return taskBrief(t, ctx); }) : undefined,
       recentDone: done.map(function (t) { return clean({ id: t.id, text: cut(t.text, 70), date: t.date }); }), counts: { open: open.length, overdue: overdue.length, doneLast14: live.filter(function (t) { return t.completed && t.date >= addDays(today, -14); }).length } });
     if (kind === "reschedule" && Array.isArray(input.taskIds) && input.taskIds.length) tasksOut.requested = input.taskIds.slice(0, 40);
 
-    const busy = list(d.items).filter(function (it) { return isObj(it) && it.date >= win.from && it.date <= win.to && !it.allDay && it.time && ["event", "block", "habit", "task", "meal"].indexOf(it.source) !== -1; }).map(function (it) {
-      const t = it.source === "task" ? tasks.filter(function (x) { return x.id === it.id; })[0] : null;
-      return clean({ date: it.date, start: it.time, end: it.endTime, title: cut(it.title, 50), kind: it.source, id: it.source === "task" ? it.id : undefined, locked: (t && t.locked) || it.locked || undefined });
-    }).sort(function (a, b) { return a.date.localeCompare(b.date) || a.start.localeCompare(b.start); }).slice(0, CAPS.busy);
+    const busy = busyList(d.items, tasks, win.from, win.to).slice(0, CAPS.busy);
 
     const ps = isObj(d.planSettings) ? d.planSettings : {}, ai = isObj(d.aiSettings) ? d.aiSettings : {};
     const protectedTimes = list(ai.protected).filter(function (p) { return isObj(p) && minOf(p.start) !== null && minOf(p.end) !== null; }).slice(0, 12).map(function (p) { return clean({ label: cut(p.label, 30), days: list(p.days).length === 7 ? undefined : list(p.days), start: p.start, end: p.end }); });
@@ -166,5 +173,5 @@
     return clean(out);
   }
 
-  return { CAPS: CAPS, KINDS: KINDS, build: build, windowFor: windowFor, periodKey: periodKey, hash: hash, goalBrief: goalBrief };
+  return { CAPS: CAPS, KINDS: KINDS, build: build, busyList: busyList, windowFor: windowFor, periodKey: periodKey, hash: hash, goalBrief: goalBrief };
 });

@@ -101,7 +101,7 @@ shows "AI isn't set up yet" and nothing else changes.
 4. Optional settings (answer the prompts, or put them in `functions/.env.jarvis-f01e7`):
    * `AI_MODEL` (default `claude-opus-5-5`). A cheaper model, for example `claude-sonnet-5-5`, costs less per request.
    * `AI_DAILY_LIMIT` (default `60`): the most AI requests per day, counted by the server. At the limit the app says so.
-5. In JARVIS: Planning → Overview → **Ask JARVIS** → the gear → **Test the connection**.
+5. In JARVIS: Planning → Overview → the **JARVIS** card → ⚙ (Automation Settings) → **Test the connection**.
 
 What is stored on the server for this: `aiUsage/{uid}_{day}` (the day's request and token counts) and
 `aiResults/{uid}_{requestId}` (the last answer for a request id, so a page refresh or a second tap gets the same answer back
