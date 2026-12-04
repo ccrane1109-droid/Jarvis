@@ -122,10 +122,12 @@
     if (!g || !ai) { say("That goal isn't there any more."); return false; }
     const r = GP.replan(g, stateOf(), optionsFor(g));
     if (!r.ok) { say(r.error); return false; }
-    if (!r.ops.length) { say("Your plan already matches where you are now. Nothing needs changing."); return false; }
+    if (!r.ops.length) { say("Your plan already matches where you are now." + (r.kept && r.kept.length ? " Items you changed or locked are kept as they are." : " Nothing needs changing.")); return false; }
     const t = placeTasks(r.ops);
     const notes = r.notes.slice();
-    if (r.kept && r.kept.length) notes.push(r.kept.length + (r.kept.length === 1 ? " item is" : " items are") + " locked and will not change.");
+    const lockedN = (r.kept || []).filter(function (k) { return k.why === "locked"; }).length, editedN = (r.kept || []).filter(function (k) { return k.why === "edited"; }).length;
+    if (lockedN) notes.push(lockedN + (lockedN === 1 ? " item is" : " items are") + " locked and will not change.");
+    if (editedN) notes.push(editedN + (editedN === 1 ? " item you changed is" : " items you changed are") + " kept as you wrote " + (editedN === 1 ? "it" : "them") + ".");
     const made = ai.propose("replan", { goalId: goalId }, { summary: r.summary, questions: [], notes: notes, roadmap: r.roadmap, ops: r.ops }, { source: "rules", key: "replan|" + goalId });
     if (!made.ok) { say(made.error && made.error.message ? made.error.message : "That couldn't be worked out."); return false; }
     openReview(made.run);
@@ -133,7 +135,8 @@
   }
   function hasPlan(goalId) {
     const s = S(); if (!s) return false;
-    return s.all("nodes").some(function (n) { return n && !n.deletedAt && n.smartGoalId === goalId && n.status !== "dropped" && (n.type === "priority" || n.type === "milestone"); });
+    // a plan is what the planner or the AI made for this goal: quarterly and monthly goals you wrote yourself do not stop you asking for one
+    return s.all("nodes").some(function (n) { return n && !n.deletedAt && n.ai && n.smartGoalId === goalId && n.status !== "dropped" && (n.type === "priority" || n.type === "milestone"); });
   }
 
   /* ---------------- regenerate: new settings, a new proposal ---------------- */

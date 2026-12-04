@@ -91,7 +91,7 @@ with **Adjust plan** and **Not now**. **Adjust plan** works the plan out again f
 * changes to the quarterly and monthly goals and weekly goals **the planner made and you did not lock** (new figures and deadlines)
 * new weeks and tasks it had not planned yet
 
-Locked items are shown as locked and switched off; things you made yourself, finished things and tasks already in your list are left alone.
+Locked items are shown as locked and switched off. **Anything you changed** (a quarterly, monthly or weekly goal you re-worded, or whose deadline you moved) is kept as you wrote it, and the review says so. Things you made yourself, finished things and tasks already in your list are left alone. A goal with only items you made by hand still offers **Plan it for me**.
 
 ### Locking and removing later
 

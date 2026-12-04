@@ -47,6 +47,9 @@
   function liveTasks(st) { return st.tasks.filter(function (t) { return isObj(t) && t.id; }); }
   // Everything made is marked with the run it came from; src "rules" says JARVIS's own planner made it from your dates and numbers (no AI model was asked).
   function mark(ctx, op) { const m = { run: ctx.runId || "", op: op.ref || op.op, at: ctx.now }; if (ctx.src === "rules") m.src = "rules"; return m; }
+  // What a plan item or weekly goal looked like when the planner made it (and each time it adjusted it). A later adjustment compares it with what is
+  // there now: if they differ, you changed it, and it is left as you wrote it.
+  function sigOf(x) { return isObj(x) ? [x.title || "", x.due || "", x.successMetric || ""].join("|") : ""; }
   function mondayOf(date) { return PWL && PWL.mondayOf ? PWL.mondayOf(date) : date; }
 
   /* ---------------- looking things up: a ref made in this answer, or something that already exists ---------------- */
@@ -324,6 +327,7 @@
           const r = PL.addNode(st.nodes, { type: op.nodeType, title: op.title, criteria: op.criteria || "", successMetric: op.successMetric || "", parentId: parentId, year: op.year, quarter: op.quarter, month: op.month, due: op.due || "", weight: op.weight || 1, status: "active", measure: "tasks", smartGoalId: goalId }, ctxP());
           if (!r.ok) return skip(index, Object.keys(r.errors || {}).map(function (k) { return r.errors[k]; })[0] || "The plan wouldn't accept it");
           const rec = Object.assign({}, r.node, { smartGoalId: goalId, ai: mark(c, op) });
+          if (c.src === "rules") rec.ai.sig = sigOf(rec);
           if (op.locked === true) rec.locked = true;
           st.nodes = r.nodes.map(function (n) { return n.id === rec.id ? rec : n; });
           made[op.ref] = { kind: "node", id: rec.id, label: op.title };
@@ -341,6 +345,7 @@
           const base = PWL.setWeek(st.weeks, ws, {}, { now: c.now });
           if (!base.ok) return skip(index, base.error || "That isn't a week");
           const wg = { id: c.makeId("wg"), title: op.title, steps: list(op.steps).map(function (s) { return { id: c.makeId("st"), text: s, done: false }; }), parentId: parentId, goalId: goalId, createdAt: c.now, updatedAt: c.now, ai: mark(c, op) };
+          if (c.src === "rules") wg.ai.sig = sigOf(wg);
           if (op.locked === true) wg.locked = true;
           const week = Object.assign({}, base.week, { goals: list(base.week.goals).concat([wg]), updatedAt: c.now });
           st.weeks = base.weeks.map(function (w) { return w && w.id === week.id ? week : w; });
@@ -448,7 +453,7 @@
           const patch = {}; if (op.due) patch.due = op.due; if (op.title) patch.title = op.title; if (op.successMetric) patch.successMetric = op.successMetric;
           const r = PL.editNode(st.nodes, n.id, patch, ctxP());
           if (!r.ok) return skip(index, Object.keys(r.errors || {}).map(function (k) { return r.errors[k]; })[0] || "The plan wouldn't accept it");
-          st.nodes = r.nodes.map(function (x) { return x.id === n.id ? Object.assign({}, x, { aiTouched: c.runId }) : x; });
+          st.nodes = r.nodes.map(function (x) { return x.id === n.id ? Object.assign({}, x, { aiTouched: c.runId }, x.ai && x.ai.sig !== undefined ? { ai: Object.assign({}, x.ai, { sig: sigOf(x) }) } : {}) : x; });
           result.changed.push({ kind: "node", id: n.id });
           break;
         }
@@ -463,6 +468,7 @@
           const r = editWeekGoal(st.weeks, ws, g.id, patch, { now: c.now, makeId: c.makeId });
           if (!r.ok) return skip(index, r.error || "That couldn't be changed");
           st.weeks = r.weeks;
+          if (g.ai && g.ai.sig !== undefined) st.weeks = st.weeks.map(function (w) { return w && Array.isArray(w.goals) ? Object.assign({}, w, { goals: w.goals.map(function (x) { return x && x.id === g.id ? Object.assign({}, x, { ai: Object.assign({}, x.ai, { sig: sigOf(x) }) }) : x; }) }) : w; });
           result.changed.push({ kind: "weekgoal", id: g.id });
           break;
         }
@@ -635,5 +641,5 @@
     return writeWeekGoals(weeks, weekStart, function (gs) { return gs.filter(function (g) { return g.id !== id; }); }, c);
   }
 
-  return { preview: preview, apply: apply, undo: undo, normalizeState: normalizeState, norm: norm, takenOn: takenOn, weekGoalsOf: weekGoalsOf, addWeekGoal: addWeekGoal, editWeekGoal: editWeekGoal, setWeekGoalDone: setWeekGoalDone, setWeekStepDone: setWeekStepDone, removeWeekGoal: removeWeekGoal };
+  return { sigOf: sigOf, preview: preview, apply: apply, undo: undo, normalizeState: normalizeState, norm: norm, takenOn: takenOn, weekGoalsOf: weekGoalsOf, addWeekGoal: addWeekGoal, editWeekGoal: editWeekGoal, setWeekGoalDone: setWeekGoalDone, setWeekStepDone: setWeekStepDone, removeWeekGoal: removeWeekGoal };
 });

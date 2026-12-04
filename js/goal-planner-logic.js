@@ -280,6 +280,9 @@
     const ops = [], kept = [];
     const refToNode = {};            // new plan item ref -> the existing plan item it lines up with
     function mine(n) { return !!n.ai; }
+    // The planner remembers how it left each item (ai.sig). One that reads differently now was changed by you, so it stays as you wrote it.
+    function sigOfNode(n) { return [n.title || "", n.due || "", n.successMetric || ""].join("|"); }
+    function editedByYou(x, now) { return !!(x.ai && x.ai.sig !== undefined && x.ai.sig !== now); }
     // plan items: line up by quarter or month
     fresh.ops.forEach(function (op) {
       if (op.op !== "node.create") return;
@@ -288,6 +291,7 @@
       refToNode[op.ref] = found;
       if (!mine(found)) return;                                              // one you made yourself is yours: not touched
       if (found.locked) { kept.push({ title: found.title, why: "locked" }); ops.push({ op: "node.retarget", id: found.id, title: op.title, successMetric: op.successMetric, due: op.due, why: "Locked, so it stays as it is." }); return; }
+      if (editedByYou(found, sigOfNode(found))) { kept.push({ title: found.title, why: "edited" }); return; }
       if (found.doneAt || found.status === "done") return;
       if (found.title === op.title && (found.successMetric || "") === (op.successMetric || "") && (found.due || "") === (op.due || "")) return;
       ops.push({ op: "node.retarget", id: found.id, title: op.title, successMetric: op.successMetric, due: op.due, why: "Worked out again from where you are now." });
@@ -308,6 +312,7 @@
         weekRef[op.ref] = found.id;
         if (found.locked) { kept.push({ title: found.title, why: "locked" }); ops.push({ op: "weekgoal.update", id: found.id, title: op.title, why: "Locked, so it stays as it is." }); return; }
         if (found.done) return;
+        if (editedByYou(found, sigOfNode({ title: found.title }))) { kept.push({ title: found.title, why: "edited" }); return; }
         if (found.title !== op.title) ops.push({ op: "weekgoal.update", id: found.id, title: op.title, why: "Worked out again from where you are now." });
       } else {
         const parent = op.parent && refToNode[op.parent] && refToNode[op.parent].id ? refToNode[op.parent].id : (op.parent ? "n_" + op.parent : null);

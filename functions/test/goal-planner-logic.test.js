@@ -120,3 +120,30 @@ test("replan: lines the new figures up with what JARVIS made, leaves what you ma
   const same = P.replan(revenue({ currentValue: 12000 }), { nodes, weeks, tasks: [] }, { today: TODAY });
   assert.equal(same.ops.filter((o) => o.op === "node.retarget" && !/Locked/.test(o.why)).length, 0, "nothing changes when nothing moved");
 });
+
+test("replan keeps what you changed: a planner-made item that reads differently from how it was left is not retargeted", () => {
+  const A = require("../../js/ai-apply-logic.js");
+  const goal = { id: "g1", name: "Reach $50,000 in sales", targetDate: "2027-12-03", trackMode: "numeric", hasNumericTarget: true, startValue: 0, currentValue: 5000, targetValue: 50000, unit: "$", createdAt: Date.parse("2026-11-01T12:00:00Z") };
+  const today = "2026-12-03", opts = { today, days: [1, 2, 3, 4, 5] };
+  const first = P.generate(goal, opts);
+  assert.ok(first.ok);
+  let n = 0;
+  const ctx = { now: Date.UTC(2026, 11, 3, 15), today, runId: "run_1", src: "rules", makeId: (p) => p + "_n" + (++n) };
+  const st0 = { goals: [goal], tasks: [], nodes: [], links: [], weeks: [], days: [], habits: [] };
+  const done = A.apply(first.ops, first.ops.map((_, i) => i), st0, ctx);
+  assert.ok(done.state.nodes.length > 0);
+  assert.ok(done.state.nodes.every((x) => typeof x.ai.sig === "string" && x.ai.sig.length > 0), "the planner remembers how it left each item");
+  // you re-word one quarterly goal and move one monthly deadline
+  const q = done.state.nodes.find((x) => x.type === "priority"), m = done.state.nodes.find((x) => x.type === "milestone");
+  const nodes = done.state.nodes.map((x) => (x.id === q.id ? Object.assign({}, x, { title: "My own wording" }) : x.id === m.id ? Object.assign({}, x, { due: "2026-12-20" }) : x));
+  const wk = done.state.weeks.map((w) => Object.assign({}, w, { goals: w.goals.map((g, i) => (i === 0 ? Object.assign({}, g, { title: "Week goal in my words" }) : g)) }));
+  const moved = Object.assign({}, goal, { currentValue: 14000 });
+  const re = P.replan(moved, { nodes, weeks: wk, tasks: done.state.tasks }, opts);
+  assert.ok(re.ok);
+  const retargets = re.ops.filter((o) => o.op === "node.retarget").map((o) => o.id);
+  assert.ok(!retargets.includes(q.id), "the re-worded quarterly goal is not retargeted");
+  assert.ok(!retargets.includes(m.id), "the monthly goal with a deadline you moved is not retargeted");
+  assert.ok(!re.ops.some((o) => o.op === "weekgoal.update" && o.id === wk[0].goals[0].id), "the re-worded weekly goal is not updated");
+  assert.ok(re.kept.filter((k) => k.why === "edited").length >= 3, "and each is listed as kept because you changed it");
+  assert.ok(retargets.length > 0, "items you did not touch are still re-aimed from where you are now");
+});
