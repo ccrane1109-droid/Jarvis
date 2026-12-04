@@ -41,7 +41,7 @@
   function dateLabel(d) { return /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : ""; }
   function normalizeState(s) {
     const x = s || {};
-    return { goals: list(x.goals).slice(), tasks: list(x.tasks).slice(), nodes: list(x.nodes).slice(), links: list(x.links).slice(), weeks: list(x.weeks).slice(), days: list(x.days).slice() };
+    return { goals: list(x.goals).slice(), tasks: list(x.tasks).slice(), nodes: list(x.nodes).slice(), links: list(x.links).slice(), weeks: list(x.weeks).slice(), days: list(x.days).slice(), habits: list(x.habits).slice() };
   }
   function liveGoals(st) { return st.goals.filter(function (g) { return isObj(g) && g.id && !g.completed; }); }
   function liveTasks(st) { return st.tasks.filter(function (t) { return isObj(t) && t.id; }); }
@@ -217,6 +217,7 @@
         }
         case "habit.create":
           row.kind = "Habit"; row.title = op.name; row.parent = parentName(op.goal);
+          if (st.habits.some(function (h) { return isObj(h) && !h.archivedAt && !h.archived && norm(h.name) === norm(op.name); })) { row.status = "duplicate"; row.checked = false; }
           row.detail = (op.time ? timeLabel(op.time) + (op.times && op.times.length ? " and " + op.times.map(timeLabel).join(", ") : "") : "no set time") + (op.days && op.days.length ? " · " + op.days.length + " days a week" : " · daily") + (op.durationMin ? " · " + op.durationMin + " min" : "");
           break;
         case "day.top3":

@@ -130,5 +130,5 @@ The AI (Plan it with JARVIS, the assistant, the daily plan…) still works as be
 ## Tests
 
 * Unit: `cd functions && npm test` (planner-logic, goal-planner-logic, energy-schedule-logic, habit-plan-logic, ai-apply-logic and more).
-* Browser (headless Chromium, fixed clock, fake JARVIS server): `nv/n1` navigation and page structure; `nv/h1` habits; `nv/e1` energy scheduling; `nv/g1` the whole goal-planning workflow with the AI off.
+* Browser (headless Chromium, fixed clock, fake JARVIS server): `nv/n1` navigation and page structure; `nv/h1` habits; `nv/e1` energy scheduling; `nv/g1` the whole goal-planning workflow with the AI off, `nv/g2` the Goals levels and every tab at 320–1100 px, `nv/g3` Undo, planning twice, a plan that ran out of weeks and the AI on, `nv/g4` the review screen and the plan under a goal at 320–1100 px with axe.
 * **Not tested:** a live Claude answer, the deployed function, a real iPhone, two real devices syncing.

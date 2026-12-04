@@ -49,7 +49,7 @@ test("smartGoals lists open goals by date, finished ones last, and ignores delet
     { id: "g", name: "" }
   ];
   const out = P.smartGoals(goals, "2026-12-03");
-  assert.deepEqual(out.map((x) => x.id), ["b", "a", "d", "e", "c"]);
+  assert.deepEqual(out.map((x) => x.id), ["b", "a", "e", "d", "c"], "SMART and long-term goals first (by date), then the others, finished ones last");
   assert.equal(out[1].years, 5);
   assert.equal(out[1].left, "5 years");
   assert.equal(out[2].due, "");

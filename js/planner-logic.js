@@ -81,15 +81,18 @@
     return Math.round((dayNo(to) - dayNo(from)) / 365.25 * 10) / 10;
   }
 
-  // The SMART goals, open ones first (by their date), finished ones after. Each is { goal, id, due, years, left, done }.
+  // The goals a plan can serve: open ones first (SMART or long-term ones, then the rest, each by date), finished ones after. Each is { goal, id, due, years, left, done }.
   function smartGoals(goals, today) {
     const out = list(goals).filter(isSmartGoal).map(function (g) {
       const due = isDate(g.targetDate) ? g.targetDate : "";
       const from = typeof g.createdAt === "number" ? new Date(g.createdAt).toISOString().slice(0, 10) : today;
       return { goal: g, id: g.id, due: due, years: spanYears(isDate(from) ? from : today, due), left: horizonLabel(due, today), done: !!g.completed };
     });
+    // Goals you called SMART or long-term come before the shorter ones, so they are what a "SMART goal it serves" choice starts on.
+    const big = function (x) { return !!(x.goal.longTerm || x.goal.smart || x.goal.horizon === "long"); };
     out.sort(function (a, b) {
       if (a.done !== b.done) return a.done ? 1 : -1;
+      if (big(a) !== big(b)) return big(a) ? -1 : 1;
       const da = a.due || "9999-12-31", db = b.due || "9999-12-31";
       return da < db ? -1 : da > db ? 1 : 0;
     });

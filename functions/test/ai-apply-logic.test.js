@@ -391,3 +391,14 @@ test("a plan may repeat a task on later days: only tasks from before the plan co
   const later = A.apply([goalOp({ ref: "g1" }), taskOp({ ref: "t9", text: "Check where you are", date: "2026-12-08", time: undefined })], [0, 1], first, ctx({ runId: "run_2" }));
   assert.ok(later.skipped.some((s) => /already have this task/.test(s.reason)), "a task from an earlier plan, within two weeks, is still a duplicate");
 });
+
+test("a habit you already have is shown as already there and switched off", () => {
+  const ops = [goalOp(), { op: "habit.create", ref: "h1", name: "Look at Reach $100k revenue", goal: "g1", durationMin: 5, why: "w", sensitive: false }];
+  const fresh = A.preview(ops, Object.assign(empty(), { habits: [] }), ctx());
+  assert.equal(fresh[1].status, "new");
+  const again = A.preview(ops, Object.assign(empty(), { habits: [{ id: "hb1", name: "look at reach $100k revenue" }] }), ctx());
+  assert.equal(again[1].status, "duplicate");
+  assert.equal(again[1].checked, false);
+  const archived = A.preview(ops, Object.assign(empty(), { habits: [{ id: "hb1", name: "Look at Reach $100k revenue", archivedAt: 5 }] }), ctx());
+  assert.equal(archived[1].status, "new", "an archived habit does not count");
+});

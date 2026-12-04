@@ -63,7 +63,7 @@
   // The saved records, as the logic modules expect them.
   function readState() {
     const h = habits(), pl = planLists();
-    return { goals: h ? h.getGoals() : [], tasks: h ? h.getTasks() : [], nodes: pl.nodes, links: pl.links, weeks: pl.weeks, days: pl.days };
+    return { goals: h ? h.getGoals() : [], tasks: h ? h.getTasks() : [], nodes: pl.nodes, links: pl.links, weeks: pl.weeks, days: pl.days, habits: h && h.getHabits ? h.getHabits() : [] };
   }
   function collect(kind, input) {
     const st = readState(), h = habits(), P = store(), SC = window.JarvisSchedule;

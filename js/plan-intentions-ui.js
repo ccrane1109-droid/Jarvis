@@ -80,11 +80,11 @@
     const wrap = function (inner, kind) { return '<section class="wi wi-part" aria-label="Weekly Intentions: ' + kind + '" data-wi-week="' + esc(ws) + '" data-wi-part="' + kind + '">' + inner + '</section>'; };
     if (store.blocked("intentions")) return wrap('<p class="sp-dim">Something saved for this week could not be read, so it isn’t shown and nothing will be saved over it.</p>', part || "all");
     const v = L.view(store.all("intentions"), ws, today), p = v.progress;
-    const doCard = '<div class="wi-card" role="group" aria-labelledby="wiDoT"><h4 class="wi-card-h" id="wiDoT">3 things I want to do this week</h4>' +
+    const doCard = '<div class="wi-card" role="group" aria-labelledby="wiDoT"><h3 class="wi-card-h" id="wiDoT">3 things I want to do this week</h3>' +
       '<div class="wi-prog"><span class="wi-prog-t" data-wi-prog="do">' + doText(p) + '</span>' + barHtml(p.doPct, "Things I want to do", "do") + '</div><ul class="wi-list">' + v.doItems.map(doRow).join("") + '</ul></div>';
-    const stopCard = '<div class="wi-card" role="group" aria-labelledby="wiStopT"><h4 class="wi-card-h" id="wiStopT">3 things I want to stop doing this week</h4>' +
+    const stopCard = '<div class="wi-card" role="group" aria-labelledby="wiStopT"><h3 class="wi-card-h" id="wiStopT">3 things I want to stop doing this week</h3>' +
       '<div class="wi-prog"><span class="wi-prog-t" data-wi-prog="stop">' + stopText(p) + '</span>' + barHtml(p.stopPct, "Days I avoided the things I want to stop", "stop") + '</div><ul class="wi-list">' + v.stopItems.map(function (x, i) { return stopRow(x, i, ws, today); }).join("") + '</ul></div>';
-    const reflect = '<div class="wi-card wi-reflect" role="group" aria-labelledby="wiRefT"><h4 class="wi-card-h" id="wiRefT">Weekly reflection</h4>' +
+    const reflect = '<div class="wi-card wi-reflect" role="group" aria-labelledby="wiRefT"><h3 class="wi-card-h" id="wiRefT">Weekly reflection</h3>' +
       '<label class="wi-q" for="wiWell">What did I do well this week?</label><textarea id="wiWell" class="wi-area" data-wi="reflect" data-f="wentWell" rows="3" maxlength="' + L.NOTE_MAX + '">' + esc(v.wentWell) + '</textarea>' +
       '<label class="wi-q" for="wiImprove">What should I improve next week?</label><textarea id="wiImprove" class="wi-area" data-wi="reflect" data-f="improve" rows="3" maxlength="' + L.NOTE_MAX + '">' + esc(v.improve) + '</textarea></div>' + historyHtml();
     if (part === "do") return wrap('<span class="wi-saved" data-wi-saved role="status" aria-live="polite"></span>' + doCard, "do");
