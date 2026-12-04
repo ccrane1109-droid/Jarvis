@@ -1,12 +1,12 @@
 /* ==========================================================================
-   JARVIS — Planner and Strategy: the rules that decide what goes where (pure functions; no page, storage or network, so they can be
+   JARVIS — Planning and Goals: the rules that decide what goes where (pure functions; no page, storage or network, so they can be
    tested outside the browser).
 
    Two screens use this:
 
-     Planner (Planning › Planner)   Daily Planner, Weekly Planner, Monthly Planner: where the schedule is built.
-     Strategy                       one page, six sections in a fixed order: Vision board · 1–5-year SMART goals · Quarterly goals ·
-                                    Monthly goals · Weekly goals · Daily and weekly reviews.
+     Planning (Planning › Planning)  Daily, Weekly, Monthly: where the schedule is built, with the daily and weekly reviews.
+     Goals (Planning › Goals)        one page, five sections in a fixed order: Vision Board · 1–5 Year SMART Goals · Quarterly Goals ·
+                                     Monthly Goals · Weekly Goals.
 
    Nothing here stores anything. The records are the ones that already exist: goals (jarvisGoals), plan items (jarvisPlanNodes: quarterly
    priorities and monthly milestones), weekly goals (inside jarvisPlanWeeks), tasks (jarvisTasks), days (jarvisPlanDays) and weeks.
@@ -23,18 +23,17 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const STRATEGY_SECTIONS = [
-    { id: "vision", title: "Vision board" },
-    { id: "smart", title: "1–5-year SMART goals" },
-    { id: "quarterly", title: "Quarterly goals" },
-    { id: "monthly", title: "Monthly goals" },
-    { id: "weekly", title: "Weekly goals" },
-    { id: "reviews", title: "Daily and weekly reviews" }
+  const GOALS_SECTIONS = [
+    { id: "vision", title: "Vision Board" },
+    { id: "smart", title: "1–5 Year SMART Goals" },
+    { id: "quarterly", title: "Quarterly Goals" },
+    { id: "monthly", title: "Monthly Goals" },
+    { id: "weekly", title: "Weekly Goals" }
   ];
   const PLANNER_TABS = [
-    { id: "daily", label: "Daily Planner" },
-    { id: "weekly", label: "Weekly Planner" },
-    { id: "monthly", label: "Monthly Planner" }
+    { id: "daily", label: "Daily" },
+    { id: "weekly", label: "Weekly" },
+    { id: "monthly", label: "Monthly" }
   ];
   const DAY_MS = 86400000, MAX_CHAIN = 8;
 
@@ -60,8 +59,9 @@
 
   /* ---------------- SMART goals ---------------- */
 
-  // A goal counts as a SMART goal when the SMART flow made it (it has the smart fields) or it is marked long term.
-  function isSmartGoal(g) { return isObj(g) && typeof g.id === "string" && !!g.id && !g.deletedAt && (isObj(g.smart) || g.longTerm === true); }
+  // Every goal you keep in Goals is a goal the plan can be built under: the form asks for what it is, how it is measured and when it is due (the
+  // SMART questions), and a goal written before that still has a name, a date or a measure. Nothing is hidden because it has no SMART fields.
+  function isSmartGoal(g) { return isObj(g) && typeof g.id === "string" && !!g.id && !g.deletedAt && typeof g.name === "string" && !!g.name.trim(); }
 
   // "5 years", "18 months", "6 months", "3 weeks", "today", "overdue". null when there is no usable date.
   function horizonLabel(due, today) {
@@ -81,15 +81,18 @@
     return Math.round((dayNo(to) - dayNo(from)) / 365.25 * 10) / 10;
   }
 
-  // The SMART goals, open ones first (by their date), finished ones after. Each is { goal, id, due, years, left, done }.
+  // The goals a plan can serve: open ones first (SMART or long-term ones, then the rest, each by date), finished ones after. Each is { goal, id, due, years, left, done }.
   function smartGoals(goals, today) {
     const out = list(goals).filter(isSmartGoal).map(function (g) {
       const due = isDate(g.targetDate) ? g.targetDate : "";
       const from = typeof g.createdAt === "number" ? new Date(g.createdAt).toISOString().slice(0, 10) : today;
       return { goal: g, id: g.id, due: due, years: spanYears(isDate(from) ? from : today, due), left: horizonLabel(due, today), done: !!g.completed };
     });
+    // Goals you called SMART or long-term come before the shorter ones, so they are what a "SMART goal it serves" choice starts on.
+    const big = function (x) { return !!(x.goal.longTerm || x.goal.smart || x.goal.horizon === "long"); };
     out.sort(function (a, b) {
       if (a.done !== b.done) return a.done ? 1 : -1;
+      if (big(a) !== big(b)) return big(a) ? -1 : 1;
       const da = a.due || "9999-12-31", db = b.due || "9999-12-31";
       return da < db ? -1 : da > db ? 1 : 0;
     });
@@ -192,6 +195,62 @@
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
   }
 
+  /* ---------------- the goal tree: how the levels connect, and how far along each is ---------------- */
+
+  // A weekly goal's own progress: its steps done out of its steps, or done / not done when it has none.
+  function weekGoalPct(g) {
+    if (!isObj(g)) return 0;
+    const steps = list(g.steps);
+    if (g.done) return 100;
+    return steps.length ? Math.round(100 * steps.filter(function (x) { return x && x.done; }).length / steps.length) : 0;
+  }
+  function avg(nums) { return nums.length ? Math.round(nums.reduce(function (a, b) { return a + b; }, 0) / nums.length) : null; }
+
+  // Everything that hangs under one goal, level by level, with the progress of each:
+  //   goal -> quarterly goals (plan items of type priority) -> monthly goals (type milestone, under a quarterly goal) -> weekly goals
+  // A monthly goal that names the goal but sits under no quarterly goal, and a weekly goal that sits under no monthly goal, are listed one
+  // level up so that nothing traced to the goal is left out. o: { nodes, weeks, tasks, today, pctOf(nodeId) -> number|null }
+  // -> { goalId, quarterly: [{ node, pct, monthly: [{ node, pct, weekly: [{ goal, weekStart, pct }] }], weekly: [...] }], looseMonthly: [...], looseWeekly: [...],
+  //      counts: { quarterly, monthly, weekly, tasks }, pct }   (pct = the average of the quarterly goals' progress, null when there are none)
+  function goalTree(goalId, o) {
+    const nodes = nodeMap(o && o.nodes), smart = {}; smart[goalId] = true;
+    const live = Object.keys(nodes).map(function (k) { return nodes[k]; }).filter(function (n) { return n.status !== "dropped"; });
+    const pctOf = o && typeof o.pctOf === "function" ? o.pctOf : function () { return null; };
+    const mine = function (n) { return smartIdOfNode(n, nodes, smart) === goalId; };
+    const quarters = live.filter(function (n) { return n.type === "priority" && mine(n); }).sort(function (a, b) { return (a.year || 0) - (b.year || 0) || (a.quarter || 0) - (b.quarter || 0) || sortNodes(a, b); });
+    const months = live.filter(function (n) { return n.type === "milestone" && mine(n); }).sort(function (a, b) { return String(a.month) < String(b.month) ? -1 : String(a.month) > String(b.month) ? 1 : sortNodes(a, b); });
+    const wmap = weekGoalMap(o && o.weeks), weekly = [];
+    list(o && o.weeks).forEach(function (w) {
+      if (!isObj(w) || w.deletedAt || !isDate(w.weekStart)) return;
+      list(w.goals).forEach(function (g) {
+        if (!isObj(g) || !g.id || !g.title) return;
+        if (smartIdOfWeekGoal(g, nodes, smart, wmap) === goalId) weekly.push({ goal: g, weekStart: w.weekStart, pct: weekGoalPct(g) });
+      });
+    });
+    weekly.sort(function (a, b) { return a.weekStart < b.weekStart ? -1 : a.weekStart > b.weekStart ? 1 : 0; });
+    const usedWeekly = {}, usedMonthly = {};
+    const weeklyUnder = function (nodeId) { return weekly.filter(function (x) { if (x.goal.parentId === nodeId) { usedWeekly[x.goal.id] = true; return true; } return false; }); };
+    const monthlyUnder = function (q) {
+      return months.filter(function (m) { return m.parentId === q.id; }).map(function (m) {
+        usedMonthly[m.id] = true;
+        const kids = weeklyUnder(m.id);
+        return { node: m, pct: pctOf(m.id), weekly: kids };
+      });
+    };
+    const tree = quarters.map(function (q) {
+      const ms = monthlyUnder(q), direct = weeklyUnder(q.id);
+      return { node: q, pct: pctOf(q.id), monthly: ms, weekly: direct };
+    });
+    const looseMonthly = months.filter(function (m) { return !usedMonthly[m.id]; }).map(function (m) { return { node: m, pct: pctOf(m.id), weekly: weeklyUnder(m.id) }; });
+    const looseWeekly = weekly.filter(function (x) { return !usedWeekly[x.goal.id]; });
+    const tasks = list(o && o.tasks).filter(function (t) { return isObj(t) && t.goalId === goalId; });
+    return {
+      goalId: goalId, quarterly: tree, looseMonthly: looseMonthly, looseWeekly: looseWeekly,
+      counts: { quarterly: quarters.length, monthly: months.length, weekly: weekly.length, tasks: tasks.length, tasksDone: tasks.filter(function (t) { return t.completed; }).length },
+      pct: avg(tree.map(function (q) { return q.pct; }).filter(function (n) { return typeof n === "number"; }))
+    };
+  }
+
   /* ---------------- reviews ---------------- */
 
   function nonEmpty(v) { return typeof v === "string" && v.trim() !== ""; }
@@ -208,10 +267,30 @@
     return { daily: daily, weekly: weekly };
   }
 
+  /* ---------------- deadlines on the Calendar ---------------- */
+
+  // The deadlines of quarterly and monthly goals as all-day Calendar items, the same shape as a goal's own deadline (source "goal"), so one calendar
+  // list holds goal dates, milestones, tasks, habits and these, each once. A goal that serves a SMART goal opens that goal; an independent one opens Planning.
+  // nodes: the plan items; from..to: dates. A dropped, deleted or dateless one is left out.
+  function nodeDeadlineItems(nodes, from, to) {
+    const out = [];
+    list(nodes).forEach(function (n) {
+      if (!isObj(n) || n.deletedAt || n.status === "dropped" || (n.type !== "priority" && n.type !== "milestone")) return;
+      if (!isDate(n.due) || n.due < from || n.due > to || !n.title) return;
+      const label = n.type === "priority" ? "Quarterly goal" : "Monthly goal", done = !!n.doneAt || n.status === "done";
+      out.push({ key: "node:" + n.id, id: n.id, occDate: n.due, source: "goal", title: label + ": " + n.title, description: "", kind: "milestone", category: "personal", priority: "medium", recurring: false, linked: null, status: "", reminders: [],
+        completed: done, point: true, tz: "", allDay: true, date: n.due, endDate: n.due, time: "", endTime: "", startMin: null, endMin: null, startMs: null, endMs: null, readOnly: true, conflict: false,
+        goalId: typeof n.smartGoalId === "string" ? n.smartGoalId : "", milestoneId: "", goalName: label, nodeId: n.id, nodeType: n.type });
+    });
+    return out;
+  }
+
   return {
-    STRATEGY_SECTIONS: STRATEGY_SECTIONS, PLANNER_TABS: PLANNER_TABS,
+    nodeDeadlineItems: nodeDeadlineItems,
+    GOALS_SECTIONS: GOALS_SECTIONS, PLANNER_TABS: PLANNER_TABS,
     isDate: isDate, addDays: addDays, mondayOf: mondayOf, monthOf: monthOf, addMonths: addMonths, weekday: weekday,
     isSmartGoal: isSmartGoal, horizonLabel: horizonLabel, spanYears: spanYears, smartGoals: smartGoals, smartIdSet: smartIdSet,
+    goalTree: goalTree, weekGoalPct: weekGoalPct,
     nodeMap: nodeMap, smartIdOfNode: smartIdOfNode, smartIdOfWeekGoal: smartIdOfWeekGoal, splitBySmart: splitBySmart,
     quarterGoals: quarterGoals, monthGoals: monthGoals, yearlyObjectives: yearlyObjectives,
     weekGoalsIn: weekGoalsIn, weekGoalMap: weekGoalMap, weeksOfMonth: weeksOfMonth, monthGrid: monthGrid,

@@ -256,7 +256,9 @@
     const tasks = Array.isArray(o.tasks) ? o.tasks : [], order = Array.isArray(o.order) ? o.order : [], minutes = o.minutes || {}, why = o.why || {}, protect = o.protect || {};
     const open = tasks.filter(function (t) { return t && !t.completed && typeof t.id === "string" && t.date === date && str(t.text) && !(t.time && /^\d\d:\d\d$/.test(t.time)) && t.kind !== "deadline" && !t.habitId && !protect[t.id]; });
     const rank = function (t) { const i = order.indexOf(t.id); return i === -1 ? 1e6 : i; };
-    open.sort(function (a, b) { return rank(a) - rank(b) || prioRank(b.priority) - prioRank(a.priority) || (a.order || 0) - (b.order || 0) || (str(a.text) < str(b.text) ? -1 : 1); });
+    // A task that says how much concentration it needs goes in that order: deep work gets the earliest free time, light work the last.
+    const energyRank = function (t) { return t.energy === "deep" ? 0 : t.energy === "light" ? 2 : 1; };
+    open.sort(function (a, b) { return energyRank(a) - energyRank(b) || rank(a) - rank(b) || prioRank(b.priority) - prioRank(a.priority) || (a.order || 0) - (b.order || 0) || (str(a.text) < str(b.text) ? -1 : 1); });
     const b = board(o.items || [], p, n), proposals = []; let unplaced = 0;
     open.forEach(function (t) {
       const len = Math.max(STEP, ceilStep(Number(minutes[t.id]) || 30)), slot = b.free(date, len, { anyDay: true })[0];

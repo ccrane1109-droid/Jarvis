@@ -1,5 +1,5 @@
 /* ==========================================================================
-   JARVIS — Weekly Intentions (Strategy › Weekly).
+   JARVIS — Weekly Intentions (Planning › Weekly: three things to do, three things to stop).
 
    Two cards for the week the planner is showing: three things to start or do more of (a box to tick) and three things to stop
    (a Monday–Sunday row to mark the days you avoided them), a two-question reflection, and a folded history of earlier weeks.
@@ -71,26 +71,26 @@
     return h;
   }
 
-  // The whole section for the week starting ws (a Monday).
-  function html(ws) {
+  // One part of the section for the week starting ws (a Monday): "do" (three things to do), "stop" (three things to stop) or "reflect" (the
+  // two-question reflection and the history). Each part is its own block on the page (Planning › Weekly shows them under their own headings),
+  // and each keeps its own week mark, so a change redraws or repaints only that block.
+  function html(ws, part) {
     store.init();
     const today = store.today();
-    if (store.blocked("intentions")) {
-      return '<section class="wi" aria-labelledby="wiTitle"><div class="wi-head"><h3 class="sp-h3" id="wiTitle">Weekly Intentions</h3></div><p class="sp-dim">Something saved for Weekly Intentions could not be read, so it isn’t shown and nothing will be saved over it.</p></section>';
-    }
+    const wrap = function (inner, kind) { return '<section class="wi wi-part" aria-label="Weekly Intentions: ' + kind + '" data-wi-week="' + esc(ws) + '" data-wi-part="' + kind + '">' + inner + '</section>'; };
+    if (store.blocked("intentions")) return wrap('<p class="sp-dim">Something saved for this week could not be read, so it isn’t shown and nothing will be saved over it.</p>', part || "all");
     const v = L.view(store.all("intentions"), ws, today), p = v.progress;
-    let h = '<section class="wi" aria-labelledby="wiTitle" data-wi-week="' + esc(ws) + '"><div class="wi-head"><h3 class="sp-h3" id="wiTitle">Weekly Intentions</h3><span class="wi-saved" data-wi-saved role="status" aria-live="polite"></span></div>';
-    h += '<div class="wi-cards">';
-    h += '<div class="wi-card" role="group" aria-labelledby="wiDoT"><h4 class="wi-card-h" id="wiDoT">3 things I want to do this week</h4>' +
+    const doCard = '<div class="wi-card" role="group" aria-labelledby="wiDoT"><h3 class="wi-card-h" id="wiDoT">3 things I want to do this week</h3>' +
       '<div class="wi-prog"><span class="wi-prog-t" data-wi-prog="do">' + doText(p) + '</span>' + barHtml(p.doPct, "Things I want to do", "do") + '</div><ul class="wi-list">' + v.doItems.map(doRow).join("") + '</ul></div>';
-    h += '<div class="wi-card" role="group" aria-labelledby="wiStopT"><h4 class="wi-card-h" id="wiStopT">3 things I want to stop doing this week</h4>' +
+    const stopCard = '<div class="wi-card" role="group" aria-labelledby="wiStopT"><h3 class="wi-card-h" id="wiStopT">3 things I want to stop doing this week</h3>' +
       '<div class="wi-prog"><span class="wi-prog-t" data-wi-prog="stop">' + stopText(p) + '</span>' + barHtml(p.stopPct, "Days I avoided the things I want to stop", "stop") + '</div><ul class="wi-list">' + v.stopItems.map(function (x, i) { return stopRow(x, i, ws, today); }).join("") + '</ul></div>';
-    h += '</div>';
-    h += '<div class="wi-card wi-reflect" role="group" aria-labelledby="wiRefT"><h4 class="wi-card-h" id="wiRefT">Weekly reflection</h4>' +
+    const reflect = '<div class="wi-card wi-reflect" role="group" aria-labelledby="wiRefT"><h3 class="wi-card-h" id="wiRefT">Weekly reflection</h3>' +
       '<label class="wi-q" for="wiWell">What did I do well this week?</label><textarea id="wiWell" class="wi-area" data-wi="reflect" data-f="wentWell" rows="3" maxlength="' + L.NOTE_MAX + '">' + esc(v.wentWell) + '</textarea>' +
-      '<label class="wi-q" for="wiImprove">What should I improve next week?</label><textarea id="wiImprove" class="wi-area" data-wi="reflect" data-f="improve" rows="3" maxlength="' + L.NOTE_MAX + '">' + esc(v.improve) + '</textarea></div>';
-    h += historyHtml() + '</section>';
-    return h;
+      '<label class="wi-q" for="wiImprove">What should I improve next week?</label><textarea id="wiImprove" class="wi-area" data-wi="reflect" data-f="improve" rows="3" maxlength="' + L.NOTE_MAX + '">' + esc(v.improve) + '</textarea></div>' + historyHtml();
+    if (part === "do") return wrap('<span class="wi-saved" data-wi-saved role="status" aria-live="polite"></span>' + doCard, "do");
+    if (part === "stop") return wrap('<span class="wi-saved" data-wi-saved role="status" aria-live="polite"></span>' + stopCard, "stop");
+    if (part === "reflect") return wrap('<span class="wi-saved" data-wi-saved role="status" aria-live="polite"></span>' + reflect, "reflect");
+    return '<section class="wi" aria-labelledby="wiTitle" data-wi-week="' + esc(ws) + '"><div class="wi-head"><h3 class="sp-h3" id="wiTitle">Weekly Intentions</h3><span class="wi-saved" data-wi-saved role="status" aria-live="polite"></span></div><div class="wi-cards">' + doCard + stopCard + '</div>' + reflect + '</section>';
   }
 
   /* ---------------- changing the page in place ---------------- */
@@ -139,7 +139,7 @@
   // Put the section back as it is in storage (after a change that could not be kept).
   function redraw(root) {
     const ws = root.getAttribute("data-wi-week"), box = document.createElement("div");
-    box.innerHTML = html(ws);
+    box.innerHTML = html(ws, root.getAttribute("data-wi-part") || undefined);
     if (box.firstElementChild) root.replaceWith(box.firstElementChild);
     sizeAll();
   }

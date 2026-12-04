@@ -3,6 +3,8 @@
 JARVIS can now turn a goal you describe into a plan, prepare your month, week and day, move missed work, read your reviews, and answer questions from
 your own saved data. It does this with a real AI model (Claude), reached through your own JARVIS server so the key never touches the app.
 
+> **Goal planning no longer needs the AI.** Entering a goal with a date now makes the quarterly, monthly and weekly goals, daily tasks, habit and deadlines with built-in rules, free and offline, on the same review screen (edit, lock, remove, regenerate, approve). *Plan with AI* is still there when the AI is on. See [planner-and-strategy.md](planner-and-strategy.md#plan-a-goal-for-me).
+
 Three rules hold everywhere:
 
 1. **It only proposes.** Every change is shown on a review screen first. You tick what you want, edit it, regenerate it, or say "Not now". Nothing is

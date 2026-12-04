@@ -49,7 +49,7 @@
     const counting = dates.filter(function (t) { return m.nodeOfTask(t.id); });
     if (!money.length && mo.revenueActual === null && !gratielTasks.length && !(gr.plannedMin > 0)) { host.classList.add("hidden"); return; }
     host.classList.remove("hidden");
-    let h = '<div class="card-title-row"><h2 class="card-title" id="bzGoalsTitle">Business goals</h2><button type="button" class="btn btn-secondary" data-open-strategy>Open Strategy</button></div><p class="field-hint">From your plan in Strategy: only the money you entered there and the tasks and time you logged.</p>';
+    let h = '<div class="card-title-row"><h2 class="card-title" id="bzGoalsTitle">Business goals</h2><button type="button" class="btn btn-secondary" data-open-goals>Open Goals</button></div><p class="field-hint">From your plan in Goals: only the money you entered there and the tasks and time you logged.</p>';
     h += '<ul class="bz-goal-list">' + money.map(function (n) {
       const p = m.progress(n.id);
       return '<li><span class="bz-goal-t">' + esc(n.title) + '</span><span class="bz-goal-p">' + esc(A.pctText(p.pct)) + '</span>' + A.bar(p.pct, n.title, m.health(n.id)) + '<span class="bz-goal-n">' + esc(p.note) + '</span></li>';
@@ -62,7 +62,7 @@
   }
 
   // A.bump() first: the plan's progress is kept until something changes, and the first one is worked out at page load,
-  // before the tasks it counts have loaded, so Home used to start with lower numbers than the Strategy tab shows.
+  // before the tasks it counts have loaded, so Home used to start with lower numbers than the Goals tab shows.
   function refresh() { try { A.bump(); renderHome(); renderBusiness(); } catch (e) { if (window.console) console.error(e); } }
 
   document.addEventListener("change", function (e) {

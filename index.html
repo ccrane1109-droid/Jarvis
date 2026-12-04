@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=105">
+<link rel="stylesheet" href="style.css?v=106">
 </head>
 <body>
 
@@ -126,7 +126,7 @@
       <button type="button" class="main-nav-btn" hidden data-parent="panel-health" data-target="panel-nutrition" role="tab" aria-selected="false" aria-controls="panel-nutrition" id="navBtnNutrition">Nutrition</button>
       <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-calendar" role="tab" aria-selected="false" aria-controls="panel-calendar" id="navBtnCalendar">Calendar</button>
       <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-habits" role="tab" aria-selected="false" aria-controls="panel-habits" id="navBtnHabits">Habits</button>
-      <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-strategy" role="tab" aria-selected="false" aria-controls="panel-strategy" id="navBtnStrategy">Strategy</button>
+      <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-goals" role="tab" aria-selected="false" aria-controls="panel-goals" id="navBtnGoals">Goals</button>
     </nav>
     <div class="profile-menu-wrap">
       <button type="button" class="profile-menu-btn" id="profileMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
@@ -170,7 +170,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
     </div>
     <div class="hm-ai-slot ai-scope hidden" id="hmAiCard"></div>
     <div class="card hm-card hidden" id="hmPlanCard" aria-labelledby="hmPlanTitle">
-      <div class="card-title-row"><h2 class="card-title" id="hmPlanTitle">Today's focus</h2><button type="button" class="btn btn-secondary hm-plan-open" data-open-strategy>Open Strategy</button></div>
+      <div class="card-title-row"><h2 class="card-title" id="hmPlanTitle">Today's focus</h2><button type="button" class="btn btn-secondary hm-plan-open" data-open-goals>Open Goals</button></div>
       <div id="hmPlanBody" class="hm-body"></div>
     </div>
     <div class="card hm-card" aria-labelledby="hmScheduleTitle">
@@ -190,9 +190,9 @@ npx firebase-tools deploy --only firestore:rules</pre>
     <div id="hoRoot" class="ov-root"></div>
   </section>
 
-  <!-- ===================== PLANNING (the Planner; Calendar, Habits and Strategy are the three panels below) ===================== -->
+  <!-- ===================== PLANNING (Daily, Weekly, Monthly; Habits, Goals and Calendar are the three panels below) ===================== -->
   <section id="panel-planning" class="tab-panel ov-scope pl-scope" role="tabpanel" aria-labelledby="navBtnPlanning">
-    <div class="panel-header"><h1>Planner</h1></div>
+    <div class="panel-header"><h1>Planning</h1></div>
     <div id="plRoot" class="pl-root"></div>
     <div id="plUndo" class="cal-undo pl-undo hidden" role="status"></div>
     <p id="plLive" class="visually-hidden" role="status" aria-live="polite"></p>
@@ -1775,7 +1775,6 @@ npx firebase-tools deploy --only firestore:rules</pre>
       <!-- Screens reached from the three above or from the menu: data-parent names the tab that stays lit. -->
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-today" data-subtarget="habits-plan" role="tab" aria-selected="false" aria-controls="habits-plan" id="habitsSubNavPlan">Plan</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-routines" data-subtarget="habits-wake" role="tab" aria-selected="false" aria-controls="habits-wake" id="habitsSubNavWake">Wake</button>
-      <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-progress" data-subtarget="habits-goals" role="tab" aria-selected="false" aria-controls="habits-goals" id="habitsSubNavGoals">Goals</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-routines" data-subtarget="habits-reminders" role="tab" aria-selected="false" aria-controls="habits-reminders" id="habitsSubNavReminders">Reminders</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-today" data-subtarget="habits-today" role="tab" aria-selected="false" aria-controls="habits-today" id="disciplineSubNavToday">Discipline today</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-routines" data-subtarget="discipline-program" role="tab" aria-selected="false" aria-controls="discipline-program" id="disciplineSubNavProgram">Program</button>
@@ -1870,6 +1869,16 @@ npx firebase-tools deploy --only firestore:rules</pre>
               <input type="time" id="taskTime">
             </div>
           </div>
+          <div class="form-row">
+            <label for="taskEnergy">Energy it needs (optional)</label>
+            <select id="taskEnergy" aria-describedby="taskEnergyHint">
+              <option value="">Not set</option>
+              <option value="deep">Deep work: high concentration</option>
+              <option value="moderate">Moderate work: medium concentration</option>
+              <option value="light">Light work: low concentration</option>
+            </select>
+            <p class="field-hint" id="taskEnergyHint">When JARVIS gives tasks times, deep work goes early in your free time and light work later.</p>
+          </div>
           <div class="form-row two-col">
             <div>
               <label for="taskCategory">Category (optional)</label>
@@ -1887,7 +1896,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
           <div class="form-row hidden" id="taskPlanRow">
             <label for="taskPlanSelect">Counts toward the plan (optional)</label>
             <select id="taskPlanSelect"><option value="">Not linked</option></select>
-            <p class="field-hint">Link it to a yearly objective, quarterly priority or monthly milestone in Strategy. Finishing it moves their progress.</p>
+            <p class="field-hint">Link it to a yearly objective, quarterly goal or monthly goal in Goals. Finishing it moves their progress.</p>
           </div>
           <details class="collapsible-section" id="taskRepeatDetails">
             <summary>Also add this task to other days this week</summary>
@@ -2126,7 +2135,10 @@ npx firebase-tools deploy --only firestore:rules</pre>
           <div class="form-row">
             <label for="habitPlanTime">Time in your planner (optional)</label>
             <input type="time" id="habitPlanTime" name="habitPlanTime" step="900" aria-describedby="habitPlanHint">
-            <p class="field-hint" id="habitPlanHint">Give it a time and it appears on your Day planner and Calendar on its days, and ticking it there ticks it here. Leave it empty to keep it off the planner.</p>
+            <p class="field-hint" id="habitPlanHint">Give it a time and it appears in Planning, the Calendar and Home on its days, and ticking it there ticks it here. Leave it empty to keep it off the planner.</p>
+            <div id="habitPlanMore" class="hb-times-more" aria-label="More times in the day"></div>
+            <button type="button" class="btn btn-secondary hb-add-time" id="habitAddTimeBtn">+ Add another time</button>
+            <p class="field-hint" id="habitTimesHint" role="status"></p>
           </div>
           <div class="form-row">
             <label for="habitPlanDuration">Length in minutes (optional)</label>
@@ -2175,7 +2187,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
     <!-- ---------- Progress: weekly consistency, trends, past reflections ---------- -->
     <div id="habits-progress" class="habits-sub-panel" role="tabpanel" aria-labelledby="habitsSubNavProgress">
-      <div class="sm-pills" role="group" aria-label="Progress views"><button type="button" class="sm-pill is-on" data-subgo="habits-progress" aria-pressed="true">Consistency</button><button type="button" class="sm-pill" data-subgo="habits-goals" aria-pressed="false">Goals</button></div>
+      <div class="sm-pills" role="group" aria-label="Progress views"><button type="button" class="sm-pill is-on" data-subgo="habits-progress" aria-pressed="true">Consistency</button></div>
       <div class="card" id="hbConsCard">
         <div class="card-title-row">
           <h2 class="card-title" id="hbConsH">Consistency</h2>
@@ -2302,12 +2314,6 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
       <div id="dpUndo" class="dp-undo hidden" role="status"></div>
       <p id="dpLive" class="visually-hidden" role="status" aria-live="polite"></p>
-    </div>
-<div id="habits-goals" class="habits-sub-panel gd-scope" role="tabpanel" aria-labelledby="habitsSubNavGoals">
-      <div class="sm-pills" role="group" aria-label="Progress views"><button type="button" class="sm-pill" data-subgo="habits-progress" aria-pressed="false">Consistency</button><button type="button" class="sm-pill is-on" data-subgo="habits-goals" aria-pressed="true">Goals</button></div>
-      <div id="gdRoot"></div>
-      <div id="gdUndo" class="cal-undo hidden" role="status"></div>
-      <p id="gdLive" class="visually-hidden" role="status" aria-live="polite"></p>
     </div>
 <div id="habits-reminders" class="habits-sub-panel nr-scope rm-scope" role="tabpanel" aria-labelledby="habitsSubNavReminders">
       <section class="nr-hero rm-hero" aria-labelledby="rmHeroTitle">
@@ -2698,18 +2704,20 @@ npx firebase-tools deploy --only firestore:rules</pre>
     <div id="lnUndo" class="ln-undo hidden"></div>
   </section>
 
-  <!-- ===================== STRATEGIC PLANNING CENTER ===================== -->
-  <section id="panel-strategy" class="tab-panel sp-scope" role="tabpanel" aria-labelledby="navBtnStrategy">
+  <!-- ===================== GOALS (Vision Board, 1-5 Year SMART Goals, Quarterly, Monthly, Weekly) ===================== -->
+  <section id="panel-goals" class="tab-panel sp-scope gd-scope" role="tabpanel" aria-labelledby="navBtnGoals">
     <div class="sp-top">
-      <div class="sp-top-title"><h1>Strategy</h1><span id="spSaved" class="sp-saved" role="status" aria-live="polite">All changes saved</span></div>
+      <div class="sp-top-title"><h1>Goals</h1><span id="spSaved" class="sp-saved" role="status" aria-live="polite">All changes saved</span></div>
       <div class="sp-top-btns"><button type="button" class="btn btn-secondary" data-sp-head="search" aria-haspopup="dialog">Search</button><button type="button" class="btn btn-secondary" id="spInsightsBtn" aria-pressed="false">Insights</button><button type="button" class="btn btn-primary" data-sp-head="quick-add" aria-haspopup="dialog">+ Add</button></div>
     </div>
     <p id="spLive" class="visually-hidden" role="status" aria-live="polite"></p>
-    <!-- Strategy, top to bottom: 1 Vision board (this card) · then, in #spView: 2 SMART goals · 3 Quarterly · 4 Monthly · 5 Weekly · 6 Daily and weekly reviews. Insights replaces #spView while it is open. -->
+    <!-- Goals, top to bottom: 1 Vision Board (this card) · then, in #spView: 2 1-5 Year SMART Goals · 3 Quarterly · 4 Monthly · 5 Weekly. Insights replaces #spView while it is open. -->
     <section id="vbRoot" class="vb-scope card" aria-labelledby="vbTitle"></section>
     <div id="spDash"></div>
     <div id="spView"></div>
     <div id="spUndo" class="sp-undo hidden"></div>
+    <div id="gdUndo" class="cal-undo hidden" role="status"></div>
+    <p id="gdLive" class="visually-hidden" role="status" aria-live="polite"></p>
   </section>
 
 </main>
@@ -3106,7 +3114,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
 <!-- Phone navigation: Home, Health, Planning and Business, plus a sheet for the rest (Learning). The header's tab row
      (.main-nav) stays the source of truth: these buttons press the matching tab there, and follow it when anything else
-     switches tabs. Workout and Nutrition belong to Health; Calendar, Habits and Strategy belong to Planning. -->
+     switches tabs. Workout and Nutrition belong to Health; Habits, Goals and Calendar belong to Planning. -->
 <nav class="bottom-nav" id="bottomNav" aria-label="Main sections">
   <button type="button" class="bottom-nav-btn" data-nav="navBtnHome">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4l8 7.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/></svg><span>Home</span>
@@ -3187,151 +3195,154 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
 <script src="js/vendor/qrcode/qrcode.js"></script>
 <script src="js/vendor/qrcode/qrcode_UTF8.js"></script>
-<script src="js/firebase-config.js?v=105"></script>
-<script src="js/backup-logic.js?v=105"></script>
-<script src="js/live-refresh.js?v=105"></script>
-<script src="js/cloud-backup.js?v=105"></script>
-<script type="module" src="js/auth.js?v=105"></script>
-<script src="js/app.js?v=105"></script>
-<script src="js/menu-ui.js?v=105"></script>
-<script src="js/exercises.js?v=105"></script>
-<script src="js/workout-logic.js?v=105"></script>
-<script src="js/exercise-logic.js?v=105"></script>
-<script src="js/exercise-guides.js?v=105"></script>
-<script src="js/routine-logic.js?v=105"></script>
-<script src="js/musclemap-art.js?v=105"></script>
-<script src="js/workout.js?v=105"></script>
-<script src="js/workout-ui.js?v=105"></script>
-<script src="js/routines-ui.js?v=105"></script>
-<script src="js/progress-logic.js?v=105"></script>
-<script src="js/insights-logic.js?v=105"></script>
-<script src="js/charts.js?v=105"></script>
-<script src="js/history-ui.js?v=105"></script>
-<script src="js/insights-ui.js?v=105"></script>
-<script src="js/library-ui.js?v=105"></script>
-<script src="js/progress-ui.js?v=105"></script>
-<script src="js/nutrition.js?v=105"></script>
-<script src="js/nutrition-label-parse.js?v=105"></script>
-<script src="js/food-amount-logic.js?v=105"></script>
-<script src="js/nutrition-label-scan.js?v=105"></script>
-<script src="js/food-flow-ui.js?v=105"></script>
-<script src="js/groceries.js?v=105"></script>
-<script src="js/mealprep-foods.js?v=105"></script>
-<script src="js/mealprep-logic.js?v=105"></script>
-<script src="js/sheet-fit.js?v=105"></script>
-<script src="js/food-drafts.js?v=105"></script>
-<script src="js/recipe-import-logic.js?v=105"></script>
-<script src="js/food-search-logic.js?v=105"></script>
-<script src="js/food-create-ui.js?v=105"></script>
-<script src="js/recipe-import-ui.js?v=105"></script>
-<script src="js/habit-logic.js?v=105"></script>
-<script src="js/task-kind-logic.js?v=105"></script>
-<script src="js/habit-plan-logic.js?v=105"></script>
-<script src="js/habit-schedule-logic.js?v=105"></script>
-<script src="js/planning-core-logic.js?v=105"></script>
-<script src="js/goals-logic.js?v=105"></script>
-<script src="js/dayplan-logic.js?v=105"></script>
-<script src="js/habits.js?v=105"></script>
-<script src="js/dayplan-ui.js?v=105"></script>
-<script src="js/calendar-logic.js?v=105"></script>
-<script src="js/schedule-logic.js?v=105"></script>
-<script src="js/schedule-core-logic.js?v=105"></script>
-<script src="js/schedule-service.js?v=105"></script>
-<script src="js/schedule-habit-ui.js?v=105"></script>
-<script src="js/ics-logic.js?v=105"></script>
-<script src="js/assistant-logic.js?v=105"></script>
-<script src="js/calendar-ui.js?v=105"></script>
-<script src="js/assistant-ui.js?v=105"></script>
-<script src="js/calendar-reminders-logic.js?v=105"></script>
-<script src="js/calendar-reminders-ui.js?v=105"></script>
-<script src="js/ics-ui.js?v=105"></script>
-<script src="js/home-ui.js?v=105"></script>
-<script src="js/discipline-logic.js?v=105"></script>
-<script src="js/discipline-program.js?v=105"></script>
-<script src="js/discipline-habits.js?v=105"></script>
-<script src="js/discipline-insights.js?v=105"></script>
-<script src="js/discipline-charts.js?v=105"></script>
-<script src="js/discipline-delivery.js?v=105"></script>
-<script src="js/discipline.js?v=105"></script>
-<script src="js/wakecheck-logic.js?v=105"></script>
-<script src="js/wakecheck.js?v=105"></script>
-<script src="functions/lib/reminder-spec.js?v=105"></script>
-<script src="functions/lib/reminder-events.js?v=105"></script>
-<script src="js/reminders.js?v=105"></script>
-<script src="js/video-api-client.js?v=105"></script>
-<script src="js/video-connections.js?v=105"></script>
-<script src="js/formcheck-logic.js?v=105"></script>
-<script src="js/form-check.js?v=105"></script>
-<script src="js/retired-data.js?v=105"></script>
-<script src="js/retired-ui.js?v=105"></script>
-<script src="js/shopify-ui.js?v=105"></script>
-<script src="js/learning-srs.js?v=105"></script>
-<script src="js/learning-logic.js?v=105"></script>
-<script src="js/learning-cards-logic.js?v=105"></script>
-<script src="js/learning-goals-logic.js?v=105"></script>
-<script src="js/learning-links-logic.js?v=105"></script>
-<script src="js/learning-reading-logic.js?v=105"></script>
-<script src="js/learning-notebook-logic.js?v=105"></script>
-<script src="js/learning-weekly-logic.js?v=105"></script>
-<script src="js/learning-overview-logic.js?v=105"></script>
-<script src="js/learning-store.js?v=105"></script>
-<script src="js/learning-ui.js?v=105"></script>
-<script src="js/learning-books-ui.js?v=105"></script>
-<script src="js/learning-research-ui.js?v=105"></script>
-<script src="js/learning-library-ui.js?v=105"></script>
-<script src="js/learning-actions-ui.js?v=105"></script>
-<script src="js/learning-review-ui.js?v=105"></script>
-<script src="js/learning-study-ui.js?v=105"></script>
-<script src="js/learning-topics-ui.js?v=105"></script>
-<script src="js/learning-goals-ui.js?v=105"></script>
-<script src="js/learning-reading-ui.js?v=105"></script>
-<script src="js/learning-notebook-ui.js?v=105"></script>
-<script src="js/learning-capture-ui.js?v=105"></script>
-<script src="js/learning-overview-ui.js?v=105"></script>
-<script src="js/plan-logic.js?v=105"></script>
-<script src="js/planner-logic.js?v=105"></script>
-<script src="js/plan-store.js?v=105"></script>
-<script src="js/plan-week-logic.js?v=105"></script>
-<script src="js/intentions-logic.js?v=105"></script>
-<script src="js/day-planner-logic.js?v=105"></script>
-<script src="js/plan-insights-logic.js?v=105"></script>
-<script src="js/plan-charts.js?v=105"></script>
-<script src="js/plan-ui.js?v=105"></script>
-<script src="js/plan-yearly-ui.js?v=105"></script>
-<script src="js/plan-quarterly-ui.js?v=105"></script>
-<script src="js/plan-dash-ui.js?v=105"></script>
-<script src="js/plan-breakdown-ui.js?v=105"></script>
-<script src="js/plan-week-ui.js?v=105"></script>
-<script src="js/plan-intentions-ui.js?v=105"></script>
-<script src="js/strategy-ui.js?v=105"></script>
-<script src="js/calendar-planner-ui.js?v=105"></script>
-<script src="js/planning-sync-ui.js?v=105"></script>
-<script src="js/focus-logic.js?v=105"></script>
-<script src="js/focus-ui.js?v=105"></script>
-<script src="js/goals-ui.js?v=105"></script>
-<script src="js/vision-logic.js?v=105"></script>
-<script src="js/vision-ui.js?v=105"></script>
-<script src="js/ai-schemas.js?v=105"></script>
-<script src="js/ai-context-logic.js?v=105"></script>
-<script src="js/ai-apply-logic.js?v=105"></script>
-<script src="js/ai-run-logic.js?v=105"></script>
-<script src="js/ai-core.js?v=105"></script>
-<script src="js/ai-review-ui.js?v=105"></script>
-<script src="js/ai-ui.js?v=105"></script>
-<script src="js/plan-insights-ui.js?v=105"></script>
-<script src="js/plan-home-ui.js?v=105"></script>
-<script src="js/mealprep-ui.js?v=105"></script>
-<script src="js/mealprep-plan-ui.js?v=105"></script>
-<script src="js/mealprep-recipes-ui.js?v=105"></script>
-<script src="js/mealprep-grocery-ui.js?v=105"></script>
-<script src="js/mealprep-tracker-ui.js?v=105"></script>
-<script src="js/health-overview-ui.js?v=105"></script>
-<script src="js/planning-overview-logic.js?v=105"></script>
-<script src="js/plan-routine-logic.js?v=105"></script>
-<script src="js/planning-quick-ui.js?v=105"></script>
-<script src="js/plan-routine-ui.js?v=105"></script>
-<script src="js/planner-ui.js?v=105"></script>
-<script src="js/planner-week-ui.js?v=105"></script>
-<script src="js/planner-month-ui.js?v=105"></script>
+<script src="js/firebase-config.js?v=106"></script>
+<script src="js/backup-logic.js?v=106"></script>
+<script src="js/live-refresh.js?v=106"></script>
+<script src="js/cloud-backup.js?v=106"></script>
+<script type="module" src="js/auth.js?v=106"></script>
+<script src="js/app.js?v=106"></script>
+<script src="js/menu-ui.js?v=106"></script>
+<script src="js/exercises.js?v=106"></script>
+<script src="js/workout-logic.js?v=106"></script>
+<script src="js/exercise-logic.js?v=106"></script>
+<script src="js/exercise-guides.js?v=106"></script>
+<script src="js/routine-logic.js?v=106"></script>
+<script src="js/musclemap-art.js?v=106"></script>
+<script src="js/workout.js?v=106"></script>
+<script src="js/workout-ui.js?v=106"></script>
+<script src="js/routines-ui.js?v=106"></script>
+<script src="js/progress-logic.js?v=106"></script>
+<script src="js/insights-logic.js?v=106"></script>
+<script src="js/charts.js?v=106"></script>
+<script src="js/history-ui.js?v=106"></script>
+<script src="js/insights-ui.js?v=106"></script>
+<script src="js/library-ui.js?v=106"></script>
+<script src="js/progress-ui.js?v=106"></script>
+<script src="js/nutrition.js?v=106"></script>
+<script src="js/nutrition-label-parse.js?v=106"></script>
+<script src="js/food-amount-logic.js?v=106"></script>
+<script src="js/nutrition-label-scan.js?v=106"></script>
+<script src="js/food-flow-ui.js?v=106"></script>
+<script src="js/groceries.js?v=106"></script>
+<script src="js/mealprep-foods.js?v=106"></script>
+<script src="js/mealprep-logic.js?v=106"></script>
+<script src="js/sheet-fit.js?v=106"></script>
+<script src="js/food-drafts.js?v=106"></script>
+<script src="js/recipe-import-logic.js?v=106"></script>
+<script src="js/food-search-logic.js?v=106"></script>
+<script src="js/food-create-ui.js?v=106"></script>
+<script src="js/recipe-import-ui.js?v=106"></script>
+<script src="js/habit-logic.js?v=106"></script>
+<script src="js/task-kind-logic.js?v=106"></script>
+<script src="js/habit-plan-logic.js?v=106"></script>
+<script src="js/habit-schedule-logic.js?v=106"></script>
+<script src="js/planning-core-logic.js?v=106"></script>
+<script src="js/goals-logic.js?v=106"></script>
+<script src="js/dayplan-logic.js?v=106"></script>
+<script src="js/habits.js?v=106"></script>
+<script src="js/dayplan-ui.js?v=106"></script>
+<script src="js/calendar-logic.js?v=106"></script>
+<script src="js/schedule-logic.js?v=106"></script>
+<script src="js/schedule-core-logic.js?v=106"></script>
+<script src="js/schedule-service.js?v=106"></script>
+<script src="js/schedule-habit-ui.js?v=106"></script>
+<script src="js/ics-logic.js?v=106"></script>
+<script src="js/assistant-logic.js?v=106"></script>
+<script src="js/calendar-ui.js?v=106"></script>
+<script src="js/assistant-ui.js?v=106"></script>
+<script src="js/calendar-reminders-logic.js?v=106"></script>
+<script src="js/calendar-reminders-ui.js?v=106"></script>
+<script src="js/ics-ui.js?v=106"></script>
+<script src="js/home-ui.js?v=106"></script>
+<script src="js/discipline-logic.js?v=106"></script>
+<script src="js/discipline-program.js?v=106"></script>
+<script src="js/discipline-habits.js?v=106"></script>
+<script src="js/discipline-insights.js?v=106"></script>
+<script src="js/discipline-charts.js?v=106"></script>
+<script src="js/discipline-delivery.js?v=106"></script>
+<script src="js/discipline.js?v=106"></script>
+<script src="js/wakecheck-logic.js?v=106"></script>
+<script src="js/wakecheck.js?v=106"></script>
+<script src="functions/lib/reminder-spec.js?v=106"></script>
+<script src="functions/lib/reminder-events.js?v=106"></script>
+<script src="js/reminders.js?v=106"></script>
+<script src="js/video-api-client.js?v=106"></script>
+<script src="js/video-connections.js?v=106"></script>
+<script src="js/formcheck-logic.js?v=106"></script>
+<script src="js/form-check.js?v=106"></script>
+<script src="js/retired-data.js?v=106"></script>
+<script src="js/retired-ui.js?v=106"></script>
+<script src="js/shopify-ui.js?v=106"></script>
+<script src="js/learning-srs.js?v=106"></script>
+<script src="js/learning-logic.js?v=106"></script>
+<script src="js/learning-cards-logic.js?v=106"></script>
+<script src="js/learning-goals-logic.js?v=106"></script>
+<script src="js/learning-links-logic.js?v=106"></script>
+<script src="js/learning-reading-logic.js?v=106"></script>
+<script src="js/learning-notebook-logic.js?v=106"></script>
+<script src="js/learning-weekly-logic.js?v=106"></script>
+<script src="js/learning-overview-logic.js?v=106"></script>
+<script src="js/learning-store.js?v=106"></script>
+<script src="js/learning-ui.js?v=106"></script>
+<script src="js/learning-books-ui.js?v=106"></script>
+<script src="js/learning-research-ui.js?v=106"></script>
+<script src="js/learning-library-ui.js?v=106"></script>
+<script src="js/learning-actions-ui.js?v=106"></script>
+<script src="js/learning-review-ui.js?v=106"></script>
+<script src="js/learning-study-ui.js?v=106"></script>
+<script src="js/learning-topics-ui.js?v=106"></script>
+<script src="js/learning-goals-ui.js?v=106"></script>
+<script src="js/learning-reading-ui.js?v=106"></script>
+<script src="js/learning-notebook-ui.js?v=106"></script>
+<script src="js/learning-capture-ui.js?v=106"></script>
+<script src="js/learning-overview-ui.js?v=106"></script>
+<script src="js/plan-logic.js?v=106"></script>
+<script src="js/planner-logic.js?v=106"></script>
+<script src="js/plan-store.js?v=106"></script>
+<script src="js/plan-week-logic.js?v=106"></script>
+<script src="js/intentions-logic.js?v=106"></script>
+<script src="js/day-planner-logic.js?v=106"></script>
+<script src="js/plan-insights-logic.js?v=106"></script>
+<script src="js/plan-charts.js?v=106"></script>
+<script src="js/plan-ui.js?v=106"></script>
+<script src="js/plan-yearly-ui.js?v=106"></script>
+<script src="js/plan-quarterly-ui.js?v=106"></script>
+<script src="js/plan-dash-ui.js?v=106"></script>
+<script src="js/plan-breakdown-ui.js?v=106"></script>
+<script src="js/plan-week-ui.js?v=106"></script>
+<script src="js/plan-intentions-ui.js?v=106"></script>
+<script src="js/goals-page-ui.js?v=106"></script>
+<script src="js/calendar-planner-ui.js?v=106"></script>
+<script src="js/planning-sync-ui.js?v=106"></script>
+<script src="js/focus-logic.js?v=106"></script>
+<script src="js/focus-ui.js?v=106"></script>
+<script src="js/goals-ui.js?v=106"></script>
+<script src="js/vision-logic.js?v=106"></script>
+<script src="js/vision-ui.js?v=106"></script>
+<script src="js/ai-schemas.js?v=106"></script>
+<script src="js/ai-context-logic.js?v=106"></script>
+<script src="js/ai-apply-logic.js?v=106"></script>
+<script src="js/ai-run-logic.js?v=106"></script>
+<script src="js/ai-core.js?v=106"></script>
+<script src="js/ai-review-ui.js?v=106"></script>
+<script src="js/ai-ui.js?v=106"></script>
+<script src="js/plan-insights-ui.js?v=106"></script>
+<script src="js/plan-home-ui.js?v=106"></script>
+<script src="js/mealprep-ui.js?v=106"></script>
+<script src="js/mealprep-plan-ui.js?v=106"></script>
+<script src="js/mealprep-recipes-ui.js?v=106"></script>
+<script src="js/mealprep-grocery-ui.js?v=106"></script>
+<script src="js/mealprep-tracker-ui.js?v=106"></script>
+<script src="js/health-overview-ui.js?v=106"></script>
+<script src="js/planning-overview-logic.js?v=106"></script>
+<script src="js/plan-routine-logic.js?v=106"></script>
+<script src="js/planning-quick-ui.js?v=106"></script>
+<script src="js/plan-routine-ui.js?v=106"></script>
+<script src="js/energy-schedule-logic.js?v=106"></script>
+<script src="js/planner-ui.js?v=106"></script>
+<script src="js/goal-planner-logic.js?v=106"></script>
+<script src="js/goal-plan-ui.js?v=106"></script>
+<script src="js/planner-week-ui.js?v=106"></script>
+<script src="js/planner-month-ui.js?v=106"></script>
 </body>
 </html>

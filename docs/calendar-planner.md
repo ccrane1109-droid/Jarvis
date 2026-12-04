@@ -1,6 +1,6 @@
 # Calendar and Daily Planner (one planner)
 
-> **Update:** the planner half of this page moved into **Planning → Planner** (Daily, Weekly, Monthly). The Calendar is now where you *view and follow* what the Planner holds; see [planner-and-strategy.md](planner-and-strategy.md). The Day and Week views below still list the same things, but they no longer carry the editing cards (Daily plan, Still to schedule, Reflection); each has a **Plan this day** button that opens that day in the Daily Planner. The Month view is unchanged.
+> **Update:** the planner half of this page moved into **Planning** (Daily, Weekly, Monthly). The Calendar is now where you *view and follow* what Planning holds; see [planner-and-strategy.md](planner-and-strategy.md). The Day and Week views below still list the same things, but they no longer carry the editing cards (Daily plan, Still to schedule, Reflection); each has a **Plan this day** button that opens that day in the Daily Planner. The Month view is unchanged.
 
 The Calendar is now also the daily and weekly planner. It answers *what am I doing, hour by hour, today and this week?* with the
 things you already keep in JARVIS, not a second set of data.

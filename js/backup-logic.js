@@ -299,8 +299,14 @@
       const merged = Object.assign({}, h, { completions: days });
       // Where it sits on the Day planner (planTime, planDays, planFrom, planMoves): this device's, but a habit this device never put on the planner
       // takes the other device's, so a schedule made on one device is not lost by a tick made on the other. One-day moves from both are kept.
-      if (typeof h.planTime !== "string" || !h.planTime) ["planTime", "planDays", "planFrom", "planMoves"].forEach(function (k) { if (other[k] !== undefined) merged[k] = other[k]; });
+      if (typeof h.planTime !== "string" || !h.planTime) ["planTime", "planTimes", "planDays", "planFrom", "planMoves"].forEach(function (k) { if (other[k] !== undefined) merged[k] = other[k]; });
       else if (isObj(other.planMoves)) merged.planMoves = Object.assign({}, other.planMoves, isObj(h.planMoves) ? h.planMoves : {});
+      // Which times of a day were done: the ticks from both devices are kept (a tick is never lost by a merge).
+      if (isObj(other.slots) || isObj(h.slots)) {
+        const slots = {};
+        [other.slots, h.slots].forEach(function (src) { if (isObj(src)) Object.keys(src).forEach(function (d) { if (Array.isArray(src[d])) slots[d] = (slots[d] || []).concat(src[d].filter(function (t) { return (slots[d] || []).indexOf(t) === -1; })); }); });
+        merged.slots = slots;
+      }
       return merged;
     });
     cloud.forEach(function (h) { if (isObj(h) && typeof h.id === "string" && h.id && !seen[h.id]) out.push(h); });

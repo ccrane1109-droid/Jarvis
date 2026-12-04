@@ -1,18 +1,14 @@
 /* ==========================================================================
-   JARVIS — Planner › Weekly Planner.
+   JARVIS — Planning › Weekly: one week (Monday to Sunday), built from the records that already exist, in this order:
 
-   One week (Monday to Sunday), built from the records that already exist:
+     Weekly goals                          SMART-linked and independent, with their steps (the same goals the Goals page lists)
+     Weekly schedule                       the week's priorities, the seven days side by side (tap a day to plan it), the tasks to place, and the habits
+     Three things to do this week          your weekly intentions
+     Three things to stop doing this week  your weekly intentions
+     Weekly review                         the week counted from your records, what went well and what to change, and what to carry forward
 
-     Weekly goals        SMART-linked and independent, with their steps (the same goals Strategy lists; kept inside the week's own record)
-     Top three           the week's three priorities, with the reasons the suggestion gives (plan-week-ui.js)
-     The week            the seven days side by side: what is scheduled, the free time, what still needs a time; a tap opens that day
-     Tasks to place      this week's tasks that have no time yet, by day, each with Schedule
-     Habits              each habit across the seven days, ticked in place
-     Intentions          what to start doing and what to stop (plan-intentions-ui.js)
-     Numbers and review  the week counted from your records, then the weekly review with its carry-forward of unfinished tasks
-
-   Nothing is copied: a tick here is the tick on the Calendar, in Habits and in the task list. The week shown is the one Strategy's weekly goals
-   show (they share it), so moving to another week in one moves the other.
+   Nothing is copied: a tick here is the tick on the Calendar, in Habits and in the task list. The week shown is the one the Goals page's weekly
+   goals show (they share it), so moving to another week in one moves the other.
    ========================================================================== */
 
 (function () {
@@ -26,7 +22,6 @@
   function cal() { return window.JarvisCalendar; }
   function cp() { return window.JarvisCalPlanner; }
   function habits() { return window.JarvisHabits; }
-  function plain(body, cls) { return '<section class="card ov-card pl-card' + (cls ? " " + cls : "") + '">' + body + '</section>'; }
 
   /* ---------------- the seven days ---------------- */
 
@@ -48,7 +43,7 @@
         '<span class="pl-day-name">' + esc(name) + (d === c.today ? '<span class="sp-now">today</span>' : "") + '</span><span class="pl-day-n">' + scheduled + (scheduled === 1 ? " thing" : " things") + '</span>' +
         (d >= c.today ? '<span class="pl-day-free">' + esc(D.hm(tl.freeMin)) + ' free</span>' : '<span class="pl-day-free">past</span>') + (flags.length ? '<span class="pl-day-flags">' + esc(flags.join(" · ")) + '</span>' : "") + '</button></li>';
     }).join("");
-    return U.card("days", "The week", '<ul class="pl-days">' + cells + '</ul><p class="ov-meta">Tap a day to plan it. Time blocks and tasks with a time are what count as scheduled; free time is what is left of your planner hours.</p>');
+    return '<h3 class="pl-sub">The week</h3><ul class="pl-days">' + cells + '</ul><p class="ov-meta">Tap a day to plan it. Time blocks and tasks with a time are what count as scheduled; free time is what is left of your planner hours.</p>';
   }
 
   /* ---------------- tasks to place ---------------- */
@@ -68,8 +63,8 @@
         }).join("") + '</ul></div>';
       }).join("");
     }
-    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-cdp="add-task" data-date="' + (U.today() >= week && U.today() <= C.addDays(week, 6) ? U.today() : week) + '">+ Task</button></div>';
-    return U.card("place", "Tasks to place", body, { meta: list.length ? String(list.length) : "" });
+    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-cdp="add-task" data-date="' + (U.today() >= week && U.today() <= C.addDays(week, 6) ? U.today() : week) + '">+ Task</button>' + (list.length && C.addDays(week, 6) >= U.today() ? '<button type="button" class="ov-chip" data-pl="auto-week" data-week="' + week + '">Schedule the week for me</button>' : "") + '</div>';
+    return '<h3 class="pl-sub">Tasks to place' + (list.length ? ' <span class="sp-dim">(' + list.length + ')</span>' : "") + '</h3>' + body;
   }
 
   /* ---------------- habits across the week ---------------- */
@@ -106,7 +101,7 @@
       if (fl.length) body += '<h3 class="pl-sub">A few days a week</h3><ul class="po-hlist">' + fl.map(function (id) { const r = flex[id]; return '<li class="po-h"><span class="po-h-name">' + esc(r.name) + '</span><span class="po-count">' + (r.week ? r.week.done + " of " + r.week.target : "") + '</span></li>'; }).join("") + '</ul>';
     }
     body += '<div class="ov-chips"><button type="button" class="ov-chip" data-pl="go-habits">Open Habits</button></div>';
-    return U.card("habits", "Habits this week", body);
+    return '<h3 class="pl-sub">Habits this week</h3>' + body;
   }
 
   /* ---------------- the tab ---------------- */
@@ -119,11 +114,10 @@
     html: function () {
       const c = U.clock(), week = ws(), wc = A.weekViews.ctx(), st = A.weekViews.stats(wc);
       let h = U.card("wgoals", "Weekly goals", A.weekGoalsBlock(3));
-      h += plain(A.weekViews.top(wc), "pl-wtop");
-      h += daysHtml(c, week) + placeHtml(week) + habitsHtml(c, week);
-      const intent = A.weekViews.intentions(week);
-      if (intent) h += '<div class="pl-intent">' + intent + '</div>';
-      h += plain(A.weekViews.numbers(wc, st) + A.weekViews.review(wc, st), "pl-wreview");
+      h += U.card("wschedule", "Weekly schedule", A.weekViews.top(wc) + daysHtml(c, week) + placeHtml(week) + habitsHtml(c, week));
+      h += U.card("wdo", "Three things to do this week", A.weekViews.intentions(week, "do"));
+      h += U.card("wstop", "Three things to stop doing this week", A.weekViews.intentions(week, "stop"));
+      h += U.card("wreview", "Weekly review", A.weekViews.numbers(wc, st) + A.weekViews.review(wc, st) + A.weekViews.intentions(week, "reflect") + U.pastReviewsHtml("weekly", week), { cls: "pl-wreview" });
       return h;
     },
     after: function () { A.weekViews.after(); },

@@ -220,7 +220,7 @@
   function rowHtml(it) {
     const sub = [];
     if (it.source === "task") sub.push("Task");
-    else if (it.source === "goal") sub.push(it.milestoneId ? "Milestone \u00b7 " + (it.goalName || "Goal") : "Goal deadline");
+    else if (it.source === "goal") sub.push(it.milestoneId ? "Milestone \u00b7 " + (it.goalName || "Goal") : it.nodeType ? it.goalName + " deadline" : "Goal deadline");
     else if (it.source === "plan") sub.push((it.taskId ? "Task" : "Time block") + (it.categoryName ? " \u00b7 " + it.categoryName : ""));
     else {
       const kind = C.kindInfo(it.kind).label, cat = C.categoryInfo(it.category).label;
@@ -484,8 +484,8 @@
   }
 
   const EXT = {
-    plan: { title: "Time block", where: "Strategy \u203a Weekly", nav: "navBtnStrategy", after: function () { const b = document.querySelector('#panel-strategy .sp-sub-nav [data-sp="weekly"]'); if (b) b.click(); }, note: "This is a time block from your weekly plan. Change or move it in Strategy, on the Weekly tab." },
-    goal: { title: "Goal", where: "Goals", open: "Open goal", nav: "navBtnHabits", sub: "habitsSubNavGoals", after: function (it) { const G = window.JarvisGoals; if (G && G.show && it && it.goalId) G.show(it.goalId); }, note: "This date comes from one of your goals. Change it, or its milestones, in Goals." }
+    plan: { title: "Time block", where: "Planning \u203a Weekly", nav: "navBtnPlanning", after: function () { if (window.JarvisPlanner && window.JarvisPlanner.open) window.JarvisPlanner.open("weekly"); }, note: "This is a time block from your weekly plan. Change or move it in Planning, on the Weekly tab." },
+    goal: { title: "Goal", where: "Goals", open: "Open goal", nav: "navBtnGoals", after: function (it) { const G = window.JarvisGoals; if (G && G.show && it && it.goalId) G.show(it.goalId); else if (it && it.nodeType) { const b = $("navBtnPlanning"); if (b) b.click(); if (window.JarvisPlanner && window.JarvisPlanner.open) window.JarvisPlanner.open("monthly"); } }, note: "This date comes from one of your goals. Change it, or its milestones, in Goals." }
   };
   function externalTitle(it) { return (EXT[it.source] || EXT.goal).title; }
   function externalSheetHtml(m) {
@@ -665,11 +665,11 @@
   }
   // A different time for one day only. The habit's usual time and days stay as they are.
   function setHabitTime(it, time, note) {
-    const before = it.time, r = SCH.moveHabit(it.id, it.occDate, time);
+    const before = it.time, r = SCH.moveHabit(it.id, it.occDate, time, it.slot);
     if (!r.ok) { core().showToast(r.error); render(); return false; }
     render();
     showUndo("Moved \u201c" + it.title + "\u201d to " + C.timeLabel(time) + " on " + dayName(it.occDate, { month: "short", day: "numeric" }) + " only." + (note || ""), function () {
-      const u = SCH.moveHabit(it.id, it.occDate, before);
+      const u = SCH.moveHabit(it.id, it.occDate, before, it.slot);
       if (!u.ok) core().showToast(u.error);
       render(); announce("Undone.");
     });

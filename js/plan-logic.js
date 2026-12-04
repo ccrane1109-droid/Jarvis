@@ -105,7 +105,7 @@
   function nextOrder(list) { return list.reduce(function (m, r) { return Math.max(m, Number(r.order) || 0); }, 0) + 1; }
 
   /* ---------------- settings ---------------- */
-  const DEFAULT_SETTINGS = { themes: {}, onboardingDismissed: false, dismissed: {}, startYear: 0, vision: "", revenueMetric: "sales", dayStart: "06:00", dayEnd: "22:00", interval: 30, dailyLimitHours: 10, updatedAt: 0 };
+  const DEFAULT_SETTINGS = { themes: {}, onboardingDismissed: false, dismissed: {}, startYear: 0, vision: "", revenueMetric: "sales", dayStart: "06:00", dayEnd: "22:00", interval: 30, dailyLimitHours: 10, breakMin: 10, updatedAt: 0 };
   function isTime(t) { return typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
   function settings(raw, today) {
     const r = isObj(raw) ? raw : {};
@@ -123,6 +123,8 @@
     s.interval = Number(r.interval) === 60 ? 60 : 30;
     const lim = Number(r.dailyLimitHours);
     s.dailyLimitHours = Number.isFinite(lim) && lim >= 3 && lim <= 16 && Math.round(lim * 2) === lim * 2 ? lim : 10;
+    const brk = Math.round(Number(r.breakMin));
+    s.breakMin = Number.isFinite(brk) && brk >= 0 && brk <= 60 ? brk : 10;       // the gap left around everything when tasks are given times (energy-schedule-logic.js)
     s.updatedAt = Number(r.updatedAt) || 0;
     return s;
   }
@@ -253,6 +255,8 @@
       else node.goalId = g;
     }
     node.status = STATUSES.some(function (s) { return s.key === i.status; }) ? i.status : "active";
+    // Locked: JARVIS never changes, moves or replaces it when it adjusts a plan (only written when the lock was asked about).
+    if (Object.prototype.hasOwnProperty.call(i, "locked")) { if (i.locked === true) node.locked = true; }
 
     // three to a slot (a quarter holds three SMART-linked goals and three independent ones, so a new SMART goal can always have its own)
     if (!errors.year && !errors.quarter && (type === "objective" || type === "priority")) {
@@ -283,6 +287,7 @@
     const r = checkNode(merged, Object.assign({}, c, { nodes: nodes, selfId: id }));
     if (!r.ok) return { ok: false, nodes: nodes, errors: r.errors };
     const next = Object.assign({}, cur, r.node, { updatedAt: c.now });
+    if (patch && Object.prototype.hasOwnProperty.call(patch, "locked") && patch.locked !== true) delete next.locked;
     // a goal/number/revenue node is "achieved" by its own measure; clear a manual tick when the measure changed away from tasks
     if (next.measure !== "tasks" && cur.measure === "tasks") next.doneAt = "";
     return { ok: true, nodes: nodes.map(function (n) { return n === cur || n.id === id ? next : n; }), node: next };

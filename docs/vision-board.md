@@ -1,6 +1,6 @@
 # Vision Board
 
-A picture board and a few words at the top of **Planning → Strategy** (it moved there from Habits → Progress → Goals), so the plan below it starts from why you are doing it. A small
+A picture board and a few words at the top of **Planning → Goals** (it moved there from Habits → Progress → Goals, then Strategy), so the plan below it starts from why you are doing it. A small
 preview is on Home. Your attached five-year vision board is the first picture.
 
 ```

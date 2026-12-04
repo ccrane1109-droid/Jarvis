@@ -3,24 +3,26 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const P = require("../../js/planner-logic.js");
 
-test("Strategy has six sections, in the exact order asked for", () => {
-  assert.deepEqual(P.STRATEGY_SECTIONS.map((s) => s.title), [
-    "Vision board", "1–5-year SMART goals", "Quarterly goals", "Monthly goals", "Weekly goals", "Daily and weekly reviews"
+test("Goals has five sections, in the exact order asked for", () => {
+  assert.deepEqual(P.GOALS_SECTIONS.map((s) => s.title), [
+    "Vision Board", "1–5 Year SMART Goals", "Quarterly Goals", "Monthly Goals", "Weekly Goals"
   ]);
-  assert.deepEqual(P.STRATEGY_SECTIONS.map((s) => s.id), ["vision", "smart", "quarterly", "monthly", "weekly", "reviews"]);
+  assert.deepEqual(P.GOALS_SECTIONS.map((s) => s.id), ["vision", "smart", "quarterly", "monthly", "weekly"]);
 });
 
-test("Planner has three sub-tabs: Daily, Weekly, Monthly", () => {
-  assert.deepEqual(P.PLANNER_TABS.map((t) => t.label), ["Daily Planner", "Weekly Planner", "Monthly Planner"]);
+test("Planning has three sub-tabs: Daily, Weekly, Monthly", () => {
+  assert.deepEqual(P.PLANNER_TABS.map((t) => t.label), ["Daily", "Weekly", "Monthly"]);
+  assert.deepEqual(P.PLANNER_TABS.map((t) => t.id), ["daily", "weekly", "monthly"]);
 });
 
-test("a SMART goal is one the SMART flow made or one marked long term", () => {
-  assert.equal(P.isSmartGoal({ id: "g1", smart: { specific: "x" } }), true);
-  assert.equal(P.isSmartGoal({ id: "g2", longTerm: true }), true);
-  assert.equal(P.isSmartGoal({ id: "g3", name: "Read more" }), false);
-  assert.equal(P.isSmartGoal({ id: "g4", smart: {}, deletedAt: 5 }), false);
+test("every goal you keep can head a plan; one that is deleted or has no name cannot", () => {
+  assert.equal(P.isSmartGoal({ id: "g1", name: "Reach $100k", smart: { specific: "x" } }), true);
+  assert.equal(P.isSmartGoal({ id: "g2", name: "Launch", longTerm: true }), true);
+  assert.equal(P.isSmartGoal({ id: "g3", name: "Read more" }), true, "a goal written before the SMART fields is still a goal");
+  assert.equal(P.isSmartGoal({ id: "g4", name: "Gone", smart: {}, deletedAt: 5 }), false);
+  assert.equal(P.isSmartGoal({ id: "g5", name: "  " }), false);
   assert.equal(P.isSmartGoal(null), false);
-  assert.equal(P.isSmartGoal({ smart: {} }), false);
+  assert.equal(P.isSmartGoal({ name: "No id" }), false);
 });
 
 test("horizon wording", () => {
@@ -36,25 +38,27 @@ test("horizon wording", () => {
   assert.equal(P.horizonLabel("2027-02-31", "2026-12-03"), "");
 });
 
-test("smartGoals lists open goals by date, finished ones last, and ignores other goals", () => {
+test("smartGoals lists open goals by date, finished ones last, and ignores deleted or nameless ones", () => {
   const goals = [
     { id: "a", name: "A", smart: {}, targetDate: "2031-12-03", createdAt: Date.parse("2026-12-03T12:00:00Z") },
     { id: "b", name: "B", longTerm: true, targetDate: "2028-01-01" },
     { id: "c", name: "C", smart: {}, targetDate: "2027-01-01", completed: true },
     { id: "d", name: "D" },
-    { id: "e", name: "E", smart: {} }
+    { id: "e", name: "E", smart: {} },
+    { id: "f", name: "F", deletedAt: 3 },
+    { id: "g", name: "" }
   ];
   const out = P.smartGoals(goals, "2026-12-03");
-  assert.deepEqual(out.map((x) => x.id), ["b", "a", "e", "c"]);
+  assert.deepEqual(out.map((x) => x.id), ["b", "a", "e", "d", "c"], "SMART and long-term goals first (by date), then the others, finished ones last");
   assert.equal(out[1].years, 5);
   assert.equal(out[1].left, "5 years");
   assert.equal(out[2].due, "");
   assert.equal(out[2].left, "");
-  assert.equal(out[3].done, true);
+  assert.equal(out[4].done, true);
 });
 
 test("a plan item is traced to a SMART goal by its own link, its goal, or what is above it", () => {
-  const smart = P.smartIdSet([{ id: "s1", smart: {} }, { id: "s2", longTerm: true }, { id: "plain" }]);
+  const smart = P.smartIdSet([{ id: "s1", name: "S1", smart: {} }, { id: "s2", name: "S2", longTerm: true }, { id: "nameless" }]);
   assert.deepEqual(Object.keys(smart).sort(), ["s1", "s2"]);
   const nodes = [
     { id: "o", type: "objective", smartGoalId: "s1" },
@@ -87,7 +91,7 @@ test("a loop in the parents does not hang", () => {
 });
 
 test("a weekly goal is traced by its goal, or by the plan item it belongs to", () => {
-  const smart = P.smartIdSet([{ id: "s1", smart: {} }]);
+  const smart = P.smartIdSet([{ id: "s1", name: "S1", smart: {} }]);
   const nodes = [{ id: "m", type: "milestone", smartGoalId: "s1" }, { id: "x", type: "milestone" }];
   const map = P.nodeMap(nodes);
   const wgs = [
@@ -259,4 +263,60 @@ test("a quarter holds three SMART-linked goals and three independent ones", () =
   assert.equal(indep.ok, false);
   assert.match(indep.errors.title, /holds 3 independent goals/);
   assert.equal(PL.liveNodes(nodes).length, 6);
+});
+
+test("the goal tree lists what hangs under a goal, level by level, with each part's progress", () => {
+  const nodes = [
+    { id: "q1", type: "priority", title: "Q1: first $10k", year: 2027, quarter: 1, smartGoalId: "g1", order: 1 },
+    { id: "q2", type: "priority", title: "Q2: $25k", year: 2027, quarter: 2, smartGoalId: "g1", order: 1 },
+    { id: "qx", type: "priority", title: "Someone else's", year: 2027, quarter: 1, order: 2 },
+    { id: "m1", type: "milestone", title: "January: $3k", month: "2027-01", parentId: "q1", order: 1 },
+    { id: "m2", type: "milestone", title: "February: $6k", month: "2027-02", parentId: "q1", order: 1 },
+    { id: "ml", type: "milestone", title: "Loose month", month: "2027-05", smartGoalId: "g1", order: 1 },
+    { id: "dead", type: "milestone", title: "Dropped", month: "2027-01", parentId: "q1", status: "dropped" }
+  ];
+  const weeks = [
+    { id: "wk_2026-12-28", weekStart: "2026-12-28", goals: [{ id: "w1", title: "Call three suppliers", parentId: "m1", steps: [{ id: "s1", done: true }, { id: "s2", done: false }] }, { id: "w2", title: "Direct", goalId: "g1", done: true }, { id: "w3", title: "Unrelated" }] }
+  ];
+  const tasks = [{ id: "t1", goalId: "g1", completed: true }, { id: "t2", goalId: "g1" }, { id: "t3", goalId: "gX" }];
+  const pcts = { q1: 40, q2: 0, m1: 50, ml: null };
+  const t = P.goalTree("g1", { nodes, weeks, tasks, pctOf: (id) => (id in pcts ? pcts[id] : null) });
+  assert.deepEqual(t.quarterly.map((q) => q.node.id), ["q1", "q2"], "only this goal's quarterly goals, in time order");
+  assert.deepEqual(t.quarterly[0].monthly.map((m) => [m.node.id, m.pct]), [["m1", 50], ["m2", null]], "monthly goals under their quarterly goal; a dropped one is left out");
+  assert.deepEqual(t.quarterly[0].monthly[0].weekly.map((w) => [w.goal.id, w.pct]), [["w1", 50]], "a weekly goal under its monthly goal, with its steps' progress");
+  assert.deepEqual(t.looseMonthly.map((m) => m.node.id), ["ml"], "a monthly goal that names the goal but has no quarterly goal is listed, not lost");
+  assert.deepEqual(t.looseWeekly.map((w) => [w.goal.id, w.pct]), [["w2", 100]], "a weekly goal tied straight to the goal");
+  assert.deepEqual(t.counts, { quarterly: 2, monthly: 3, weekly: 2, tasks: 2, tasksDone: 1 });
+  assert.equal(t.pct, 20, "the average of the quarterly goals that have a number");
+  const none = P.goalTree("gZ", { nodes, weeks, tasks });
+  assert.deepEqual([none.quarterly.length, none.counts.weekly, none.pct], [0, 0, null]);
+});
+
+test("a weekly goal's own progress: steps done, or done / not done", () => {
+  assert.equal(P.weekGoalPct({ steps: [{ done: true }, { done: false }, { done: false }, { done: true }] }), 50);
+  assert.equal(P.weekGoalPct({ done: true, steps: [{ done: false }] }), 100);
+  assert.equal(P.weekGoalPct({}), 0);
+  assert.equal(P.weekGoalPct(null), 0);
+});
+
+test("nodeDeadlineItems: quarterly and monthly goal deadlines become one all-day Calendar item each", () => {
+  const nodes = [
+    { id: "q1", type: "priority", title: "Q4 2026: get to $8,500", due: "2026-12-31", smartGoalId: "g1" },
+    { id: "m1", type: "milestone", title: "December", due: "2026-12-31", smartGoalId: "g1", doneAt: "2026-12-30" },
+    { id: "q2", type: "priority", title: "Clean the garage", due: "2026-12-20" },
+    { id: "o1", type: "objective", title: "Grow", due: "2026-12-25" },
+    { id: "d1", type: "priority", title: "Dropped", due: "2026-12-22", status: "dropped" },
+    { id: "x1", type: "priority", title: "Deleted", due: "2026-12-22", deletedAt: 5 },
+    { id: "n1", type: "priority", title: "No date" },
+    { id: "late", type: "priority", title: "Next year", due: "2027-03-31" }
+  ];
+  const out = P.nodeDeadlineItems(nodes, "2026-12-01", "2026-12-31");
+  assert.deepEqual(out.map((i) => i.id).sort(), ["m1", "q1", "q2"], "only live quarterly/monthly goals with a date in range");
+  const q1 = out.find((i) => i.id === "q1"), m1 = out.find((i) => i.id === "m1"), q2 = out.find((i) => i.id === "q2");
+  assert.deepEqual([q1.source, q1.allDay, q1.readOnly, q1.date, q1.goalId, q1.title], ["goal", true, true, "2026-12-31", "g1", "Quarterly goal: Q4 2026: get to $8,500"]);
+  assert.equal(m1.title, "Monthly goal: December");
+  assert.equal(m1.completed, true, "a finished one shows as done");
+  assert.equal(q2.goalId, "", "an independent goal has no SMART goal to open");
+  assert.equal(new Set(out.map((i) => i.key)).size, out.length, "each has its own key, so none is drawn twice");
+  assert.deepEqual(P.nodeDeadlineItems(null, "2026-12-01", "2026-12-31"), []);
 });

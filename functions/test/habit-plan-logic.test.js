@@ -271,3 +271,104 @@ test("a planned habit can be given a time on a day it is not usually on, and tha
   const one = HP.assignOn(flex, "h1", "2026-11-19", "17:00");
   assert.deepEqual(HP.items(one.habits, "2026-11-16", "2026-11-22", {}).map((x) => x.date + " " + x.time), ["2026-11-19 17:00"]);
 });
+
+/* ---------------- several times a day ---------------- */
+
+const vit = () => ({ id: "v", name: "Vitamins", targetDays: 7, dailyTarget: 1, completions: {}, createdAt: 1 });
+const twice = () => HP.setPlan([vit()], "v", { time: "08:00", times: ["20:00", "08:00", "08:00", "nope"], days: [0, 1, 2, 3, 4, 5, 6], from: "2026-12-01" }).habits;
+
+test("a habit can have several times a day: they are sorted, kept once, and the first is planTime", () => {
+  const r = HP.setPlan([vit()], "v", { time: "08:00", times: ["20:00", "08:00", "08:00", "nope", "13:00"], days: [1, 3], from: "2026-12-01" });
+  assert.equal(r.ok, true);
+  const h = r.habits[0];
+  assert.deepEqual([h.planTime, h.planTimes], ["08:00", ["08:00", "13:00", "20:00"]]);
+  assert.equal(h.dailyTarget, 3, "each time is a tick, so the day's count has room for all three");
+  assert.deepEqual(HP.plan(h).times, ["08:00", "13:00", "20:00"]);
+  assert.equal(HP.plan(h).time, "08:00");
+  const one = HP.setPlan(r.habits, "v", { time: "09:00", days: [1], from: "2026-12-01" }).habits[0];
+  assert.equal(one.planTimes, undefined, "back to one time: planTimes goes");
+  assert.equal(one.planTime, "09:00");
+  assert.equal(one.dailyTarget, 3, "the daily target is never lowered for you");
+});
+
+test("a habit with a time, an older one with only planTime, and one with no time all read correctly", () => {
+  assert.deepEqual(HP.timesOf({ planTime: "07:30" }), ["07:30"]);
+  assert.deepEqual(HP.timesOf({ planTime: "07:30", planTimes: ["07:30", "19:00"] }), ["07:30", "19:00"]);
+  assert.deepEqual(HP.timesOf({ planTimes: ["19:00"] }), ["19:00"]);
+  assert.deepEqual(HP.timesOf({}), []);
+  assert.equal(HP.plan({ id: "x", name: "n" }), null);
+  assert.deepEqual(HP.fields({ planTime: "08:00", planTimes: ["20:00", "08:00"], planDays: [1] }), { planTimes: ["08:00", "20:00"], planTime: "08:00", planDays: [1] });
+  assert.deepEqual(HP.fields({ planTime: "08:00", planTimes: ["20:00"] }), { planTime: "08:00" }, "one time in planTimes is not a list");
+});
+
+test("every time is its own row on the day, in time order, with its own key", () => {
+  const rows = HP.items(twice(), "2026-12-03", "2026-12-03", { today: "2026-12-03" });
+  assert.deepEqual(rows.map((r) => [r.key, r.time, r.slot, r.slotIndex, r.slotCount, r.target]), [
+    ["habit:v@2026-12-03", "08:00", "08:00", 0, 2, 1],
+    ["habit:v@2026-12-03#20:00", "20:00", "20:00", 1, 2, 1]
+  ]);
+  assert.equal(new Set(rows.map((r) => r.key)).size, 2, "no two rows share a key");
+  const single = HP.items([Object.assign(vit(), { planTime: "09:00" })], "2026-12-03", "2026-12-03", { today: "2026-12-03" });
+  assert.deepEqual(single.map((r) => [r.key, r.slot, r.slotCount]), [["habit:v@2026-12-03", "", 1]], "a habit with one time reads exactly as before");
+});
+
+test("ticking one time ticks only that time, and the day's count follows", () => {
+  let l = twice();
+  l = HP.setSlot(l, "v", "2026-12-03", "20:00", true, "2026-12-03").habits;
+  assert.deepEqual([l[0].completions["2026-12-03"], l[0].slots["2026-12-03"]], [1, ["20:00"]]);
+  let rows = HP.items(l, "2026-12-03", "2026-12-03", { today: "2026-12-03" });
+  assert.deepEqual(rows.map((r) => [r.time, r.completed]), [["08:00", false], ["20:00", true]], "8 PM ticked without 8 AM shows exactly that");
+  l = HP.setSlot(l, "v", "2026-12-03", "08:00", true, "2026-12-03").habits;
+  assert.equal(l[0].completions["2026-12-03"], 2);
+  rows = HP.items(l, "2026-12-03", "2026-12-03", { today: "2026-12-03" });
+  assert.deepEqual(rows.map((r) => r.completed), [true, true]);
+  l = HP.setSlot(l, "v", "2026-12-03", "20:00", false, "2026-12-03").habits;
+  assert.deepEqual([l[0].completions["2026-12-03"], HP.slotsDone(l[0], "2026-12-03")], [1, ["08:00"]]);
+  l = HP.setSlot(l, "v", "2026-12-03", "08:00", false, "2026-12-03").habits;
+  assert.equal(l[0].slots, undefined, "nothing ticked: no list is kept");
+  assert.equal(l[0].completions["2026-12-03"], 0);
+});
+
+test("a future day can be looked at but not ticked, and a time the habit does not have is refused", () => {
+  const l = twice();
+  assert.match(HP.setSlot(l, "v", "2026-12-04", "08:00", true, "2026-12-03").error, /hasn't happened/);
+  assert.match(HP.setSlot(l, "v", "2026-12-03", "10:00", true, "2026-12-03").error, /isn't one of its times/);
+  assert.match(HP.setSlot(l, "nope", "2026-12-03", "08:00", true, "2026-12-03").error, /isn't there/);
+});
+
+test("a count made by hand fills the earliest times, and what was counted beyond the times is kept", () => {
+  let l = twice();
+  l[0].completions["2026-12-03"] = 1;                                   // the stepper on the Habits screen: no list of times
+  assert.deepEqual(HP.slotsDone(l[0], "2026-12-03"), ["08:00"], "the earliest time fills first");
+  l = HP.setSlot(l, "v", "2026-12-03", "20:00", true, "2026-12-03").habits;
+  assert.equal(l[0].completions["2026-12-03"], 2);
+  l[0].dailyTarget = 5;
+  l[0].completions["2026-12-03"] = 4;                                   // 2 times done + 2 more counted by hand
+  l = HP.setSlot(l, "v", "2026-12-03", "08:00", false, "2026-12-03").habits;
+  assert.equal(l[0].completions["2026-12-03"], 3, "unticking a time takes one off; the two counted by hand stay");
+  const stale = Object.assign(twice()[0], { completions: { "2026-12-03": 0 }, slots: { "2026-12-03": ["08:00"] } });
+  assert.deepEqual(HP.slotsDone(stale, "2026-12-03"), [], "a list older than the count does not make a time look done");
+});
+
+test("one time of the day can move for that day only, and moving it back takes the move off", () => {
+  let l = twice();
+  l = HP.moveOn(l, "v", "2026-12-04", "09:30", "08:00").habits;
+  assert.deepEqual(l[0].planMoves, { "2026-12-04@08:00": "09:30" });
+  let rows = HP.items(l, "2026-12-04", "2026-12-04", { today: "2026-12-03" });
+  assert.deepEqual(rows.map((r) => [r.key, r.time, r.moved]), [["habit:v@2026-12-04", "09:30", true], ["habit:v@2026-12-04#20:00", "20:00", false]], "the row keeps its key when it moves");
+  assert.deepEqual(HP.items(l, "2026-12-05", "2026-12-05", { today: "2026-12-03" }).map((r) => r.time), ["08:00", "20:00"], "other days are untouched");
+  l = HP.moveOn(l, "v", "2026-12-04", "08:00", "08:00").habits;
+  assert.equal(l[0].planMoves, undefined);
+  l = HP.moveOn(l, "v", "2026-12-04", "21:00", "20:00").habits;
+  assert.deepEqual(HP.timesOn(l[0], "2026-12-04").map((x) => x.time), ["08:00", "21:00"]);
+  l = HP.clearMove(l, "v", "2026-12-04", "20:00").habits;
+  assert.equal(l[0].planMoves, undefined, "clearMove puts that time back");
+});
+
+test("the habit's other plan fields are cleaned together", () => {
+  const cleaned = HP.cleanMoves({ "2026-12-04@08:00": "09:30", "2026-12-04@xx": "09:30", "2026-12-04": "07:00", "bad": "07:00", "2026-12-05@08:00": "99:00" });
+  assert.deepEqual(cleaned, { "2026-12-04@08:00": "09:30", "2026-12-04": "07:00" });
+  assert.deepEqual(HP.cleanSlots({ "2026-12-03": ["08:00", "08:00", "x", "20:00"], "bad": ["08:00"], "2026-12-04": [] }), { "2026-12-03": ["08:00", "20:00"] });
+  assert.deepEqual(HP.cleanTimes(["20:00", "08:00", "08:00", "7:00", 5]), ["08:00", "20:00"]);
+  assert.equal(HP.cleanTimes(["01:00", "02:00", "03:00", "04:00", "05:00", "06:00", "07:00"]).length, 6, "six at most");
+});
