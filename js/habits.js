@@ -207,6 +207,7 @@
     $("taskForm").classList.add("hidden");
     $("taskText").value = "";
     $("taskPriority").value = "medium";
+    $("taskEnergy").value = "";
     $("taskTime").value = "";
     $("taskCategory").value = "";
     $("taskGoalSelect").value = "";
@@ -278,6 +279,7 @@
     const raw = {
       text: text,
       priority: $("taskPriority").value,
+      energy: $("taskEnergy").value,
       time: $("taskTime").value,
       category: $("taskCategory").value.trim(),
       goalId: $("taskGoalSelect").value || null
@@ -404,6 +406,7 @@
     $("taskForm").classList.remove("hidden");
     $("taskText").value = t.text;
     $("taskPriority").value = t.priority || "medium";
+    $("taskEnergy").value = t.energy === "deep" || t.energy === "moderate" || t.energy === "light" ? t.energy : "";
     $("taskTime").value = t.time || "";
     $("taskCategory").value = t.category || "";
     renderTaskGoalSelectOptions();
@@ -1297,6 +1300,7 @@
     };
     // "scheduled" (an activity planned for that day, never overdue) or "deadline" (see task-kind-logic.js); a caller that does not say leaves it unmarked
     if (TK && TK.KINDS.indexOf(f.kind) !== -1) t.kind = f.kind;
+    if (["deep", "moderate", "light"].indexOf(f.energy) !== -1) t.energy = f.energy;       // how much concentration it needs (energy-schedule-logic.js)
     if (typeof f.mealPrepId === "string" && f.mealPrepId) t.mealPrepId = f.mealPrepId.slice(0, 80);   // a Meal Prep session's task (the Calendar shows the session once, not the task too)
     tasks.push(t);
     saveTasks();

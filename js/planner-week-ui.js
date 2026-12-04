@@ -63,7 +63,7 @@
         }).join("") + '</ul></div>';
       }).join("");
     }
-    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-cdp="add-task" data-date="' + (U.today() >= week && U.today() <= C.addDays(week, 6) ? U.today() : week) + '">+ Task</button></div>';
+    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-cdp="add-task" data-date="' + (U.today() >= week && U.today() <= C.addDays(week, 6) ? U.today() : week) + '">+ Task</button>' + (list.length && C.addDays(week, 6) >= U.today() ? '<button type="button" class="ov-chip" data-pl="auto-week" data-week="' + week + '">Schedule the week for me</button>' : "") + '</div>';
     return '<h3 class="pl-sub">Tasks to place' + (list.length ? ' <span class="sp-dim">(' + list.length + ')</span>' : "") + '</h3>' + body;
   }
 

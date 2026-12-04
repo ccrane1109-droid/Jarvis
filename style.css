@@ -6709,3 +6709,9 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .pl-pg-t { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 .pl-pg-p { font-weight: 700; color: var(--text); }
 .pl-pg-s { font-size: 13px; color: var(--text-dim); overflow-wrap: anywhere; }
+
+/* ---- energy: the kind of concentration a task needs ---- */
+.po-tag.is-energy, .cdp-energy { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 0 8px; border: 1px solid var(--card-border); color: var(--text-dim); white-space: nowrap; }
+.po-tag.is-deep, .cdp-energy.is-deep { color: #c4b5fd; border-color: #7c6cf0; }
+.po-tag.is-moderate, .cdp-energy.is-moderate { color: #93c5fd; border-color: #4a86d4; }
+.po-tag.is-light, .cdp-energy.is-light { color: #86efac; border-color: #3f9b64; }

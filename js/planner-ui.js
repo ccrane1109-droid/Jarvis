@@ -114,8 +114,12 @@
     return '<div class="pl-row' + (it.completed ? " is-done" : "") + (it.source === "habit" ? " is-habit" : "") + '" data-row="' + esc(it.key) + '">' + tick +
       '<button type="button" class="pl-row-main" data-pl="open" data-key="' + esc(it.key) + '"><span class="pl-row-time">' + esc(t || "All day") + '</span><span class="pl-row-title">' + esc(it.title) + '</span>' +
       (cat || dur ? '<span class="pl-row-meta">' + esc([cat, dur ? hm(dur) : ""].filter(Boolean).join(" · ")) + '</span>' : "") + '</button>' +
-      (top ? '<span class="po-tag">Top 3</span>' : "") + hb + (it.conflict ? '<span class="po-tag is-warn">Overlaps</span>' : "") +
+      (top ? '<span class="po-tag">Top 3</span>' : "") + energyTag(it) + hb + (it.conflict ? '<span class="po-tag is-warn">Overlaps</span>' : "") +
       '<button type="button" class="po-more" data-pl="row-menu" data-key="' + esc(it.key) + '" aria-label="Options for ' + esc(it.title) + '" aria-haspopup="dialog">&#8942;</button></div>';
+  }
+  function energyTag(it) {
+    const E = window.JarvisEnergySchedule, tk = it.source === "task" ? taskOf(it) : null;
+    return tk && E && E.isEnergy(tk.energy) ? '<span class="po-tag is-energy is-' + tk.energy + '">' + esc(E.label(tk.energy)) + '</span>' : "";
   }
   function chipHtml(it) { return '<button type="button" class="pl-chip" data-pl="open" data-key="' + esc(it.key) + '">' + esc(it.title) + '</button>'; }
 
@@ -356,7 +360,8 @@
     const rows = [{ key: "search", label: "Search", sub: "Find a task, event or goal" }];
     if (n) rows.push({ key: "earlier", label: "Earlier tasks (" + n + ")", sub: "Open tasks from days that have passed: move, finish or put away" });
     rows.push({ key: "routines", label: "Routines", sub: "Put a routine on your days" });
-    rows.push({ key: "hours", label: "Planner hours", sub: "The hours your day is planned inside" });
+    rows.push({ key: "hours", label: "Planner hours", sub: "The hours your day is planned inside, and the break left around things" });
+    rows.push({ key: "protected", label: "Sleep and protected times", sub: "Sleep, meals and family time JARVIS never schedules over" });
     rows.push({ key: "categories", label: "Time block categories", sub: "Kinds of work you set time aside for" });
     window.JarvisMenu.open({
       title: "Planner", opener: opener, rows: rows,
@@ -366,6 +371,7 @@
         else if (key === "earlier") openEarlier();
         else if (key === "routines") { if (window.JarvisPlanRoutines) window.JarvisPlanRoutines.openList(opener); }
         else if (key === "hours") { if (P) P.openHours(); }
+        else if (key === "protected") { if (aiui() && aiui().settings) aiui().settings(); }
         else if (key === "categories") { if (P) P.openCategories(); }
       }
     });
@@ -421,6 +427,66 @@
       }
     });
   }
+  /* ---------------- giving tasks a time: hardest first, around everything you already have ---------------- */
+
+  function aiSettings() { try { return window.JarvisAI && window.JarvisAI.settings ? window.JarvisAI.settings() : null; } catch (e) { return null; } }
+  function planSettings() { const S = store(); try { return S && S.settings ? S.settings() : {}; } catch (e) { return {}; } }
+  // The proposal for one day: { date, placements, unplaced, tasks (by id) }. Reads the same schedule the Calendar shows, your planner hours,
+  // the protected times (sleep, meals...) and the break you set, and changes nothing.
+  function proposeDay(date) {
+    const E = window.JarvisEnergySchedule, h = habits(), S = store(), calx = cal();
+    if (!E || !h || !S || !calx) return null;
+    const ps = planSettings(), win = cp().dayWindow(), c = clock();
+    const tasks = PX.tasksToSchedule(h.getTasks(), S.all("links"), date);
+    const minutesOf = {};
+    try { const PLG = window.JarvisPlanLogic; S.all("links").forEach(function (l) { if (l && l.estMin && !l.deletedAt) minutesOf[l.id] = Number(l.estMin); }); } catch (e) { /* no estimates */ }
+    const ai = aiSettings(), prot = E.protectedOn(ai && ai.protected ? ai.protected : [], new Date(date + "T12:00:00Z").getUTCDay());
+    const busy = E.busyFromItems(calx.planItems(date, date), date);
+    const res = E.schedule({ date: date, tasks: tasks.map(function (t) { return { id: t.id, text: t.text, energy: t.energy, priority: t.priority, order: t.order, locked: t.locked, minutes: minutesOf[t.id] || 0 }; }),
+      window: win, busy: busy, protected: prot, breakMin: ps.breakMin, now: date === c.today ? c.nowMin : undefined });
+    const byId = {}; tasks.forEach(function (t) { byId[t.id] = t; });
+    return { date: date, placements: res.placements, unplaced: res.unplaced, tasks: byId };
+  }
+  // Applies a proposal (or part of it) and says what was done, with Undo. -> the number of tasks given a time
+  function applyProposal(props, label) {
+    const h = habits(); if (!h) return 0;
+    const before = h.getTasks(), set = {};
+    props.forEach(function (p) { p.placements.forEach(function (x) { set[x.id] = x.time; }); });
+    const ids = Object.keys(set);
+    if (!ids.length) return 0;
+    h.commitTasks(before.map(function (t) { return set[t.id] ? Object.assign({}, t, { time: set[t.id] }) : t; }));
+    const left = props.reduce(function (n, p) { return n + p.unplaced.length; }, 0);
+    notice(label + ids.length + (ids.length === 1 ? " task" : " tasks") + " given a time" + (left ? "; " + left + " did not fit." : "."), "Undo", function () { habits().commitTasks(before); render(); say("Undone."); });
+    render();
+    return ids.length;
+  }
+  function autoSchedule(date) {
+    const p = proposeDay(date);
+    if (!p || (!p.placements.length && !p.unplaced.length)) { notice("Nothing is waiting for a time on that day.", ""); return; }
+    if (!p.placements.length) { notice(p.unplaced[0].reason, ""); return; }
+    const E = window.JarvisEnergySchedule, brk = planSettings().breakMin === undefined ? 10 : planSettings().breakMin;
+    window.JarvisMenu.open({
+      title: "Give these a time?", opener: document.activeElement,
+      rows: p.placements.map(function (x) { return { key: x.id, label: E.clock(x.start) + " · " + p.tasks[x.id].text, sub: E.label(x.energy) + (x.assumedEnergy ? " (not set, so moderate)" : "") + " · " + (x.end - x.start) + " min" + (x.assumedMinutes ? " assumed" : "") }; })
+        .concat([{ key: "__all", label: "Give all " + p.placements.length + " their times", sub: "Hardest first, around everything you have, " + (brk ? brk + " minutes" : "no") + " of break" + (p.unplaced.length ? " · " + p.unplaced.length + " will not fit" : "") }]),
+      onPick: function (key) {
+        if (key === "__all") { applyProposal([p], "Scheduled: "); return; }
+        const one = { date: date, placements: p.placements.filter(function (x) { return x.id === key; }), unplaced: [] };
+        applyProposal([one], "Scheduled: ");
+      }
+    });
+  }
+  // The whole week from today on: one proposal per day that still has tasks waiting.
+  function autoScheduleWeek(weekStart) {
+    const days = [], t0 = today(); let all = [];
+    for (let i = 0; i < 7; i++) { const d = C.addDays(weekStart, i); if (d >= t0) days.push(d); }
+    days.forEach(function (d) { const p = proposeDay(d); if (p && (p.placements.length || p.unplaced.length)) all.push(p); });
+    if (!all.length) { notice("Nothing is waiting for a time this week.", ""); return; }
+    const n = all.reduce(function (k, p) { return k + p.placements.length; }, 0);
+    if (!n) { notice(all[0].unplaced[0].reason, ""); return; }
+    applyProposal(all, "This week: ");
+  }
+
   function rowMenu(key, opener) {
     const it = itemByKey(key); if (!it) return;
     const rows = [];
@@ -472,6 +538,8 @@
       else if (act === "row-menu") rowMenu(key, el);
       else if (act === "calendar") { go("navBtnCalendar"); if (window.JarvisCalendar && window.JarvisCalendar.goTo) window.setTimeout(function () { window.JarvisCalendar.goTo(st.date || today(), "day"); }, 0); }
       else if (act === "go-habits") go("navBtnHabits", "habitsSubNavToday");
+      else if (act === "auto-schedule") autoSchedule(el.getAttribute("data-date") || st.date || today());
+      else if (act === "auto-week") autoScheduleWeek(el.getAttribute("data-week") || PX.mondayOf(today()));
       else if (act === "rv-day") openDayReview(el.getAttribute("data-date") || st.date || today());
       else if (act === "rv-week") openWeekReview(el.getAttribute("data-week") || PX.mondayOf(today()));
       else if (act === "rv-more") { const k = el.getAttribute("data-k"); revUi[k] = !revUi[k]; render(); }

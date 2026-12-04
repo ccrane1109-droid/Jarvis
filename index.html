@@ -1869,6 +1869,16 @@ npx firebase-tools deploy --only firestore:rules</pre>
               <input type="time" id="taskTime">
             </div>
           </div>
+          <div class="form-row">
+            <label for="taskEnergy">Energy it needs (optional)</label>
+            <select id="taskEnergy" aria-describedby="taskEnergyHint">
+              <option value="">Not set</option>
+              <option value="deep">Deep work: high concentration</option>
+              <option value="moderate">Moderate work: medium concentration</option>
+              <option value="light">Light work: low concentration</option>
+            </select>
+            <p class="field-hint" id="taskEnergyHint">When JARVIS gives tasks times, deep work goes early in your free time and light work later.</p>
+          </div>
           <div class="form-row two-col">
             <div>
               <label for="taskCategory">Category (optional)</label>
@@ -3328,6 +3338,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 <script src="js/plan-routine-logic.js?v=105"></script>
 <script src="js/planning-quick-ui.js?v=105"></script>
 <script src="js/plan-routine-ui.js?v=105"></script>
+<script src="js/energy-schedule-logic.js?v=105"></script>
 <script src="js/planner-ui.js?v=105"></script>
 <script src="js/planner-week-ui.js?v=105"></script>
 <script src="js/planner-month-ui.js?v=105"></script>

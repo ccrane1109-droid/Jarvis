@@ -243,7 +243,7 @@
     const shown = ui.allTasks ? list : list.slice(0, SHOW_TASKS);
     return '<ul class="cdp-unsched">' + shown.map(function (t) {
       return '<li class="cdp-us' + (t.completed ? " is-done" : "") + '">' + tickHtml(t.completed, t.text, 'data-cdp="task-tick" data-id="' + esc(t.id) + '"') +
-        '<button type="button" class="cdp-us-title" data-cdp="task-open" data-id="' + esc(t.id) + '">' + esc(t.text) + (t.priority === "high" ? ' <small>High</small>' : "") + '</button>' +
+        '<button type="button" class="cdp-us-title" data-cdp="task-open" data-id="' + esc(t.id) + '">' + esc(t.text) + (t.priority === "high" ? ' <small>High</small>' : "") + (t.energy ? ' <small class="cdp-energy is-' + t.energy + '">' + esc(window.JarvisEnergySchedule ? window.JarvisEnergySchedule.label(t.energy) : t.energy) + '</small>' : "") + '</button>' +
         (t.completed ? "" : '<button type="button" class="btn btn-secondary cdp-sched" data-cdp="schedule" data-id="' + esc(t.id) + '" aria-label="' + esc("Schedule: " + t.text + ", give it a time") + '">Schedule</button>') + '</li>';
     }).join("") + '</ul>' + (list.length > SHOW_TASKS ? '<button type="button" class="cal-more" data-cdp="all-tasks" aria-expanded="' + ui.allTasks + '">' + (ui.allTasks ? "Show fewer" : "Show all " + list.length) + '</button>' : "");
   }
@@ -449,6 +449,7 @@
     body += '<div data-for-time>' + A.fSelect("len", "Length", lengthChoices(len), String(len), { hint: "A length puts it on the timeline as a block, so you can see the free time around it." }) +
       '<div data-for-len>' + A.fSelect("ingredientId", "Category", cats, blk ? blk.ingredientId : "") + '</div></div>';
     body += A.fSelect("priority", "Priority", [["low", "Low"], ["medium", "Medium"], ["high", "High"]], t ? (t.priority || "medium") : "medium");
+    body += A.fSelect("energy", "Energy it needs", [["", "Not set"], ["deep", "Deep work: high concentration"], ["moderate", "Moderate work: medium concentration"], ["light", "Light work: low concentration"]], t && t.energy ? t.energy : "", { hint: "Deep work is given early free time, light work later, when JARVIS gives tasks times." });
     if (t && !t.completed && window.JarvisFocus) body += '<div class="form-row"><button type="button" class="btn btn-secondary" data-sheet-act="focus">Start a focus session</button></div>';
     if (t) body += '<div class="form-row"><button type="button" class="btn btn-danger" data-sheet-act="delete">Delete this task</button></div>';
     function sync(root) {
@@ -478,12 +479,13 @@
     const time = v.start || "", len = time ? Number(v.len) || 0 : 0;
     if (len && W.toMin(time) + len > 1439) return { ok: false, errors: { len: "That would run past midnight. Start earlier or make it shorter." } };
     const priority = ["low", "medium", "high"].indexOf(v.priority) !== -1 ? v.priority : "medium";
+    const energy = ["deep", "moderate", "light"].indexOf(v.energy) !== -1 ? v.energy : "";
     const prevTasks = h.getTasks(), prevBlocks = S.all("blocks");
     let id = t ? t.id : "";
     if (t) {
-      h.commitTasks(h.getTasks().map(function (x) { return x.id === t.id ? Object.assign({}, x, { text: text, date: v.date, time: time, priority: priority }) : x; }));
+      h.commitTasks(h.getTasks().map(function (x) { return x.id === t.id ? (function () { const n = Object.assign({}, x, { text: text, date: v.date, time: time, priority: priority }); if (energy) n.energy = energy; else delete n.energy; return n; })() : x; }));
     } else {
-      const made = h.addTask({ text: text, date: v.date, time: time, priority: priority, kind: "scheduled" });
+      const made = h.addTask({ text: text, date: v.date, time: time, priority: priority, energy: energy, kind: "scheduled" });
       if (!made) return { ok: false, message: "That task couldn't be added." };
       id = made.id;
     }
@@ -653,12 +655,13 @@
     if (!A || !S) return;
     const s = S.settings(), hoursOpts = function () { const o = []; for (let h = 0; h < 24; h++) { const t = (h < 10 ? "0" : "") + h + ":00"; o.push([t, label(t)]); } return o; };
     const body = '<p class="field-hint">Free time on the Day timeline is counted between these hours.</p><div class="form-row two-col"><div>' + A.fSelect("dayStart", "Day starts", hoursOpts(), s.dayStart) + '</div><div>' + A.fSelect("dayEnd", "Day ends", hoursOpts(), s.dayEnd) + '</div></div>' +
+      A.fSelect("breakMin", "Break around things", [0, 5, 10, 15, 20, 30].map(function (m) { return [String(m), m === 0 ? "No break" : m + " minutes"]; }), String(s.breakMin === undefined ? 10 : s.breakMin), { hint: "When JARVIS gives tasks times, it leaves this much room around what is already planned and after each task. Sleep, meals and other protected times are set under More › Sleep and protected times." }) +
       A.fSelect("dailyLimitHours", "Daily workload limit", [6, 7, 8, 9, 10, 11, 12, 14].map(function (h) { return [String(h), h + " hours"]; }), String(s.dailyLimitHours), { hint: "A day with more planned than this gets a warning on the Day screen." });
     A.openSheet({
       title: "Planner hours", body: body, submit: "Save",
       onSubmit: function (v) {
         if (v.dayStart >= v.dayEnd) return { ok: false, errors: { dayEnd: "The day has to end after it starts." } };
-        if (!S.setSettings({ dayStart: v.dayStart, dayEnd: v.dayEnd, dailyLimitHours: Number(v.dailyLimitHours) })) return { ok: false, message: S.error() || "The browser would not save that." };
+        if (!S.setSettings({ dayStart: v.dayStart, dayEnd: v.dayEnd, dailyLimitHours: Number(v.dailyLimitHours), breakMin: Number(v.breakMin) })) return { ok: false, message: S.error() || "The browser would not save that." };
         if (host && host.changed) host.changed();
         say("Planner hours saved.");
         return { ok: true };

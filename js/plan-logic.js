@@ -105,7 +105,7 @@
   function nextOrder(list) { return list.reduce(function (m, r) { return Math.max(m, Number(r.order) || 0); }, 0) + 1; }
 
   /* ---------------- settings ---------------- */
-  const DEFAULT_SETTINGS = { themes: {}, onboardingDismissed: false, dismissed: {}, startYear: 0, vision: "", revenueMetric: "sales", dayStart: "06:00", dayEnd: "22:00", interval: 30, dailyLimitHours: 10, updatedAt: 0 };
+  const DEFAULT_SETTINGS = { themes: {}, onboardingDismissed: false, dismissed: {}, startYear: 0, vision: "", revenueMetric: "sales", dayStart: "06:00", dayEnd: "22:00", interval: 30, dailyLimitHours: 10, breakMin: 10, updatedAt: 0 };
   function isTime(t) { return typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t); }
   function settings(raw, today) {
     const r = isObj(raw) ? raw : {};
@@ -123,6 +123,8 @@
     s.interval = Number(r.interval) === 60 ? 60 : 30;
     const lim = Number(r.dailyLimitHours);
     s.dailyLimitHours = Number.isFinite(lim) && lim >= 3 && lim <= 16 && Math.round(lim * 2) === lim * 2 ? lim : 10;
+    const brk = Math.round(Number(r.breakMin));
+    s.breakMin = Number.isFinite(brk) && brk >= 0 && brk <= 60 ? brk : 10;       // the gap left around everything when tasks are given times (energy-schedule-logic.js)
     s.updatedAt = Number(r.updatedAt) || 0;
     return s;
   }
