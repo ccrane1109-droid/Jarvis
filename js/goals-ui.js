@@ -1,5 +1,5 @@
 /* ==========================================================================
-   JARVIS — Goals dashboard (the screen). Planning > Habits > Progress > Goals.
+   JARVIS — Goals: the 1–5 Year SMART Goals section of the Goals page (Planning > Goals).
 
    What am I working toward, how close am I, and what should I do next: four numbers, your goals as compact cards, and the next steps
    of the goals that are still open. The rules are in goals-logic.js; the goals themselves stay in jarvisGoals (habits.js keeps the
@@ -7,7 +7,7 @@
 
      a milestone's task is an ordinary task (the To-Do list and the Calendar show and tick it); the milestone is done when it is,
      a goal's deadline and its milestones' dates are shown on the Calendar by calendar-ui.js,
-     a Strategy item that follows a goal (Strategy's own "One of my Goals" measure) is how a goal is linked to a strategic objective.
+     a plan item that follows a goal (a quarterly or monthly goal measured by "One of my Goals") is how a goal is tied to the plan under it.
 
    Nothing is reported as saved unless it was. A change that can be undone has an Undo for a few seconds.
    ========================================================================== */
@@ -29,11 +29,12 @@
   function esc(s) { return core().escapeHtml(s); }
   function H() { return window.JarvisHabits && window.JarvisHabits.getGoals ? window.JarvisHabits : null; }
   function A() { return window.JarvisPlanApp || null; }
+  function aiOn() { const u = window.JarvisAIUI; return !!(u && u.available && u.available()); }
   // Copies of the lists, so a list kept for Undo is not changed by the add or remove that comes after it.
   function goals() { const h = H(); return h ? h.getGoals().slice() : []; }
   function tasks() { const h = H(); return h && h.getTasks ? h.getTasks().slice() : []; }
   function today() { return core().todayISODate(); }
-  function panelActive() { const p = $("habits-goals"); return !!(p && p.classList.contains("active") && p.offsetParent !== null); }
+  function panelActive() { const p = $("panel-goals"); return !!(p && p.classList.contains("active") && p.offsetParent !== null); }
   function say(t) { const el = $("gdLive"); if (el) { el.textContent = ""; window.setTimeout(function () { el.textContent = t; }, 30); } }
   function ctx() { return { now: Date.now(), makeId: function (p) { return core().uid(p); } }; }
   function goalById(id) { return goals().filter(function (g) { return g.id === id; })[0] || null; }
@@ -55,8 +56,8 @@
 
   function hideUndo() { if (undo && undo.timer) window.clearTimeout(undo.timer); undo = null; const b = $("gdUndo"); if (b) { b.classList.add("hidden"); b.innerHTML = ""; } }
   function notice(text, label, fn) {
-    // Opened from Strategy or the Planner (a goal is edited there too): the message goes to the screen you are on, not to this hidden one.
-    const here = $("panel-habits"), a = A();
+    // Opened from the Planner or Home (a goal is edited there too): the message goes to the screen you are on, not to this hidden one.
+    const here = $("panel-goals"), a = A();
     if (here && !here.classList.contains("active") && a && a.notice) { a.notice(text, label, fn); return; }
     hideUndo();
     const b = $("gdUndo"); if (!b) return;
@@ -133,16 +134,65 @@
     const claimed = {}; GL.milestones(g).forEach(function (m) { if (m.taskId) claimed[m.taskId] = true; });
     return tasks().filter(function (t) { return t.goalId === g.id && !claimed[t.id]; }).sort(function (a, b) { return (a.completed ? 1 : 0) - (b.completed ? 1 : 0) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0); });
   }
+  /* ---------------- what is under a goal: the plan, level by level, with how far along each part is ---------------- */
+
+  function pctChip(pct) { return pct === null || pct === undefined ? '<span class="gd-tn-p is-none">no progress yet</span>' : '<span class="gd-tn-p">' + pct + '%</span>'; }
+  function treeData(g) {
+    const a = A(), S = window.JarvisPlanStore, PX = window.JarvisPlannerLogic;
+    if (!a || !S || !PX || !a.model) return null;
+    try {
+      S.init();
+      const m = a.model();
+      return PX.goalTree(g.id, { nodes: S.all("nodes"), weeks: S.all("weeks"), tasks: tasks(), pctOf: function (id) { const p = m.progress(id); return p && typeof p.pct === "number" ? Math.min(100, p.pct) : null; } });
+    } catch (e) { return null; }
+  }
+  function lockMark(x) { return x && x.locked ? ' <span class="gd-lock" title="Locked: JARVIS will not change it">Locked</span>' : ""; }
+  function weekNodeHtml(w) {
+    return '<li class="gd-tn gd-tn-w"><span class="gd-tn-t">' + esc(w.goal.title) + lockMark(w.goal) + '</span> <span class="gd-tn-k">Week of ' + esc(fmtDate(w.weekStart)) + '</span> ' + pctChip(w.pct) + '</li>';
+  }
+  function weeksHtml(list, cap) {
+    if (!list.length) return "";
+    const shown = list.slice(0, cap);
+    return '<ul class="gd-tl">' + shown.map(weekNodeHtml).join("") + (list.length > shown.length ? '<li class="gd-tn gd-tn-more">+ ' + (list.length - shown.length) + ' more weekly goals</li>' : "") + '</ul>';
+  }
+  function monthNodeHtml(x) {
+    return '<li class="gd-tn gd-tn-m"><span class="gd-tn-k">Monthly goal</span> <span class="gd-tn-t">' + esc(x.node.title) + lockMark(x.node) + '</span> ' + pctChip(x.pct) + weeksHtml(x.weekly, 3) + '</li>';
+  }
+  function treeHtml(g) {
+    const t = treeData(g);
+    if (!t || (!t.counts.quarterly && !t.counts.monthly && !t.counts.weekly)) return '<h3 class="gd-h4">Plan under this goal</h3><p class="gd-none">No quarterly, monthly or weekly goals are linked to it yet.</p>';
+    const c = t.counts;
+    let h = '<h3 class="gd-h4">Plan under this goal</h3><p class="gd-fig"><span>' + [c.quarterly + (c.quarterly === 1 ? " quarterly goal" : " quarterly goals"), c.monthly + (c.monthly === 1 ? " monthly goal" : " monthly goals"), c.weekly + (c.weekly === 1 ? " weekly goal" : " weekly goals"), c.tasks + (c.tasks === 1 ? " task" : " tasks")].join(" · ") + '</span>' +
+      (t.pct === null ? "" : '<span class="gd-fig-dim">Quarterly goals are ' + t.pct + '% done on average</span>') + '</p><ul class="gd-tl gd-tree">';
+    t.quarterly.forEach(function (q) {
+      h += '<li class="gd-tn gd-tn-q"><span class="gd-tn-k">' + esc("Q" + q.node.quarter + " " + q.node.year) + '</span> <span class="gd-tn-t">' + esc(q.node.title) + lockMark(q.node) + '</span> ' + pctChip(q.pct);
+      if (q.monthly.length || q.weekly.length) h += '<ul class="gd-tl">' + q.monthly.map(monthNodeHtml).join("") + (q.weekly.length ? q.weekly.slice(0, 3).map(weekNodeHtml).join("") : "") + '</ul>';
+      h += '</li>';
+    });
+    t.looseMonthly.forEach(function (x) { h += monthNodeHtml(x); });
+    if (t.looseWeekly.length) h += '<li class="gd-tn gd-tn-loose"><span class="gd-tn-k">Weekly goals not under a monthly goal</span>' + weeksHtml(t.looseWeekly, 4) + '</li>';
+    return h + '</ul>';
+  }
+  // The one-line version for the closed card.
+  function treeLine(g) {
+    const t = treeData(g);
+    if (!t) return "";
+    const c = t.counts;
+    if (!c.quarterly && !c.monthly && !c.weekly) return "";
+    return '<p class="gd-plan-line"><span class="gd-plan-k">Plan</span> ' + esc([c.quarterly + " quarterly", c.monthly + " monthly", c.weekly + " weekly"].join(" · ")) + (t.pct === null ? "" : ' · ' + t.pct + '% of the quarterly goals done') + '</p>';
+  }
+
   function moreHtml(g, p) {
     const sup = supports(g.id), loose = looseTasks(g);
     let h = '<div class="gd-more" id="gdMore_' + esc(g.id) + '">';
     if (g.description) h += '<p class="gd-desc">' + esc(g.description) + '</p>';
+    h += treeHtml(g);
     h += '<h3 class="gd-h4">Milestones</h3>' + msListHtml(g, p);
     h += '<h3 class="gd-h4">Tasks</h3>';
     h += loose.length ? '<ul class="gd-tasks">' + loose.slice(0, 6).map(function (t) {
       return '<li class="gd-task' + (t.completed ? " is-done" : "") + '"><button type="button" class="cal-tick' + (t.completed ? " done" : "") + '" data-gd="task-tick" data-task="' + esc(t.id) + '" aria-pressed="' + !!t.completed + '" aria-label="' + (t.completed ? "Done: " : "Mark done: ") + esc(t.text) + '">' + (t.completed ? "&#10003;" : "") + '</button><span class="gd-task-t">' + esc(t.text) + '</span><span class="gd-task-d">' + esc(fmtDate(t.date)) + '</span></li>';
     }).join("") + '</ul>' : '<p class="gd-none">No tasks yet.</p>';
-    h += '<div class="gd-more-actions"><button type="button" class="btn btn-secondary" data-gd="task-new" data-id="' + esc(g.id) + '">+ Add a task</button><button type="button" class="btn btn-secondary" data-gd="link" data-id="' + esc(g.id) + '">' + (sup.length ? "Change Strategy link" : "Link to Strategy") + '</button></div>';
+    h += '<div class="gd-more-actions"><button type="button" class="btn btn-secondary" data-gd="task-new" data-id="' + esc(g.id) + '">+ Add a task</button><button type="button" class="btn btn-secondary" data-gd="link" data-id="' + esc(g.id) + '">' + (sup.length ? "Change plan link" : "Link to a plan item") + '</button></div>';
     return h + '</div>';
   }
   function cardHtml(g, steps) {
@@ -157,6 +207,7 @@
     h += figuresHtml(g, p);
     if (!g.completed && (nx || p.mode === "milestones")) h += nx ? '<p class="gd-next"><span class="gd-next-l">Next</span> ' + esc(nx.title) + (nx.due ? ' <span class="gd-next-d' + (nx.overdue ? " is-overdue" : "") + '">· ' + esc(fmtDate(nx.due)) + '</span>' : "") + '</p>' : '<p class="gd-next gd-next-none">' + (p.mode === "milestones" && !p.total ? "Add a milestone to see what is next." : "No next step yet.") + '</p>';
     if (sup.length) h += '<p class="gd-supports">Supports: ' + esc(sup[0].chain) + (sup.length > 1 ? ' +' + (sup.length - 1) : "") + '</p>';
+    h += treeLine(g);
     h += '<div class="gd-actions"><button type="button" class="btn btn-secondary" data-gd="edit" data-id="' + id + '">Edit</button><button type="button" class="btn ' + (p.reached && !g.completed ? "btn-primary" : "btn-secondary") + '" data-gd="complete" data-id="' + id + '">' + (g.completed ? "Reopen" : "Complete") + '</button></div>';
     if (open) h += moreHtml(g, p);
     return h + '</article>';
@@ -177,7 +228,7 @@
     const shown = GL.order(GL.filter(all, ui.filter)), steps = GL.steps(all, tl, td);
     const active = shown.filter(function (g) { return !g.completed; }), done = shown.filter(function (g) { return g.completed; });
     const keep = document.activeElement && document.activeElement.closest && document.activeElement.closest("#gdRoot") ? focusKey(document.activeElement) : "";
-    let h = '<div class="gd-head"><h2 class="gd-title">Goals</h2><button type="button" class="btn btn-primary gd-new" data-gd="new">+ New Goal</button></div>';
+    let h = '<div class="gd-head"><button type="button" class="btn btn-primary gd-new" data-gd="new">+ New Goal</button>' + (aiOn() ? '<button type="button" class="btn btn-secondary" data-ai="new-goal">New goal with JARVIS</button>' : "") + '</div>';
     if (!all.length) {
       h += '<div class="gd-empty"><p class="gd-empty-t">What are you working toward?</p><p class="gd-empty-s">Set a goal, split it into milestones, and JARVIS will show how close you are and what to do next.</p><button type="button" class="btn btn-primary" data-gd="new">+ New Goal</button></div>';
     } else {
@@ -196,7 +247,6 @@
       } else h += '<p class="gd-none">Nothing to do yet. Add milestones or tasks to your goals and the most urgent ones show up here.</p>';
       h += '<p class="gd-hint">Ordered by how soon they are due, then by the priority you gave the goal. Nothing here changes a goal until you do.</p></section>';
     }
-    h += '<p class="gd-foot"><button type="button" class="gd-link" data-open-strategy>Open Strategy</button> to see the bigger plan your goals support.</p>';
     root.innerHTML = h;
     if (keep) refocus(keep);
   }
@@ -485,18 +535,18 @@
     });
   }
 
-  /* ---------------- linking a goal to Strategy ---------------- */
+  /* ---------------- linking a goal to a plan item ---------------- */
 
   function openLinkSheet(goalId) {
     const a = A(), g = goalById(goalId), S = window.JarvisPlanStore; if (!a || !g || !S || !PL) return;
     S.init();
-    if (S.blocked && S.blocked()) { notice("Strategy can't be read right now, so goals can't be linked to it.", ""); return; }
+    if (S.blocked && S.blocked()) { notice("The plan can't be read right now, so goals can't be linked to it.", ""); return; }
     const nodes = PL.liveNodes(S.all("nodes")).filter(function (n) { return n.status !== "dropped"; });
     const label = function (n) { const p = n.parentId ? PL.byId(nodes, n.parentId) : null; return (PL.TYPE_LABEL[n.type] || n.type) + ": " + (p && p.type !== "milestone" ? p.title + " › " : "") + n.title; };
     const cur = supports(goalId), linkedIds = {}; cur.forEach(function (c) { linkedIds[c.id] = true; });
-    const opts = [["", "Pick an objective, priority or milestone…"]].concat(nodes.filter(function (n) { return !linkedIds[n.id]; }).map(function (n) { return [n.id, label(n)]; }));
-    if (!nodes.length) { notice("Strategy has no objectives yet. Add one there first, then link this goal to it.", ""); return; }
-    let body = '<p class="field-hint">Link “' + esc(g.name) + '” to the larger objective it supports. Nothing is copied: the Strategy item follows this goal\'s progress.</p>';
+    const opts = [["", "Pick a yearly, quarterly or monthly goal…"]].concat(nodes.filter(function (n) { return !linkedIds[n.id]; }).map(function (n) { return [n.id, label(n)]; }));
+    if (!nodes.length) { notice("You have no quarterly or monthly goals yet. Add one in Goals first, then link this goal to it.", ""); return; }
+    let body = '<p class="field-hint">Link “' + esc(g.name) + '” to the plan item it supports. Nothing is copied: that item follows this goal\'s progress.</p>';
     if (cur.length) body += '<ul class="gd-links">' + cur.map(function (c) { return '<li><span>' + esc(c.chain) + '</span><button type="button" class="btn btn-secondary" data-sheet-act="unlink" data-id="' + esc(c.id) + '">Unlink</button></li>'; }).join("") + '</ul>';
     body += a.fSelect("nodeId", cur.length ? "Link another" : "Supports", opts, "") + '<p class="field-hint" data-link-note></p>';
     const note = function (root) {
@@ -511,20 +561,20 @@
       return { ok: true, prev: prev };
     };
     a.openSheet({
-      title: "Link to Strategy", body: body, submit: "Link", focus: '[name="nodeId"]',
+      title: "Link to a plan item", body: body, submit: "Link", focus: '[name="nodeId"]',
       onChange: function (el, root) { note(root); },
       onAct: function (act, el) {
         if (act !== "unlink") return;
         const r = apply(el.getAttribute("data-id"), "tasks", "");
         a.closeSheet(true);
         if (!r.ok) { notice(r.message, ""); return; }
-        render(); notice("Unlinked from Strategy.", "Undo", function () { S.replace("nodes", r.prev); if (a.bump) a.bump(); render(); say("Undone."); });
+        render(); notice("Unlinked.", "Undo", function () { S.replace("nodes", r.prev); if (a.bump) a.bump(); render(); say("Undone."); });
       },
       onSubmit: function (v) {
         if (!v.nodeId) return { ok: false, errors: { nodeId: "Pick the item this goal supports." } };
         const r = apply(v.nodeId, "goal", goalId);
         if (!r.ok) return r;
-        render(); notice("Linked to Strategy.", "Undo", function () { S.replace("nodes", r.prev); if (a.bump) a.bump(); render(); say("Undone."); });
+        render(); notice("Linked.", "Undo", function () { S.replace("nodes", r.prev); if (a.bump) a.bump(); render(); say("Undone."); });
         return { ok: true };
       }
     });
@@ -572,13 +622,13 @@
   }
 
   function init() {
-    if (ready || !$("gdRoot") || !H() || !GL) return;
+    if (ready || !$("panel-goals") || !H() || !GL) return;
     ready = true;
-    const root = $("gdRoot");
-    root.addEventListener("click", onClick);
-    root.addEventListener("keydown", onKeydown);
-    root.addEventListener("paste", onPaste);
-    $("gdUndo").addEventListener("click", onClick);
+    const root = $("panel-goals");          // #gdRoot is drawn again with the page, so the listeners sit on the panel that holds it
+    const inList = function (fn) { return function (e) { if (e.target && e.target.closest && e.target.closest("#gdRoot, #gdUndo")) fn(e); }; };
+    root.addEventListener("click", inList(onClick));
+    root.addEventListener("keydown", inList(onKeydown));
+    root.addEventListener("paste", inList(onPaste));
     document.addEventListener("jarvis-tasks-changed", function () { reconcile(); if (panelActive()) render(); });
     document.addEventListener("jarvis-goals-changed", function () { if (panelActive()) render(); });
     render();
@@ -586,10 +636,9 @@
 
   window.JarvisGoals = {
     init: init, render: render, openForm: function (o) { openGoalSheet(o || {}); }, toggleMilestone: toggleMilestone, tickMilestone: tickMilestone, stepsForDay: stepsForDay, addStepToDay: addStepToDay,
-    // Opens the Goals screen with one goal's card open (from the Calendar, Home and the like).
+    // Opens the Goals page with one goal's card open (from the Calendar, Home and the like).
     show: function (goalId) {
-      const b = $("navBtnHabits"); if (b) b.click();
-      const s = $("habitsSubNavGoals"); if (s) s.click();
+      const b = $("navBtnGoals"); if (b) b.click();
       window.setTimeout(function () { if (goalId && goalById(goalId)) { ui.filter = "all"; openCard(goalId); } else render(); }, 0);
     }
   };

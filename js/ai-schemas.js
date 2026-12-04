@@ -34,7 +34,7 @@
   const STATUSES = ["active", "paused", "dropped"];
   const ASSESS = ["on_track", "at_risk", "behind", "not_enough_data"];
   const INSIGHT_KINDS = ["win", "challenge", "pattern", "suggestion"];
-  const OPEN_TARGETS = ["goals", "calendar", "habits", "strategy", "review", "nutrition", "workout"];
+  const OPEN_TARGETS = ["goals", "calendar", "habits", "planning", "review", "nutrition", "workout"];
   const HORIZON_DAYS = 400;               // a task is never planned further out than this
 
   /* ---------------- field specs (one description drives both the JSON schema and the checks) ---------------- */

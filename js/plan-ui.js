@@ -1,7 +1,7 @@
 /* ==========================================================================
    JARVIS — Strategic Planning Center: the shell and the pieces every view shares.
 
-   Strategy is one page (strategy-ui.js) with six sections in a fixed order: Vision board, 1-5-year SMART goals, Quarterly goals, Monthly
+   Goals is one page (goals-page-ui.js) with five sections in a fixed order: Vision board, 1-5-year SMART goals, Quarterly goals, Monthly
    goals, Weekly goals, Daily and weekly reviews. The other files hold the pieces it is made from:
      plan-yearly-ui.js     the yearly objectives, their themes and money
      plan-quarterly-ui.js  quarter and month figures, milestones, money, month tasks
@@ -20,11 +20,10 @@
   const store = window.JarvisPlanStore;
   const views = {};
   const A = { acts: {}, PL: PL, store: store };
-  const state = { view: "strategy", year: 0, quarter: 0, month: "", open: {}, week: "", focusSec: "" };
-  // Two pages: the Strategy page and Insights. The older names (overview, goals, yearly, quarterly, monthly, weekly) still work: they open the
-  // Strategy page at the section that holds what they used to show.
-  const PAGE_OF = { overview: "strategy", goals: "strategy", yearly: "strategy", quarterly: "strategy", monthly: "strategy", weekly: "strategy", reviews: "strategy", strategy: "strategy", insights: "insights" };
-  const SECTION_OF = { goals: "s-smart", yearly: "s-smart", quarterly: "s-quarterly", monthly: "s-monthly", weekly: "s-weekly", reviews: "s-reviews" };
+  const state = { view: "goals", year: 0, quarter: 0, month: "", open: {}, week: "", focusSec: "" };
+  // Two pages: Goals and its Insights. A section name (smart, quarterly, monthly, weekly) opens the Goals page at that section.
+  const PAGE_OF = { goals: "goals", smart: "goals", yearly: "goals", quarterly: "goals", monthly: "goals", weekly: "goals", insights: "insights" };
+  const SECTION_OF = { smart: "s-smart", yearly: "s-smart", quarterly: "s-quarterly", monthly: "s-monthly", weekly: "s-weekly" };
   // What this device remembers about how you like the screen: whether the overview is open and which sections you folded.
   // Kept on this device only (never synced), and the screen works without it.
   const UI_KEY = "jarvisPlanUi";
@@ -126,9 +125,9 @@
 
   /* ---------------- messages ---------------- */
 
-  // The time-block and category sheets are also opened from the Calendar. Messages go where you are looking: when Strategy isn't on screen, to the Calendar's own bar.
+  // The time-block and category sheets are also opened from the Calendar. Messages go where you are looking: when Goals isn't on screen, to the Calendar's own bar.
   function fromPlanner() { const p = $("panel-planning"); return !!(p && p.classList.contains("active") && window.JarvisPlanner && window.JarvisPlanner.notice); }
-  function fromCalendar() { const p = $("panel-strategy"); return !(p && p.classList.contains("active")) && !fromPlanner() && !!(window.JarvisCalendar && window.JarvisCalendar.notice); }
+  function fromCalendar() { const p = $("panel-goals"); return !(p && p.classList.contains("active")) && !fromPlanner() && !!(window.JarvisCalendar && window.JarvisCalendar.notice); }
   A.say = function (text) { if (fromPlanner()) { window.JarvisPlanner.say(text); return; } if (fromCalendar()) { window.JarvisCalendar.say(text); return; } const e = $("spLive"); if (e) { e.textContent = ""; window.setTimeout(function () { e.textContent = text || ""; }, 30); } };
   // A bar at the bottom with a message and (optionally) one button, for undoing a delete or following up.
   A.notice = function (text, label, fn) {
@@ -310,7 +309,7 @@
     ["nodes", "links", "periods"].forEach(function (k) { blocked = blocked || store.blocked(k); });
     syncTabs();
     if (!view) { host.innerHTML = '<p class="sp-empty">This view is not available.</p>'; return; }
-    const back = state.view === "insights" ? '<p class="sp-back"><button type="button" class="btn btn-secondary" data-act="go-strategy">&larr; Back to Strategy</button></p>' : "";
+    const back = state.view === "insights" ? '<p class="sp-back"><button type="button" class="btn btn-secondary" data-act="go-goals">&larr; Back to Goals</button></p>' : "";
     host.innerHTML = (blocked ? '<p class="sp-warn" role="alert">' + esc(blocked) + '</p>' : "") + back + view.html();
     if (view.after) view.after(host);
     if (A.renderDash) A.renderDash();
@@ -445,7 +444,7 @@
     if (type === "priority") body += A.fSelect("quarter", "Quarter", [["1", "Q1 (Jan–Mar)"], ["2", "Q2 (Apr–Jun)"], ["3", "Q3 (Jul–Sep)"], ["4", "Q4 (Oct–Dec)"]], String(n.quarter));
     if (type === "milestone") body += '<div class="form-row two-col"><div><label for="spf_year">Year</label><select id="spf_year" name="year">' + A.optionsHtml(yearOptions(n.year), String(n.year)) + '</select></div><div><label for="spf_month">Month</label><select id="spf_month" name="month">' + A.optionsHtml(monthOptions(), mm) + '</select><p class="sp-err hidden" data-err="month" role="alert"></p></div></div>';
     if (type !== "objective") {
-      body += A.fSelect("smartGoalId", "SMART goal it serves", A.smartChoices(n.smartGoalId), n.smartGoalId || "", { hint: "Pick one of your SMART goals and this shows under SMART-linked in Strategy. Leave it as it is and it is an independent goal." });
+      body += A.fSelect("smartGoalId", "SMART goal it serves", A.smartChoices(n.smartGoalId), n.smartGoalId || "", { hint: "Pick one of your SMART goals and this shows under SMART-linked in Goagy. Leave it as it is and it is an independent goal." });
       const q = type === "priority" ? Number(n.quarter) : PL.quarterOfMonth(Number(mm));
       const pc = parentChoices(type, Number(n.year), q, n.id);
       // Quarterly goals used to hang under a yearly objective. That is still possible while you have objectives (or this one has a parent).
@@ -727,10 +726,10 @@
     store.init();
     const today = store.today();
     state.year = Number(today.slice(0, 4)); state.quarter = PL.quarterOfDate(today); state.month = PL.monthOfDate(today);
-    const panel = $("panel-strategy");
+    const panel = $("panel-goals");
     if (!panel) return;
     const ins = $("spInsightsBtn");
-    if (ins) ins.addEventListener("click", function () { A.go(state.view === "insights" ? "strategy" : "insights"); });
+    if (ins) ins.addEventListener("click", function () { A.go(state.view === "insights" ? "goals" : "insights"); });
     $("spView").addEventListener("click", onClick);
     $("spView").addEventListener("change", onChange);
     $("spUndo").addEventListener("click", onClick);
@@ -775,7 +774,7 @@
     setTaskLink: function (taskId, nodeId) { start(); const ok = A.linkTask(taskId, nodeId || ""); if (ok) A.bump(); return ok; }
   };
   document.addEventListener("click", function (e) {
-    if (e.target.closest && e.target.closest("[data-open-strategy]")) { const b = $("navBtnStrategy"); if (b) b.click(); }
+    if (e.target.closest && e.target.closest("[data-open-goals]")) { const b = $("navBtnGoals"); if (b) b.click(); }
   });
   window.JarvisPlanApp = A;
   document.addEventListener("DOMContentLoaded", start);

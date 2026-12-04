@@ -1,5 +1,5 @@
 /* ==========================================================================
-   JARVIS — Vision Board (the screen): the card at the top of Planning › Habits › Progress › Goals, the full-screen viewer, and
+   JARVIS — Vision Board (the screen): the card at the top of Planning › Goals, the full-screen viewer, and
    the small preview on Home. The rules and the storage shapes are in vision-logic.js.
 
    What you can do: look at the board large; tap it to see it full screen (with zoom); add pictures from your photos or camera,
@@ -67,7 +67,7 @@
 
   /* ---------------- drawing the card in Goals ---------------- */
 
-  // The three-year vision written in Strategy before the Vision board held it. It is still saved; here it is offered as the starting text.
+  // The three-year vision written in the older plan settings before the Vision board held it. It is still saved; here it is offered as the starting text.
   function oldVision() {
     try { const P = window.JarvisPlanStore; if (!P) return ""; if (P.init) P.init(); const s = P.settings(); return s && typeof s.vision === "string" ? s.vision.trim().slice(0, V.STATEMENT_MAX) : ""; } catch (e) { return ""; }
   }
@@ -336,8 +336,7 @@
   /* ---------------- navigation and start ---------------- */
 
   function openBoard() {
-    const b = $("navBtnHabits"); if (b) b.click();
-    const g = $("habitsSubNavGoals"); if (g) g.click();
+    const b = $("navBtnGoals"); if (b) b.click();
     window.setTimeout(function () { const r = $("vbRoot"); if (r && r.scrollIntoView) r.scrollIntoView({ block: "start" }); }, 60);
   }
 
@@ -365,7 +364,7 @@
     document.addEventListener("keydown", viewerKeys);
     ["jarvis-goals-changed", "jarvis-habits-changed"].forEach(function (ev) { document.addEventListener(ev, function () { if (!editing) { render(); } }); });
     // the goals list is read when the Goals screen opens, and once more shortly after start (Habits loads its goals in the same step)
-    const panel = $("habits-goals");
+    const panel = $("panel-goals");
     if (panel && window.MutationObserver) new MutationObserver(function () { if (panel.classList.contains("active") && !editing) render(); }).observe(panel, { attributes: true, attributeFilter: ["class"] });
     window.setTimeout(function () { if (!editing) render(); }, 500);
     document.addEventListener("visibilitychange", function () { if (!document.hidden) { renderHome(); } });

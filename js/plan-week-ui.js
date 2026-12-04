@@ -173,7 +173,7 @@
     ctx: function () { store.init(); const c = wctx(); cachedCtx = c; return c; },
     stats: function (c) { return W.weekStats(c); },
     glance: glanceHtml, top: topHtml, numbers: statsHtml, review: reviewHtml,
-    intentions: function (ws) { return window.JarvisIntentionsUI ? window.JarvisIntentionsUI.html(ws) : ""; },
+    intentions: function (ws, part) { return window.JarvisIntentionsUI ? window.JarvisIntentionsUI.html(ws, part) : ""; },
     after: function () { if (window.JarvisIntentionsUI) window.JarvisIntentionsUI.after(); },
     title: weekTitle, dayLabel: dayLabel
   };

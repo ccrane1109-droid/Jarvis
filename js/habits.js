@@ -148,7 +148,7 @@
     selectedDate = window.JarvisCore.todayISODate();
   }
 
-  // Anything that saves the task list also tells the page (the Strategy tab keeps its progress in step with the tasks you tick off here).
+  // Anything that saves the task list also tells the page (the Goals page keeps its progress in step with the tasks you tick off here).
   function saveTasks() {
     Storage.saveTasks(tasks);
     try { document.dispatchEvent(new CustomEvent("jarvis-tasks-changed")); } catch (e) { /* an old browser without CustomEvent: nothing listens anyway */ }
@@ -172,7 +172,7 @@
     return list.length ? Math.max.apply(null, list.map(function (t) { return t.order || 0; })) + 1 : 0;
   }
 
-  // The "counts toward the plan" choice in the task form. It only appears once the Strategy tab has something to link to.
+  // The "counts toward the plan" choice in the task form. It only appears once Goals has something to link to.
   function planApi() { return window.JarvisPlan && typeof window.JarvisPlan.choices === "function" ? window.JarvisPlan : null; }
   function renderTaskPlanSelect(currentId) {
     const api = planApi(), row = $("taskPlanRow"), sel = $("taskPlanSelect");
@@ -262,7 +262,7 @@
     }
   }
 
-  // An older task with no saved kind counts as a deadline only when it is tied to a Strategy item.
+  // An older task with no saved kind counts as a deadline only when it is tied to a plan item.
   function taskKindOpts() { return { linked: function (id) { const p = planApi(); return !!(p && p.nodeIdOfTask && p.nodeIdOfTask(id)); } }; }
 
   function handleTaskFormSubmit(e) {
@@ -1153,7 +1153,6 @@
       rows: [
         { key: "habits-plan", label: "Day planner", sub: "Put tasks into the hours of a day" },
         { key: "dup-review", label: "Review possible duplicates", sub: dupSub() },
-        { key: "habits-goals", label: "Goals", sub: "Personal goals and their progress" },
         { key: "habits-reminders", label: "Reminders", sub: "Phone notifications and quiet hours" },
         { key: "habits-wake", label: "Wake check", sub: "Prove you are up" },
         { key: "discipline-program", label: "30-day program", sub: "Optional lessons and missions" },
@@ -1266,7 +1265,7 @@
     renderTaskList(); renderDaySelectorPills(); renderTodayOverview();
   }
   function getSelectedDate() { return selectedDate; }
-  // A new task made by another part of the app (the Strategy tab). It is the same record the To-Do form makes, in the same list.
+  // A new task made by another part of the app (the Goals page). It is the same record the To-Do form makes, in the same list.
   function addTask(fields) {
     const f = fields || {}, text = String(f.text || "").trim();
     if (!text) return null;
@@ -1290,7 +1289,6 @@
     if (targetId === "habits-today") { renderDaySelectorPills(); renderTaskList(); renderTodayHabitsList(); renderTodayOverview(); }
     if (targetId === "habits-progress") { renderHabitHistoryGrid(); renderStats(); }
     if (targetId === "habits-routines") renderHabitManageList();
-    if (targetId === "habits-goals") renderGoalsList();
   }
 
   function init() {

@@ -126,7 +126,7 @@
       <button type="button" class="main-nav-btn" hidden data-parent="panel-health" data-target="panel-nutrition" role="tab" aria-selected="false" aria-controls="panel-nutrition" id="navBtnNutrition">Nutrition</button>
       <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-calendar" role="tab" aria-selected="false" aria-controls="panel-calendar" id="navBtnCalendar">Calendar</button>
       <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-habits" role="tab" aria-selected="false" aria-controls="panel-habits" id="navBtnHabits">Habits</button>
-      <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-strategy" role="tab" aria-selected="false" aria-controls="panel-strategy" id="navBtnStrategy">Strategy</button>
+      <button type="button" class="main-nav-btn" hidden data-parent="panel-planning" data-target="panel-goals" role="tab" aria-selected="false" aria-controls="panel-goals" id="navBtnGoals">Goals</button>
     </nav>
     <div class="profile-menu-wrap">
       <button type="button" class="profile-menu-btn" id="profileMenuBtn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
@@ -170,7 +170,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
     </div>
     <div class="hm-ai-slot ai-scope hidden" id="hmAiCard"></div>
     <div class="card hm-card hidden" id="hmPlanCard" aria-labelledby="hmPlanTitle">
-      <div class="card-title-row"><h2 class="card-title" id="hmPlanTitle">Today's focus</h2><button type="button" class="btn btn-secondary hm-plan-open" data-open-strategy>Open Strategy</button></div>
+      <div class="card-title-row"><h2 class="card-title" id="hmPlanTitle">Today's focus</h2><button type="button" class="btn btn-secondary hm-plan-open" data-open-goals>Open Goals</button></div>
       <div id="hmPlanBody" class="hm-body"></div>
     </div>
     <div class="card hm-card" aria-labelledby="hmScheduleTitle">
@@ -190,9 +190,9 @@ npx firebase-tools deploy --only firestore:rules</pre>
     <div id="hoRoot" class="ov-root"></div>
   </section>
 
-  <!-- ===================== PLANNING (the Planner; Calendar, Habits and Strategy are the three panels below) ===================== -->
+  <!-- ===================== PLANNING (Daily, Weekly, Monthly; Habits, Goals and Calendar are the three panels below) ===================== -->
   <section id="panel-planning" class="tab-panel ov-scope pl-scope" role="tabpanel" aria-labelledby="navBtnPlanning">
-    <div class="panel-header"><h1>Planner</h1></div>
+    <div class="panel-header"><h1>Planning</h1></div>
     <div id="plRoot" class="pl-root"></div>
     <div id="plUndo" class="cal-undo pl-undo hidden" role="status"></div>
     <p id="plLive" class="visually-hidden" role="status" aria-live="polite"></p>
@@ -1775,7 +1775,6 @@ npx firebase-tools deploy --only firestore:rules</pre>
       <!-- Screens reached from the three above or from the menu: data-parent names the tab that stays lit. -->
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-today" data-subtarget="habits-plan" role="tab" aria-selected="false" aria-controls="habits-plan" id="habitsSubNavPlan">Plan</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-routines" data-subtarget="habits-wake" role="tab" aria-selected="false" aria-controls="habits-wake" id="habitsSubNavWake">Wake</button>
-      <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-progress" data-subtarget="habits-goals" role="tab" aria-selected="false" aria-controls="habits-goals" id="habitsSubNavGoals">Goals</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-routines" data-subtarget="habits-reminders" role="tab" aria-selected="false" aria-controls="habits-reminders" id="habitsSubNavReminders">Reminders</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-today" data-subtarget="habits-today" role="tab" aria-selected="false" aria-controls="habits-today" id="disciplineSubNavToday">Discipline today</button>
       <button type="button" class="habits-sub-nav-btn" hidden data-parent="habits-routines" data-subtarget="discipline-program" role="tab" aria-selected="false" aria-controls="discipline-program" id="disciplineSubNavProgram">Program</button>
@@ -1887,7 +1886,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
           <div class="form-row hidden" id="taskPlanRow">
             <label for="taskPlanSelect">Counts toward the plan (optional)</label>
             <select id="taskPlanSelect"><option value="">Not linked</option></select>
-            <p class="field-hint">Link it to a yearly objective, quarterly priority or monthly milestone in Strategy. Finishing it moves their progress.</p>
+            <p class="field-hint">Link it to a yearly objective, quarterly goal or monthly goal in Goals. Finishing it moves their progress.</p>
           </div>
           <details class="collapsible-section" id="taskRepeatDetails">
             <summary>Also add this task to other days this week</summary>
@@ -2175,7 +2174,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
     <!-- ---------- Progress: weekly consistency, trends, past reflections ---------- -->
     <div id="habits-progress" class="habits-sub-panel" role="tabpanel" aria-labelledby="habitsSubNavProgress">
-      <div class="sm-pills" role="group" aria-label="Progress views"><button type="button" class="sm-pill is-on" data-subgo="habits-progress" aria-pressed="true">Consistency</button><button type="button" class="sm-pill" data-subgo="habits-goals" aria-pressed="false">Goals</button></div>
+      <div class="sm-pills" role="group" aria-label="Progress views"><button type="button" class="sm-pill is-on" data-subgo="habits-progress" aria-pressed="true">Consistency</button></div>
       <div class="card" id="hbConsCard">
         <div class="card-title-row">
           <h2 class="card-title" id="hbConsH">Consistency</h2>
@@ -2302,12 +2301,6 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
       <div id="dpUndo" class="dp-undo hidden" role="status"></div>
       <p id="dpLive" class="visually-hidden" role="status" aria-live="polite"></p>
-    </div>
-<div id="habits-goals" class="habits-sub-panel gd-scope" role="tabpanel" aria-labelledby="habitsSubNavGoals">
-      <div class="sm-pills" role="group" aria-label="Progress views"><button type="button" class="sm-pill" data-subgo="habits-progress" aria-pressed="false">Consistency</button><button type="button" class="sm-pill is-on" data-subgo="habits-goals" aria-pressed="true">Goals</button></div>
-      <div id="gdRoot"></div>
-      <div id="gdUndo" class="cal-undo hidden" role="status"></div>
-      <p id="gdLive" class="visually-hidden" role="status" aria-live="polite"></p>
     </div>
 <div id="habits-reminders" class="habits-sub-panel nr-scope rm-scope" role="tabpanel" aria-labelledby="habitsSubNavReminders">
       <section class="nr-hero rm-hero" aria-labelledby="rmHeroTitle">
@@ -2698,18 +2691,20 @@ npx firebase-tools deploy --only firestore:rules</pre>
     <div id="lnUndo" class="ln-undo hidden"></div>
   </section>
 
-  <!-- ===================== STRATEGIC PLANNING CENTER ===================== -->
-  <section id="panel-strategy" class="tab-panel sp-scope" role="tabpanel" aria-labelledby="navBtnStrategy">
+  <!-- ===================== GOALS (Vision Board, 1-5 Year SMART Goals, Quarterly, Monthly, Weekly) ===================== -->
+  <section id="panel-goals" class="tab-panel sp-scope gd-scope" role="tabpanel" aria-labelledby="navBtnGoals">
     <div class="sp-top">
-      <div class="sp-top-title"><h1>Strategy</h1><span id="spSaved" class="sp-saved" role="status" aria-live="polite">All changes saved</span></div>
+      <div class="sp-top-title"><h1>Goals</h1><span id="spSaved" class="sp-saved" role="status" aria-live="polite">All changes saved</span></div>
       <div class="sp-top-btns"><button type="button" class="btn btn-secondary" data-sp-head="search" aria-haspopup="dialog">Search</button><button type="button" class="btn btn-secondary" id="spInsightsBtn" aria-pressed="false">Insights</button><button type="button" class="btn btn-primary" data-sp-head="quick-add" aria-haspopup="dialog">+ Add</button></div>
     </div>
     <p id="spLive" class="visually-hidden" role="status" aria-live="polite"></p>
-    <!-- Strategy, top to bottom: 1 Vision board (this card) · then, in #spView: 2 SMART goals · 3 Quarterly · 4 Monthly · 5 Weekly · 6 Daily and weekly reviews. Insights replaces #spView while it is open. -->
+    <!-- Goals, top to bottom: 1 Vision Board (this card) · then, in #spView: 2 1-5 Year SMART Goals · 3 Quarterly · 4 Monthly · 5 Weekly. Insights replaces #spView while it is open. -->
     <section id="vbRoot" class="vb-scope card" aria-labelledby="vbTitle"></section>
     <div id="spDash"></div>
     <div id="spView"></div>
     <div id="spUndo" class="sp-undo hidden"></div>
+    <div id="gdUndo" class="cal-undo hidden" role="status"></div>
+    <p id="gdLive" class="visually-hidden" role="status" aria-live="polite"></p>
   </section>
 
 </main>
@@ -3106,7 +3101,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 
 <!-- Phone navigation: Home, Health, Planning and Business, plus a sheet for the rest (Learning). The header's tab row
      (.main-nav) stays the source of truth: these buttons press the matching tab there, and follow it when anything else
-     switches tabs. Workout and Nutrition belong to Health; Calendar, Habits and Strategy belong to Planning. -->
+     switches tabs. Workout and Nutrition belong to Health; Habits, Goals and Calendar belong to Planning. -->
 <nav class="bottom-nav" id="bottomNav" aria-label="Main sections">
   <button type="button" class="bottom-nav-btn" data-nav="navBtnHome">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5L12 4l8 7.5V20a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"/></svg><span>Home</span>
@@ -3303,7 +3298,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 <script src="js/plan-breakdown-ui.js?v=105"></script>
 <script src="js/plan-week-ui.js?v=105"></script>
 <script src="js/plan-intentions-ui.js?v=105"></script>
-<script src="js/strategy-ui.js?v=105"></script>
+<script src="js/goals-page-ui.js?v=105"></script>
 <script src="js/calendar-planner-ui.js?v=105"></script>
 <script src="js/planning-sync-ui.js?v=105"></script>
 <script src="js/focus-logic.js?v=105"></script>

@@ -181,9 +181,9 @@
   // Taps and typing belong to the day drawn around them (the Day screen, or the selected day in Week); the Day screen's day otherwise.
   function dateOf(el) { const r = el && el.closest ? el.closest("[data-date]") : null; return r && r.getAttribute("data-date") ? r.getAttribute("data-date") : host.date(); }
 
-  /* ---------------- from Strategy: this week's focus, as an optional reference ---------------- */
+  /* ---------------- from the Weekly Planner: this week's focus, as an optional reference ---------------- */
 
-  // What the weekly plan says for the week of `date`: its top three and the Weekly Intentions. Read only: they are changed in Strategy.
+  // What the weekly plan says for the week of `date`: its top three and the Weekly Intentions. Read only: they are changed in the Weekly Planner.
   function reference(date) {
     const S = store(); if (!S) return null;
     const ws = W.mondayOf(date), h = habits(), tasks = h ? h.getTasks() : [];
@@ -206,12 +206,12 @@
       html += '<div class="cdp-ref-body">' + list("Top three this week", r.top, function (x) { return '<li class="' + (x.done ? "is-done" : "") + '">' + (x.done ? "&#10003; " : "") + esc(x.text) + '</li>'; }) +
         list("Things to do this week", r.doItems, function (x) { return '<li class="' + (x.done ? "is-done" : "") + '">' + (x.done ? "&#10003; " : "") + esc(x.text) + '</li>'; }) +
         list("Things to stop doing", r.stopItems, function (x) { return '<li>' + esc(x.text) + '</li>'; }) +
-        '<button type="button" class="cal-more" data-cdp="open-strategy" data-date="' + date + '">Change these in the Weekly Planner</button></div>';
+        '<button type="button" class="cal-more" data-cdp="open-weekly" data-date="' + date + '">Change these in the Weekly Planner</button></div>';
     }
     return html + '</div>';
   }
   // The weekly plan is made in the Planner's Weekly tab; this opens it on the week of `date`.
-  function openStrategy(date) { openPlanner(date || host.date(), "weekly"); }
+  function openWeekly(date) { openPlanner(date || host.date(), "weekly"); }
   // Open the Planner on a day (or its week). The Calendar's way into the place where the schedule is built.
   function openPlanner(date, tab) {
     const P = window.JarvisPlanner;
@@ -718,7 +718,7 @@
     if (act === "done-toggle") { ui.done = !ui.done; host.render(); const b = document.querySelector('[data-cdp="done-toggle"]'); if (b) b.focus(); return; }
     if (act === "glance-toggle") { ui.glance = !ui.glance; host.render(); const b = document.querySelector('[data-cdp="glance-toggle"]'); if (b) b.focus(); return; }
     if (act === "ref-toggle") { ui.ref = !ui.ref; saveUi(); host.render(); const b = document.querySelector('[data-cdp="ref-toggle"]'); if (b) b.focus(); return; }
-    if (act === "open-strategy") { openStrategy(date); return; }
+    if (act === "open-weekly") { openWeekly(date); return; }
     if (act === "wk-day") { host.select(date); return; }
     if (act === "all-tasks") { ui.allTasks = !ui.allTasks; host.render(); const b = document.querySelector('[data-cdp="all-tasks"]'); if (b) b.focus(); return; }
     if (act === "free") { openAdd({ date: date, time: el.getAttribute("data-start"), end: el.getAttribute("data-end"), opener: el }); return; }

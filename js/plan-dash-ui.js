@@ -397,7 +397,7 @@
 
   // wire the header buttons once the panel exists
   document.addEventListener("click", function (e) {
-    const b = e.target.closest && e.target.closest("#panel-strategy [data-sp-head]");
+    const b = e.target.closest && e.target.closest("#panel-goals [data-sp-head]");
     if (!b) return;
     const act = A.acts[b.getAttribute("data-sp-head")];
     if (act) act(b, e);
@@ -441,7 +441,6 @@
 
   A.acts["go-insights"] = function () { A.go("insights"); };
 
-  A.acts["go-goals"] = function () { A.go("goals"); };
   // The overview above the tabs is gone: the Overview tab holds it.
   A.renderDash = function () { const host = A.$("spDash"); if (host) host.innerHTML = ""; };
 

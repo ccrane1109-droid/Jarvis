@@ -484,8 +484,8 @@
   }
 
   const EXT = {
-    plan: { title: "Time block", where: "Strategy \u203a Weekly", nav: "navBtnStrategy", after: function () { const b = document.querySelector('#panel-strategy .sp-sub-nav [data-sp="weekly"]'); if (b) b.click(); }, note: "This is a time block from your weekly plan. Change or move it in Strategy, on the Weekly tab." },
-    goal: { title: "Goal", where: "Goals", open: "Open goal", nav: "navBtnHabits", sub: "habitsSubNavGoals", after: function (it) { const G = window.JarvisGoals; if (G && G.show && it && it.goalId) G.show(it.goalId); }, note: "This date comes from one of your goals. Change it, or its milestones, in Goals." }
+    plan: { title: "Time block", where: "Planning \u203a Weekly", nav: "navBtnPlanning", after: function () { if (window.JarvisPlanner && window.JarvisPlanner.open) window.JarvisPlanner.open("weekly"); }, note: "This is a time block from your weekly plan. Change or move it in Planning, on the Weekly tab." },
+    goal: { title: "Goal", where: "Goals", open: "Open goal", nav: "navBtnGoals", after: function (it) { const G = window.JarvisGoals; if (G && G.show && it && it.goalId) G.show(it.goalId); }, note: "This date comes from one of your goals. Change it, or its milestones, in Goals." }
   };
   function externalTitle(it) { return (EXT[it.source] || EXT.goal).title; }
   function externalSheetHtml(m) {

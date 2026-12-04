@@ -1,15 +1,16 @@
 /* ==========================================================================
-   JARVIS — Planning › Planner: where the schedule is built.
+   JARVIS — Planning: where the schedule is built.
 
-   The first screen of Planning (it replaces the old Overview). Three tabs:
+   The first screen of Planning. Three tabs (Daily, Weekly, Monthly), each a set of sections in a fixed order:
 
-     Daily Planner     one day: its top three, the goals this week behind it, the schedule in time order with the free time between things, the
-                       tasks still waiting for a time, the day's habits, and the day's review.
-     Weekly Planner    one week: its goals (SMART-linked and independent), top three, the seven days at a glance, tasks to place, habits, intentions,
-                       and the week's review.                                                         (planner-week-ui.js)
-     Monthly Planner   one month: its goals, the weeks and days of the month, tasks, money and the month's review.   (planner-month-ui.js)
+     Daily      Top three priorities · Daily schedule · Scheduled tasks · Scheduled habits · Daily review
+     Weekly     Weekly goals · Weekly schedule · Three things to do this week · Three things to stop doing this week · Weekly review
+                                                                                                         (planner-week-ui.js)
+     Monthly    Monthly goals · Monthly schedule · Monthly milestones · Progress toward larger goals       (planner-month-ui.js)
 
-   The Planner builds; the Calendar follows. Everything made here is an ordinary record (a task with a time, a time block, a habit's time, the
+   Only the day and the week have a review. A month does not.
+
+   Planning builds; the Calendar follows. Everything made here is an ordinary record (a task with a time, a time block, a habit's time, the
    day's top three), so the Calendar, Home and Habits show it with nothing copied and nothing to sync. The pieces that draw and save a day are
    the day planner's own (calendar-planner-ui.js); the pieces for a week and a month are the plan's (plan-week-ui.js, plan-quarterly-ui.js).
 
@@ -118,6 +119,68 @@
   }
   function chipHtml(it) { return '<button type="button" class="pl-chip" data-pl="open" data-key="' + esc(it.key) + '">' + esc(it.title) + '</button>'; }
 
+  /* ---------------- reviews: only a day and a week have one ---------------- */
+
+  const SHOW_REVIEWS = 5, revUi = { daily: false, weekly: false };
+  function clip(t, n) { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > n ? x.slice(0, n - 1) + "…" : x; }
+  function dayShort(d) { return C.fmtDate(d, { weekday: "short", month: "short", day: "numeric" }); }
+  // The reviews already written (newest first, the one on screen left out): a folded list under the review box. kind: "daily" | "weekly".
+  function pastReviewsHtml(kind, at) {
+    const S = store(); if (!S) return "";
+    const h = PX.reviewHistory(S.all("days"), S.all("weeks"), 60);
+    const list = kind === "daily" ? h.daily.filter(function (d) { return d.date !== at; }) : h.weekly.filter(function (w) { return w.weekStart !== at; });
+    if (!list.length) return "";
+    const shown = revUi[kind] ? list : list.slice(0, SHOW_REVIEWS);
+    const A_ = A();
+    const items = kind === "daily" ? shown.map(function (d) {
+      return '<li class="sp-rv"><details><summary><span class="sp-rv-t">' + esc(dayShort(d.date)) + '</span><span class="sp-dim">' + esc(clip(d.reflection || d.notes, 80)) + '</span></summary><dl class="sp-facts">' +
+        (d.reflection ? '<div><dt>Reflection</dt><dd>' + esc(d.reflection) + '</dd></div>' : "") + (d.notes ? '<div><dt>Notes</dt><dd>' + esc(d.notes) + '</dd></div>' : "") + '</dl></details>' +
+        '<button type="button" class="btn btn-secondary" data-pl="rv-day" data-date="' + esc(d.date) + '" aria-label="Edit the review for ' + esc(dayShort(d.date)) + '">Edit</button></li>';
+    }).join("") : shown.map(function (w) {
+      const parts = [["What I accomplished", w.wins], ["What got in the way", w.lessons], ["Unfinished that matters", w.unfinished], ["Time and priorities", w.onPriorities], ["What I’ll change", w.nextFocus]].filter(function (x) { return x[1]; });
+      return '<li class="sp-rv"><details><summary><span class="sp-rv-t">Week of ' + esc(weekWords(w.weekStart)) + '</span><span class="sp-dim">' + (w.reviewed ? "Reviewed" : "Draft") + ' · ' + esc(clip(w.wins || w.lessons || w.nextFocus, 70)) + '</span></summary>' +
+        '<dl class="sp-facts">' + parts.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join("") + '</dl></details>' +
+        '<button type="button" class="btn btn-secondary" data-pl="rv-week" data-week="' + esc(w.weekStart) + '" aria-label="Edit the review for the week of ' + esc(weekWords(w.weekStart)) + '">Edit</button></li>';
+    }).join("");
+    return '<h3 class="pl-sub">Earlier ' + (kind === "daily" ? "daily" : "weekly") + ' reviews <span class="sp-dim">(' + list.length + ')</span></h3><ul class="sp-rvlist">' + items + '</ul>' +
+      (list.length > SHOW_REVIEWS ? '<button type="button" class="ov-more" data-pl="rv-more" data-k="' + kind + '">' + (revUi[kind] ? "Show fewer" : "Show all " + list.length) + '</button>' : "");
+  }
+  // The same sheets for a day or a week that is not the one on screen (an earlier review you want to change).
+  function openDayReview(date) {
+    const A_ = A(), DP = window.JarvisCalPlanner, store_ = store();
+    if (!A_ || !DP || !store_) { notice("Planning isn't available right now.", ""); return; }
+    const v = D.view(store_.all("days"), date);
+    A_.openSheet({
+      title: "Review of " + dayShort(date), submit: "Save",
+      body: A_.fArea("reflection", "End-of-day reflection", v.reflection, { rows: 4, max: D.NOTE_MAX, placeholder: "What went well? What got in the way? What will you change tomorrow?" }) + A_.fArea("notes", "Notes for the day", v.notes, { rows: 3, max: D.NOTE_MAX }),
+      onSubmit: function (f) {
+        const a = DP.saveDay(date, { type: "reflection", text: f.reflection }, true);
+        if (!a.ok) return { ok: false, message: a.error };
+        const b = DP.saveDay(date, { type: "notes", text: f.notes }, true);
+        if (!b.ok) return { ok: false, message: b.error };
+        say("Review saved"); render();
+        return { ok: true };
+      }
+    });
+  }
+  function openWeekReview(ws) {
+    const A_ = A(), W = window.JarvisPlanWeekLogic, store_ = store();
+    if (!A_ || !W || !store_) { notice("Planning isn't available right now.", ""); return; }
+    const wk = W.weekOf(store_.all("weeks"), ws), r = W.readWeek(wk || { weekStart: ws });
+    A_.openSheet({
+      title: "Review of the week of " + weekWords(ws), submit: "Save review",
+      body: A_.fArea("wins", "What did you accomplish?", r.wins, { rows: 3, max: 2000 }) + A_.fArea("lessons", "What got in the way?", r.lessons, { rows: 3, max: 2000 }) +
+        A_.fArea("unfinished", "Which unfinished tasks matter most?", r.unfinished, { rows: 2, max: 2000 }) + A_.fArea("onPriorities", "Did your time go to your priorities?", r.onPriorities, { rows: 2, max: 2000 }) +
+        A_.fArea("nextFocus", "What will you change next week?", r.nextFocus, { rows: 3, max: 2000 }),
+      onSubmit: function (f) {
+        const x = W.setWeek(store_.all("weeks"), ws, { wins: f.wins, lessons: f.lessons, unfinished: f.unfinished, onPriorities: f.onPriorities, nextFocus: f.nextFocus, reviewedAt: Date.now() }, {});
+        if (!x.ok || !store_.replace("weeks", x.weeks)) return { ok: false, message: store_.error() || x.error };
+        say("Review saved"); render();
+        return { ok: true };
+      }
+    });
+  }
+
   /* ---------------- Daily Planner ---------------- */
 
   function weekGoalsFor(date) {
@@ -130,19 +193,14 @@
     return '<li class="pl-goal' + (g.done ? " is-done" : "") + '"><label class="pl-goal-main"><input type="checkbox" data-pl="wg-toggle" data-week="' + esc(wk.ws) + '" data-id="' + esc(g.id) + '"' + (g.done ? " checked" : "") + '><span class="pl-goal-t">' + esc(g.title) + '</span></label>' +
       (sid || parent ? '<span class="pl-goal-sub">' + esc((parent ? "Part of: " + parent : "") + (parent && sid ? " · " : "") + (sid ? "SMART goal: " + (wk.byId[sid] ? wk.byId[sid].name : "") : "")) + '</span>' : '') + '</li>';
   }
-  function focusCard(g) {
-    const P = cp(), date = g.date, wk = weekGoalsFor(date);
-    let body = '<h3 class="pl-sub">Top three ' + (date === today() ? "today" : "for this day") + '</h3>' + (P ? P.topPanelHtml(date) : "");
-    const open = wk.goals.filter(function (x) { return !x.done; }), done = wk.goals.filter(function (x) { return x.done; }), shown = open.concat(done).slice(0, 4), more = wk.goals.length - shown.length;
-    body += '<h3 class="pl-sub">Goals this week</h3>';
-    if (!wk.goals.length) body += '<p class="ov-meta">No weekly goals yet.</p><div class="ov-chips"><button type="button" class="ov-chip" data-pl="tab" data-tab="weekly">Plan the week</button></div>';
-    else body += '<ul class="pl-goals">' + shown.map(function (x) { return goalLineHtml(wk, x); }).join("") + '</ul>' + (more > 0 ? '<button type="button" class="ov-more" data-pl="tab" data-tab="weekly">+' + more + ' more in the Weekly Planner</button>' : "");
-    const S = store(), ms = S ? PX.monthGoals(S.all("nodes"), ym(date)) : [];
-    if (ms.length) body += '<p class="pl-month-line"><span class="pl-month-k">This month</span> ' + esc(ms.slice(0, 3).map(function (n) { return n.title; }).join(" · ")) + (ms.length > 3 ? " +" + (ms.length - 3) : "") + ' <button type="button" class="sp-link" data-pl="tab" data-tab="monthly">Monthly Planner</button></p>';
+  // 1 · Top three priorities
+  function topCard(g) {
+    const P = cp(), date = g.date;
+    let body = P ? P.topPanelHtml(date) : "";
     // Time worked in the focus timer that day, from its own log; nothing is shown when there was none.
     const F = window.JarvisFocus, tt = F && F.totals ? F.totals(date, date) : null;
     if (tt && tt.minutes > 0) body += '<p class="ov-meta pl-focus-note">Focused ' + (date === today() ? "today" : "that day") + ': ' + esc(hm(tt.minutes)) + ' in ' + tt.sessions + (tt.sessions === 1 ? ' session' : ' sessions') + '</p>';
-    return card("focus", "Today’s focus".replace("Today’s", date === today() ? "Today’s" : "The day’s"), body, { cls: "pl-focus" });
+    return card("top", "Top three priorities", body, { cls: "pl-focus" });
   }
   function scheduleCard(g) {
     const P = cp(), date = g.date, all = g.items;
@@ -153,14 +211,22 @@
     const rows = P.timelineHtml(date, tl);
     body += rows ? '<div class="cdp-timeline pl-timeline" role="group" aria-label="Schedule">' + rows + '</div>' : '<div class="cal-empty"><p>' + (date < g.c.today ? "Nothing was scheduled." : "Nothing scheduled yet.") + '</p></div>';
     body += '<div class="ov-chips"><button type="button" class="ov-chip" data-pl="add">+ Add to this day</button><button type="button" class="ov-chip" data-pl="calendar">See it in the Calendar</button></div>';
-    return card("schedule", "Schedule", body);
+    return card("schedule", "Daily schedule", body);
   }
-  function toScheduleCard(g) {
+  // 3 · Scheduled tasks: the day's tasks that have a time, then the ones still waiting for one (each with Schedule, and a way to place them all).
+  function tasksCard(g) {
     const P = cp(), date = g.date, S = store(), h = habits();
-    const list = h && S ? PX.tasksToSchedule(h.getTasks(), S.all("links"), date) : [];
-    let body = P.toSchedulePanelHtml(date) + P.goalStepsHtml(date);
-    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-cdp="add-task" data-date="' + date + '">+ Task</button><button type="button" class="ov-chip" data-cdp="add-habit" data-date="' + date + '">+ Habit</button></div>';
-    return card("toschedule", "Waiting for a time", body, { meta: list.length ? String(list.length) : "" });
+    const timed = g.items.filter(function (it) { return it.source === "task"; }).sort(function (a, b) { return (a.completed ? 1 : 0) - (b.completed ? 1 : 0) || (a.startMin || 0) - (b.startMin || 0); });
+    const open = timed.filter(function (it) { return !it.completed; }), done = timed.filter(function (it) { return it.completed; });
+    const waiting = h && S ? PX.tasksToSchedule(h.getTasks(), S.all("links"), date) : [];
+    let body = "";
+    if (timed.length) body += '<div class="pl-rows" role="group" aria-label="Scheduled tasks">' + open.map(rowHtml).join("") + '</div>' + (done.length ? '<details class="pl-done"><summary>Done (' + done.length + ')</summary><div class="pl-rows">' + done.map(rowHtml).join("") + '</div></details>' : "");
+    else body += '<p class="ov-meta">' + (date < g.c.today ? "No task had a time that day." : "No task has a time yet.") + '</p>';
+    body += '<h3 class="pl-sub">Waiting for a time' + (waiting.length ? ' <span class="sp-dim">(' + waiting.length + ')</span>' : "") + '</h3>';
+    body += waiting.length ? P.toSchedulePanelHtml(date) : '<p class="ov-meta">Nothing is waiting for a time.</p>';
+    body += P.goalStepsHtml(date);
+    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-cdp="add-task" data-date="' + date + '">+ Task</button>' + (waiting.length && date >= g.c.today ? '<button type="button" class="ov-chip" data-pl="auto-schedule" data-date="' + date + '">Schedule them for me</button>' : "") + '</div>';
+    return card("tasks", "Scheduled tasks", body, { meta: timed.length || waiting.length ? timed.length + " with a time" + (waiting.length ? " · " + waiting.length + " waiting" : "") : "" });
   }
   function habitRow(r, date) {
     const time = r.time ? '<span class="ov-rsub">' + esc(C.timeLabel(r.time)) + '</span>' : "";
@@ -169,21 +235,23 @@
     }
     return '<li class="po-h' + (r.done ? " is-done" : "") + '"><button type="button" class="po-tick' + (r.done ? " is-done" : "") + '" data-pl="habit" data-id="' + esc(r.id) + '" aria-pressed="' + (r.done ? "true" : "false") + '" aria-label="' + esc((r.done ? "Mark not done: " : "Mark done: ") + r.name) + '"' + (r.editable ? "" : " disabled") + '><span aria-hidden="true">' + (r.done ? "&#10003;" : "") + '</span></button><span class="po-h-name">' + esc(r.name) + time + '</span></li>';
   }
+  // 4 · Scheduled habits: the day's habits with a time (each at its time, one row for every time it is scheduled), then the ones with no time.
   function habitsCard(g) {
     const h = habits(); let d = null;
     try { d = h && h.getTodayDetail ? h.getTodayDetail(g.date) : null; } catch (e) { d = null; }
-    if (!d) return card("habits", "Habits", '<p class="ov-meta">Habits are not available right now.</p>');
+    if (!d) return card("habits", "Scheduled habits", '<p class="ov-meta">Habits are not available right now.</p>');
     const all = [].concat(d.groups.morning, d.groups.afternoon, d.groups.evening, d.groups.anytime).filter(function (r) { return !r.skipped; });
-    const untimed = all.filter(function (r) { return !r.time; }), timed = all.length - untimed.length;
+    const untimed = all.filter(function (r) { return !r.time; });
+    const timedItems = g.items.filter(function (it) { return it.source === "habit"; }).sort(function (a, b) { return (a.startMin || 0) - (b.startMin || 0); });
     const total = d.counts.total, done = d.counts.done, pct = total ? Math.round(100 * done / total) : 0;
     let body = "";
     if (total) body += '<div class="ov-bar" role="progressbar" aria-label="Habits done" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>';
-    if (timed) body += '<p class="ov-meta">' + timed + (timed === 1 ? " habit has" : " habits have") + ' a time and is in the schedule above.</p>';
-    if (untimed.length) body += '<ul class="po-hlist">' + untimed.map(function (r) { return habitRow(r, g.date); }).join("") + '</ul>';
-    if (d.flexible.length) body += '<h3 class="po-sub">This week</h3><ul class="po-hlist">' + d.flexible.map(function (r) { return '<li class="po-h"><span class="po-h-name">' + esc(r.name) + '</span><span class="po-count">' + (r.week ? r.week.done + " of " + r.week.target : "") + '</span></li>'; }).join("") + '</ul>';
+    if (timedItems.length) body += '<div class="pl-rows" role="group" aria-label="Habits with a time">' + timedItems.map(rowHtml).join("") + '</div>';
+    if (untimed.length) body += '<h3 class="pl-sub">No set time</h3><ul class="po-hlist">' + untimed.map(function (r) { return habitRow(r, g.date); }).join("") + '</ul>';
+    if (d.flexible.length) body += '<h3 class="pl-sub">A few days a week</h3><ul class="po-hlist">' + d.flexible.map(function (r) { return '<li class="po-h"><span class="po-h-name">' + esc(r.name) + '</span><span class="po-count">' + (r.week ? r.week.done + " of " + r.week.target : "") + '</span></li>'; }).join("") + '</ul>';
     if (!all.length && !d.flexible.length) body += '<p class="ov-meta">No habits are scheduled for this day.</p>';
-    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-pl="go-habits">Open Habits</button></div>';
-    return card("habits", "Habits", body, { meta: total ? done + " of " + total + " done" : "" });
+    body += '<div class="ov-chips"><button type="button" class="ov-chip" data-cdp="add-habit" data-date="' + g.date + '">+ Habit</button><button type="button" class="ov-chip" data-pl="go-habits">Open Habits</button></div>';
+    return card("habits", "Scheduled habits", body, { meta: total ? done + " of " + total + " done" : "" });
   }
   function headsCard(g) {
     let list = [];
@@ -202,7 +270,7 @@
   function itemsOfRange(a, b) { const calx = cal(); return calx ? calx.planItems(a, b) : []; }
   function reviewCard(g) {
     const P = cp();
-    return card("review", "Daily review", '<p class="ov-meta">Saved as you type.</p>' + P.reviewPanelHtml(g.date), { cls: "pl-review" });
+    return card("review", "Daily review", '<p class="ov-meta">Saved as you type.</p>' + P.reviewPanelHtml(g.date) + pastReviewsHtml("daily", g.date), { cls: "pl-review" });
   }
 
   tabViews.daily = {
@@ -216,7 +284,7 @@
       const g = { c: c, date: st.date, items: items };
       const ai = aiui();
       if (ai && ai.dayShown) ai.dayShown();
-      return (ai && ai.dayStripHtml ? ai.dayStripHtml(st.date) : "") + headsCard(g) + focusCard(g) + scheduleCard(g) + toScheduleCard(g) + habitsCard(g) + reviewCard(g);
+      return (ai && ai.dayStripHtml ? ai.dayStripHtml(st.date) : "") + headsCard(g) + topCard(g) + scheduleCard(g) + tasksCard(g) + habitsCard(g) + reviewCard(g);
     },
     after: function () {}
   };
@@ -404,6 +472,9 @@
       else if (act === "row-menu") rowMenu(key, el);
       else if (act === "calendar") { go("navBtnCalendar"); if (window.JarvisCalendar && window.JarvisCalendar.goTo) window.setTimeout(function () { window.JarvisCalendar.goTo(st.date || today(), "day"); }, 0); }
       else if (act === "go-habits") go("navBtnHabits", "habitsSubNavToday");
+      else if (act === "rv-day") openDayReview(el.getAttribute("data-date") || st.date || today());
+      else if (act === "rv-week") openWeekReview(el.getAttribute("data-week") || PX.mondayOf(today()));
+      else if (act === "rv-more") { const k = el.getAttribute("data-k"); revUi[k] = !revUi[k]; render(); }
       else if (act === "undo") { const bar = $("plUndo"), fn = bar && bar._fn; hideNote(); if (fn) fn(); }
       else if (act === "heads-go") {
         const kind = el.getAttribute("data-kind"), it = key ? itemByKey(key) : null;
@@ -513,6 +584,6 @@
     context: function () { return { tab: st.tab, date: st.date || today(), active: panelActive() }; },
     // what the Weekly and Monthly files use
     register: function (name, view) { tabViews[name] = view; },
-    util: { card: card, esc: esc, tickBtn: tickBtn, itemsOf: itemsOf, remember: remember, today: today, clock: clock, weekWords: weekWords, go: go, setTab: setTab, hm: hm, dayWord: dayWord, rowHtml: rowHtml, chipHtml: chipHtml, weekGoalsFor: weekGoalsFor, goalLineHtml: goalLineHtml, habitRow: habitRow }
+    util: { card: card, esc: esc, tickBtn: tickBtn, itemsOf: itemsOf, remember: remember, today: today, clock: clock, weekWords: weekWords, go: go, setTab: setTab, hm: hm, dayWord: dayWord, rowHtml: rowHtml, chipHtml: chipHtml, weekGoalsFor: weekGoalsFor, goalLineHtml: goalLineHtml, habitRow: habitRow, pastReviewsHtml: pastReviewsHtml, openWeekReview: openWeekReview }
   };
 })();
