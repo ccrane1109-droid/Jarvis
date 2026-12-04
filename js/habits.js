@@ -917,7 +917,7 @@
     const p = HP ? HP.plan(h) : null;
     if (!p) return "";
     const hr = Number(p.time.slice(0, 2));
-    return " &middot; Planner " + ((hr + 11) % 12 + 1) + ":" + p.time.slice(3) + (hr < 12 ? " AM" : " PM") + ", " + escText(HP.daysLabel(p.days));
+    return " &middot; Planned " + ((hr + 11) % 12 + 1) + ":" + p.time.slice(3) + (hr < 12 ? " AM" : " PM") + ", " + escText(HP.daysLabel(p.days));
   }
   function escText(s) { return window.JarvisCore.escapeHtml(s); }
 

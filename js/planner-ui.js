@@ -364,7 +364,7 @@
     rows.push({ key: "protected", label: "Sleep and protected times", sub: "Sleep, meals and family time JARVIS never schedules over" });
     rows.push({ key: "categories", label: "Time block categories", sub: "Kinds of work you set time aside for" });
     window.JarvisMenu.open({
-      title: "Planner", opener: opener, rows: rows,
+      title: "Planning", opener: opener, rows: rows,
       onPick: function (key) {
         const Q = window.JarvisPlanQuick, P = cp();
         if (key === "search") { if (Q) Q.openSearch({ opener: opener }); }

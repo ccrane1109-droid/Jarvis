@@ -398,7 +398,7 @@
         title: "Add", opener: opener,
         rows: [
           { key: "event", label: "Event", sub: "An appointment or meeting" },
-          { key: "plan", label: "Plan in the Planner", sub: "Tasks, habits and time blocks are built there" }
+          { key: "plan", label: "Plan in Planning", sub: "Tasks, habits and time blocks are built there" }
         ],
         onPick: function (key) { if (key === "event") host.openEvent({ date: date, time: opts.time }); else openPlanner(date); }
       });
