@@ -298,3 +298,25 @@ test("a weekly goal's own progress: steps done, or done / not done", () => {
   assert.equal(P.weekGoalPct({}), 0);
   assert.equal(P.weekGoalPct(null), 0);
 });
+
+test("nodeDeadlineItems: quarterly and monthly goal deadlines become one all-day Calendar item each", () => {
+  const nodes = [
+    { id: "q1", type: "priority", title: "Q4 2026: get to $8,500", due: "2026-12-31", smartGoalId: "g1" },
+    { id: "m1", type: "milestone", title: "December", due: "2026-12-31", smartGoalId: "g1", doneAt: "2026-12-30" },
+    { id: "q2", type: "priority", title: "Clean the garage", due: "2026-12-20" },
+    { id: "o1", type: "objective", title: "Grow", due: "2026-12-25" },
+    { id: "d1", type: "priority", title: "Dropped", due: "2026-12-22", status: "dropped" },
+    { id: "x1", type: "priority", title: "Deleted", due: "2026-12-22", deletedAt: 5 },
+    { id: "n1", type: "priority", title: "No date" },
+    { id: "late", type: "priority", title: "Next year", due: "2027-03-31" }
+  ];
+  const out = P.nodeDeadlineItems(nodes, "2026-12-01", "2026-12-31");
+  assert.deepEqual(out.map((i) => i.id).sort(), ["m1", "q1", "q2"], "only live quarterly/monthly goals with a date in range");
+  const q1 = out.find((i) => i.id === "q1"), m1 = out.find((i) => i.id === "m1"), q2 = out.find((i) => i.id === "q2");
+  assert.deepEqual([q1.source, q1.allDay, q1.readOnly, q1.date, q1.goalId, q1.title], ["goal", true, true, "2026-12-31", "g1", "Quarterly goal: Q4 2026: get to $8,500"]);
+  assert.equal(m1.title, "Monthly goal: December");
+  assert.equal(m1.completed, true, "a finished one shows as done");
+  assert.equal(q2.goalId, "", "an independent goal has no SMART goal to open");
+  assert.equal(new Set(out.map((i) => i.key)).size, out.length, "each has its own key, so none is drawn twice");
+  assert.deepEqual(P.nodeDeadlineItems(null, "2026-12-01", "2026-12-31"), []);
+});

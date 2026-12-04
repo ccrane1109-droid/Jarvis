@@ -431,19 +431,23 @@
 
   function aiSettings() { try { return window.JarvisAI && window.JarvisAI.settings ? window.JarvisAI.settings() : null; } catch (e) { return null; } }
   function planSettings() { const S = store(); try { return S && S.settings ? S.settings() : {}; } catch (e) { return {}; } }
-  // The proposal for one day: { date, placements, unplaced, tasks (by id) }. Reads the same schedule the Calendar shows, your planner hours,
-  // the protected times (sleep, meals...) and the break you set, and changes nothing.
-  function proposeDay(date) {
-    const E = window.JarvisEnergySchedule, h = habits(), S = store(), calx = cal();
-    if (!E || !h || !S || !calx) return null;
+  // Times for tasks on one day, hardest first, around everything planned, the protected times, the planner hours and the break you set. tasks:
+  // [{ id, text, energy, priority, order, locked, minutes }] -> { placements, unplaced } and changes nothing. Used for the tasks waiting for a time and for the
+  // tasks of a plan that has not been approved yet.
+  function scheduleFor(date, tasks) {
+    const E = window.JarvisEnergySchedule, calx = cal();
+    if (!E || !calx || !cp()) return { placements: [], unplaced: [] };
     const ps = planSettings(), win = cp().dayWindow(), c = clock();
-    const tasks = PX.tasksToSchedule(h.getTasks(), S.all("links"), date);
-    const minutesOf = {};
-    try { const PLG = window.JarvisPlanLogic; S.all("links").forEach(function (l) { if (l && l.estMin && !l.deletedAt) minutesOf[l.id] = Number(l.estMin); }); } catch (e) { /* no estimates */ }
     const ai = aiSettings(), prot = E.protectedOn(ai && ai.protected ? ai.protected : [], new Date(date + "T12:00:00Z").getUTCDay());
-    const busy = E.busyFromItems(calx.planItems(date, date), date);
-    const res = E.schedule({ date: date, tasks: tasks.map(function (t) { return { id: t.id, text: t.text, energy: t.energy, priority: t.priority, order: t.order, locked: t.locked, minutes: minutesOf[t.id] || 0 }; }),
-      window: win, busy: busy, protected: prot, breakMin: ps.breakMin, now: date === c.today ? c.nowMin : undefined });
+    return E.schedule({ date: date, tasks: tasks, window: win, busy: E.busyFromItems(calx.planItems(date, date), date), protected: prot, breakMin: ps.breakMin, now: date === c.today ? c.nowMin : undefined });
+  }
+  // The proposal for one day: { date, placements, unplaced, tasks (by id) }.
+  function proposeDay(date) {
+    const h = habits(), S = store();
+    if (!h || !S || !window.JarvisEnergySchedule) return null;
+    const tasks = PX.tasksToSchedule(h.getTasks(), S.all("links"), date), minutesOf = {};
+    try { S.all("links").forEach(function (l) { if (l && l.estMin && !l.deletedAt) minutesOf[l.id] = Number(l.estMin); }); } catch (e) { /* no estimates */ }
+    const res = scheduleFor(date, tasks.map(function (t) { return { id: t.id, text: t.text, energy: t.energy, priority: t.priority, order: t.order, locked: t.locked, minutes: minutesOf[t.id] || 0 }; }));
     const byId = {}; tasks.forEach(function (t) { byId[t.id] = t; });
     return { date: date, placements: res.placements, unplaced: res.unplaced, tasks: byId };
   }
@@ -652,6 +656,7 @@
     context: function () { return { tab: st.tab, date: st.date || today(), active: panelActive() }; },
     // what the Weekly and Monthly files use
     register: function (name, view) { tabViews[name] = view; },
+    scheduleFor: scheduleFor,
     util: { card: card, esc: esc, tickBtn: tickBtn, itemsOf: itemsOf, remember: remember, today: today, clock: clock, weekWords: weekWords, go: go, setTab: setTab, hm: hm, dayWord: dayWord, rowHtml: rowHtml, chipHtml: chipHtml, weekGoalsFor: weekGoalsFor, goalLineHtml: goalLineHtml, habitRow: habitRow, pastReviewsHtml: pastReviewsHtml, openWeekReview: openWeekReview }
   };
 })();

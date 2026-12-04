@@ -67,8 +67,14 @@
   // Goal deadlines and milestone dates. A milestone that has its own task is left out, because that task is already on the schedule.
   function goalItems(h, from, to) {
     const GLg = window.JarvisGoalsLogic, goals = h && h.getGoals ? h.getGoals() : [];
-    if (GLg && GLg.calendarItems && h) return GLg.calendarItems(goals, h.getTasks(), from, to);
-    return SL ? SL.goalItems(goals, from, to) : [];
+    const own = GLg && GLg.calendarItems && h ? GLg.calendarItems(goals, h.getTasks(), from, to) : (SL ? SL.goalItems(goals, from, to) : []);
+    return own.concat(nodeDeadlines(from, to));
+  }
+  // Deadlines of quarterly and monthly goals (the plan items), so the Calendar, Planning and Home all see them.
+  function nodeDeadlines(from, to) {
+    const P = window.JarvisPlanStore, PX = window.JarvisPlannerLogic;
+    if (!P || !PX || !PX.nodeDeadlineItems) return [];
+    try { P.init(); return PX.nodeDeadlineItems(P.all("nodes"), from, to); } catch (e) { return []; }
   }
   // A Meal Prep session is ONE event; the task that carries its mealPrepId is not drawn as a second copy while that event is live.
   function visibleTasks(h) {

@@ -264,7 +264,26 @@
     return { daily: daily, weekly: weekly };
   }
 
+  /* ---------------- deadlines on the Calendar ---------------- */
+
+  // The deadlines of quarterly and monthly goals as all-day Calendar items, the same shape as a goal's own deadline (source "goal"), so one calendar
+  // list holds goal dates, milestones, tasks, habits and these, each once. A goal that serves a SMART goal opens that goal; an independent one opens Planning.
+  // nodes: the plan items; from..to: dates. A dropped, deleted or dateless one is left out.
+  function nodeDeadlineItems(nodes, from, to) {
+    const out = [];
+    list(nodes).forEach(function (n) {
+      if (!isObj(n) || n.deletedAt || n.status === "dropped" || (n.type !== "priority" && n.type !== "milestone")) return;
+      if (!isDate(n.due) || n.due < from || n.due > to || !n.title) return;
+      const label = n.type === "priority" ? "Quarterly goal" : "Monthly goal", done = !!n.doneAt || n.status === "done";
+      out.push({ key: "node:" + n.id, id: n.id, occDate: n.due, source: "goal", title: label + ": " + n.title, description: "", kind: "milestone", category: "personal", priority: "medium", recurring: false, linked: null, status: "", reminders: [],
+        completed: done, point: true, tz: "", allDay: true, date: n.due, endDate: n.due, time: "", endTime: "", startMin: null, endMin: null, startMs: null, endMs: null, readOnly: true, conflict: false,
+        goalId: typeof n.smartGoalId === "string" ? n.smartGoalId : "", milestoneId: "", goalName: label, nodeId: n.id, nodeType: n.type });
+    });
+    return out;
+  }
+
   return {
+    nodeDeadlineItems: nodeDeadlineItems,
     GOALS_SECTIONS: GOALS_SECTIONS, PLANNER_TABS: PLANNER_TABS,
     isDate: isDate, addDays: addDays, mondayOf: mondayOf, monthOf: monthOf, addMonths: addMonths, weekday: weekday,
     isSmartGoal: isSmartGoal, horizonLabel: horizonLabel, spanYears: spanYears, smartGoals: smartGoals, smartIdSet: smartIdSet,

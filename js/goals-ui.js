@@ -147,8 +147,18 @@
     } catch (e) { return null; }
   }
   function lockMark(x) { return x && x.locked ? ' <span class="gd-lock" title="Locked: JARVIS will not change it">Locked</span>' : ""; }
+  function GPl() { return window.JarvisGoalPlan || null; }
+  // Edit, Lock and Remove for one item of the plan. kind: node | week | task. A locked item is never changed by "Adjust plan".
+  function toolsHtml(kind, x, weekStart) {
+    const id = esc(x.id), w = weekStart ? ' data-week="' + esc(weekStart) + '"' : "", name = esc(x.title || x.text || "");
+    return '<span class="gd-tn-tools">' +
+      (kind === "task" ? "" : '<button type="button" class="gd-link" data-gd="' + kind + '-edit" data-id="' + id + '"' + w + ' aria-label="Edit: ' + name + '">Edit</button>') +
+      '<button type="button" class="gd-link" data-gd="' + kind + '-lock" data-id="' + id + '"' + w + ' aria-pressed="' + !!x.locked + '" aria-label="' + (x.locked ? "Unlock: " : "Lock: ") + name + '">' + (x.locked ? "Unlock" : "Lock") + '</button>' +
+      '<button type="button" class="gd-link" data-gd="' + kind + '-del" data-id="' + id + '"' + w + ' aria-label="Remove: ' + name + '">Remove</button></span>';
+  }
+  function madeMark(x) { const a = x && x.ai; return a && a.src === "rules" ? ' <span class="gd-made" title="Made by the JARVIS planner from the goal">planner</span>' : a ? ' <span class="gd-made" title="Made by JARVIS AI">AI</span>' : ""; }
   function weekNodeHtml(w) {
-    return '<li class="gd-tn gd-tn-w"><span class="gd-tn-t">' + esc(w.goal.title) + lockMark(w.goal) + '</span> <span class="gd-tn-k">Week of ' + esc(fmtDate(w.weekStart)) + '</span> ' + pctChip(w.pct) + '</li>';
+    return '<li class="gd-tn gd-tn-w"><span class="gd-tn-t">' + esc(w.goal.title) + madeMark(w.goal) + lockMark(w.goal) + '</span> <span class="gd-tn-k">Week of ' + esc(fmtDate(w.weekStart)) + '</span> ' + pctChip(w.pct) + toolsHtml("week", w.goal, w.weekStart) + '</li>';
   }
   function weeksHtml(list, cap) {
     if (!list.length) return "";
@@ -156,7 +166,7 @@
     return '<ul class="gd-tl">' + shown.map(weekNodeHtml).join("") + (list.length > shown.length ? '<li class="gd-tn gd-tn-more">+ ' + (list.length - shown.length) + ' more weekly goals</li>' : "") + '</ul>';
   }
   function monthNodeHtml(x) {
-    return '<li class="gd-tn gd-tn-m"><span class="gd-tn-k">Monthly goal</span> <span class="gd-tn-t">' + esc(x.node.title) + lockMark(x.node) + '</span> ' + pctChip(x.pct) + weeksHtml(x.weekly, 3) + '</li>';
+    return '<li class="gd-tn gd-tn-m"><span class="gd-tn-k">Monthly goal</span> <span class="gd-tn-t">' + esc(x.node.title) + (x.node.due ? ' <span class="gd-tn-d">by ' + esc(fmtDate(x.node.due)) + '</span>' : "") + madeMark(x.node) + lockMark(x.node) + '</span> ' + pctChip(x.pct) + toolsHtml("node", x.node) + weeksHtml(x.weekly, 3) + '</li>';
   }
   function treeHtml(g) {
     const t = treeData(g);
@@ -165,7 +175,7 @@
     let h = '<h3 class="gd-h4">Plan under this goal</h3><p class="gd-fig"><span>' + [c.quarterly + (c.quarterly === 1 ? " quarterly goal" : " quarterly goals"), c.monthly + (c.monthly === 1 ? " monthly goal" : " monthly goals"), c.weekly + (c.weekly === 1 ? " weekly goal" : " weekly goals"), c.tasks + (c.tasks === 1 ? " task" : " tasks")].join(" · ") + '</span>' +
       (t.pct === null ? "" : '<span class="gd-fig-dim">Quarterly goals are ' + t.pct + '% done on average</span>') + '</p><ul class="gd-tl gd-tree">';
     t.quarterly.forEach(function (q) {
-      h += '<li class="gd-tn gd-tn-q"><span class="gd-tn-k">' + esc("Q" + q.node.quarter + " " + q.node.year) + '</span> <span class="gd-tn-t">' + esc(q.node.title) + lockMark(q.node) + '</span> ' + pctChip(q.pct);
+      h += '<li class="gd-tn gd-tn-q"><span class="gd-tn-k">' + esc("Q" + q.node.quarter + " " + q.node.year) + '</span> <span class="gd-tn-t">' + esc(q.node.title) + (q.node.due ? ' <span class="gd-tn-d">by ' + esc(fmtDate(q.node.due)) + '</span>' : "") + madeMark(q.node) + lockMark(q.node) + '</span> ' + pctChip(q.pct) + toolsHtml("node", q.node);
       if (q.monthly.length || q.weekly.length) h += '<ul class="gd-tl">' + q.monthly.map(monthNodeHtml).join("") + (q.weekly.length ? q.weekly.slice(0, 3).map(weekNodeHtml).join("") : "") + '</ul>';
       h += '</li>';
     });
@@ -182,6 +192,19 @@
     return '<p class="gd-plan-line"><span class="gd-plan-k">Plan</span> ' + esc([c.quarterly + " quarterly", c.monthly + " monthly", c.weekly + " weekly"].join(" · ")) + (t.pct === null ? "" : ' · ' + t.pct + '% of the quarterly goals done') + '</p>';
   }
 
+  // The plan line of a card: nothing, or "Plan it for me", or how the plan is going with "Adjust plan".
+  function planNoteHtml(g) {
+    const P = GPl(); if (!P || g.completed) return "";
+    const n = P.noteFor(g.id);
+    if (!n) return "";
+    return '<p class="gd-plan-note is-' + esc(n.state) + '" role="status"><span>' + esc(n.text) + '</span> <button type="button" class="gd-link" data-gd="plan-adjust" data-id="' + esc(g.id) + '">Adjust plan</button> <button type="button" class="gd-link" data-gd="plan-dismiss" data-id="' + esc(g.id) + '">Not now</button></p>';
+  }
+  function planButtonsHtml(g) {
+    const P = GPl(); if (!P || g.completed) return "";
+    const has = P.hasPlan(g.id), id = esc(g.id);
+    return has ? '<button type="button" class="btn btn-secondary" data-gd="plan-adjust" data-id="' + id + '">Adjust plan</button>'
+      : '<button type="button" class="btn btn-secondary" data-gd="plan" data-id="' + id + '">Plan it for me</button>';
+  }
   function moreHtml(g, p) {
     const sup = supports(g.id), loose = looseTasks(g);
     let h = '<div class="gd-more" id="gdMore_' + esc(g.id) + '">';
@@ -190,9 +213,9 @@
     h += '<h3 class="gd-h4">Milestones</h3>' + msListHtml(g, p);
     h += '<h3 class="gd-h4">Tasks</h3>';
     h += loose.length ? '<ul class="gd-tasks">' + loose.slice(0, 6).map(function (t) {
-      return '<li class="gd-task' + (t.completed ? " is-done" : "") + '"><button type="button" class="cal-tick' + (t.completed ? " done" : "") + '" data-gd="task-tick" data-task="' + esc(t.id) + '" aria-pressed="' + !!t.completed + '" aria-label="' + (t.completed ? "Done: " : "Mark done: ") + esc(t.text) + '">' + (t.completed ? "&#10003;" : "") + '</button><span class="gd-task-t">' + esc(t.text) + '</span><span class="gd-task-d">' + esc(fmtDate(t.date)) + '</span></li>';
+      return '<li class="gd-task' + (t.completed ? " is-done" : "") + '"><button type="button" class="cal-tick' + (t.completed ? " done" : "") + '" data-gd="task-tick" data-task="' + esc(t.id) + '" aria-pressed="' + !!t.completed + '" aria-label="' + (t.completed ? "Done: " : "Mark done: ") + esc(t.text) + '">' + (t.completed ? "&#10003;" : "") + '</button><span class="gd-task-t">' + esc(t.text) + (t.energy ? ' <span class="gd-made">' + esc(({ deep: "Deep", moderate: "Moderate", light: "Light" })[t.energy] || "") + '</span>' : "") + madeMark(t) + lockMark(t) + '</span><span class="gd-task-d">' + esc(fmtDate(t.date)) + (t.time ? " " + esc(t.time) : "") + '</span>' + toolsHtml("task", t) + '</li>';
     }).join("") + '</ul>' : '<p class="gd-none">No tasks yet.</p>';
-    h += '<div class="gd-more-actions"><button type="button" class="btn btn-secondary" data-gd="task-new" data-id="' + esc(g.id) + '">+ Add a task</button><button type="button" class="btn btn-secondary" data-gd="link" data-id="' + esc(g.id) + '">' + (sup.length ? "Change plan link" : "Link to a plan item") + '</button></div>';
+    h += '<div class="gd-more-actions">' + (GPl() && GPl().hasPlan(g.id) ? '<button type="button" class="btn btn-secondary" data-gd="plan-again" data-id="' + esc(g.id) + '">Plan it again</button>' : "") + (aiOn() && GPl() ? '<button type="button" class="btn btn-secondary" data-gd="plan-ai" data-id="' + esc(g.id) + '">Plan with AI</button>' : "") + '<button type="button" class="btn btn-secondary" data-gd="task-new" data-id="' + esc(g.id) + '">+ Add a task</button><button type="button" class="btn btn-secondary" data-gd="link" data-id="' + esc(g.id) + '">' + (sup.length ? "Change plan link" : "Link to a plan item") + '</button></div>';
     return h + '</div>';
   }
   function cardHtml(g, steps) {
@@ -208,7 +231,8 @@
     if (!g.completed && (nx || p.mode === "milestones")) h += nx ? '<p class="gd-next"><span class="gd-next-l">Next</span> ' + esc(nx.title) + (nx.due ? ' <span class="gd-next-d' + (nx.overdue ? " is-overdue" : "") + '">· ' + esc(fmtDate(nx.due)) + '</span>' : "") + '</p>' : '<p class="gd-next gd-next-none">' + (p.mode === "milestones" && !p.total ? "Add a milestone to see what is next." : "No next step yet.") + '</p>';
     if (sup.length) h += '<p class="gd-supports">Supports: ' + esc(sup[0].chain) + (sup.length > 1 ? ' +' + (sup.length - 1) : "") + '</p>';
     h += treeLine(g);
-    h += '<div class="gd-actions"><button type="button" class="btn btn-secondary" data-gd="edit" data-id="' + id + '">Edit</button><button type="button" class="btn ' + (p.reached && !g.completed ? "btn-primary" : "btn-secondary") + '" data-gd="complete" data-id="' + id + '">' + (g.completed ? "Reopen" : "Complete") + '</button></div>';
+    h += planNoteHtml(g);
+    h += '<div class="gd-actions"><button type="button" class="btn btn-secondary" data-gd="edit" data-id="' + id + '">Edit</button>' + planButtonsHtml(g) + '<button type="button" class="btn ' + (p.reached && !g.completed ? "btn-primary" : "btn-secondary") + '" data-gd="complete" data-id="' + id + '">' + (g.completed ? "Reopen" : "Complete") + '</button></div>';
     if (open) h += moreHtml(g, p);
     return h + '</article>';
   }
@@ -274,11 +298,11 @@
     const r = GL.setCurrent(goals(), id, inp.value, ctx());
     if (!r.ok) { notice(r.error || "That isn't a number.", ""); refocus('[data-gd-upd="' + id + '"]'); return; }
     if (!save(r.goals)) return;
-    ui.updating = ""; render(); say("Progress updated to " + GL.progress(r.goal, tasks()).pct + " percent.");
+    ui.updating = ""; render(); say("Progress updated to " + GL.progress(r.goal, tasks()).pct + " percent."); if (GPl()) GPl().afterProgress(id);
   }
   function stepGoal(id, d) {
     const r = GL.stepManual(goals(), id, d, ctx());
-    if (r.ok && save(r.goals)) { render(); say(GL.progress(r.goal, tasks()).pct + " percent."); }
+    if (r.ok && save(r.goals)) { render(); say(GL.progress(r.goal, tasks()).pct + " percent."); if (GPl()) GPl().afterProgress(id); }
   }
   // Ticks a milestone. With a task, the task is what changes (so the Calendar, the To-Do list and the milestone all agree).
   // Ticks or unticks a milestone, and its task when it has one. Says nothing on screen: whoever asked (this screen or the Calendar) tells the person.
@@ -391,6 +415,7 @@
       '<div class="form-row two-col"><div>' + a.fSelect("category", "Category", CAT_OPTS, catVal) + '</div><div>' + dateField(a, "targetDate", "Target date", g ? g.targetDate : "") + '</div></div>' +
       '<div data-for="other">' + a.fText("categoryOther", "Your category", catOther, { max: 40 }) + '</div>' +
       a.fSelect("priority", "Priority", PRI_OPTS, g ? GL.priorityOf(g) : "medium") +
+      (!g && GPl() ? '<label class="pw-check gd-autoplan"><input type="checkbox" name="autoPlan" checked> <span>Plan this goal for me</span></label><p class="field-hint">With a target date, JARVIS works out quarterly goals, monthly goals, weekly goals, daily tasks, a habit and a deadline for each. You review it first: edit, lock or remove anything, then approve. No AI is needed.</p>' : "") +
       a.fSelect("trackMode", "How will you track progress?", MODE_OPTS, mode, { hint: "Milestones count the ones you finish. A number tracks something you can measure. Manual is a percentage you set." }) +
       '<div data-for="numeric"><div class="form-row two-col"><div>' + a.fText("startValue", "Starting value", g && g.startValue ? g.startValue : "", { mode: "decimal", placeholder: "0" }) + '</div><div>' + a.fText("targetValue", "Target value", g && g.hasNumericTarget ? g.targetValue : "", { mode: "decimal", placeholder: "e.g. 5000" }) + '</div></div>' +
         '<div class="form-row two-col"><div>' + a.fText("currentValue", "Where you are now", g && g.hasNumericTarget ? g.currentValue : "", { mode: "decimal", placeholder: "same as start" }) + '</div><div>' + a.fText("unit", "Unit (optional)", g ? g.unit : "", { max: 20, placeholder: "e.g. $, books, hours" }) + '</div></div></div>' +
@@ -439,6 +464,10 @@
         if (!g) { ui.open[r.goal.id] = false; if (ui.filter !== "all" && GL.categoryKey(r.goal.category) !== ui.filter) ui.filter = "all"; }
         render();
         notice(g ? "Saved “" + r.goal.name + "”." : "Created “" + r.goal.name + "”.", "Undo", function () { if (save(prev)) { render(); say("Undone."); } });
+        if (!g && v.autoPlan && GPl()) {
+          if (!GL.isDate(r.goal.targetDate)) { say("Added. Give it a target date and JARVIS can plan it."); }
+          else window.setTimeout(function () { GPl().plan(r.goal.id, { auto: true }); }, 350);       // the plan opens for review once this form has closed
+        } else if (g && GPl()) GPl().afterProgress(r.goal.id);
         return { ok: true };
       },
       onClose: function () { /* focus returns to the opener */ }
@@ -606,6 +635,64 @@
     else if (act === "step-tick") tickStep(el.getAttribute("data-key"));
     else if (act === "step-today") addToToday(el.getAttribute("data-key"));
     else if (act === "step-goal") openCard(id);
+    else if (act === "plan") { const P = GPl(); if (P) P.plan(id, {}); }
+    else if (act === "plan-again") { const P = GPl(); if (P) P.plan(id, {}); }
+    else if (act === "plan-adjust") { const P = GPl(); if (P) P.adjust(id); }
+    else if (act === "plan-dismiss") { const P = GPl(); if (P) { P.dismissNote(id); render(); say("Okay. I won't mention it again unless your progress changes."); } }
+    else if (act === "plan-ai") { const u = window.JarvisAIUI; const g = goalById(id); if (u && u.planGoal && g) u.planGoal(g); }
+    else if (act === "node-edit") { const a = A(); if (a && a.openNodeSheet) a.openNodeSheet({ id: id }); }
+    else if (act === "node-lock") lockNode(id);
+    else if (act === "node-del") { const a = A(); if (a && a.deleteNode) a.deleteNode(id); }
+    else if (act === "week-edit") { const a = A(); if (a && a.openWeekGoalSheet) a.openWeekGoalSheet({ weekStart: el.getAttribute("data-week"), id: id }); }
+    else if (act === "week-lock") lockWeekGoal(el.getAttribute("data-week"), id);
+    else if (act === "week-del") removeWeekGoalHere(el.getAttribute("data-week"), id);
+    else if (act === "task-lock") lockTask(id);
+    else if (act === "task-del") removeTask(id);
+  }
+
+  /* ---------------- the plan under a goal: lock, remove ---------------- */
+
+  function afterPlanEdit() { const a = A(); if (a && a.bump) a.bump(); render(); }
+  function lockNode(id) {
+    const S = window.JarvisPlanStore, PL = window.JarvisPlanLogic; if (!S || !PL) return;
+    S.init();
+    const before = S.all("nodes"), n = before.filter(function (x) { return x.id === id; })[0]; if (!n) return;
+    const r = PL.editNode(before, id, { locked: !n.locked }, { now: Date.now() });
+    if (!r.ok || !S.replace("nodes", r.nodes)) { failed(); return; }
+    afterPlanEdit();
+    say((r.node.locked ? "Locked " : "Unlocked ") + n.title + ".");
+    refocus('[data-gd="node-lock"][data-id="' + id + '"]');
+  }
+  function lockWeekGoal(weekStart, id) {
+    const S = window.JarvisPlanStore, AA = window.JarvisAiApply; if (!S || !AA) return;
+    S.init();
+    const before = S.all("weeks"), g = ((before.filter(function (w) { return w.weekStart === weekStart; })[0] || {}).goals || []).filter(function (x) { return x.id === id; })[0]; if (!g) return;
+    const r = AA.editWeekGoal(before, weekStart, id, { locked: !g.locked }, { now: Date.now() });
+    if (!r.ok || !S.replace("weeks", r.weeks)) { failed(); return; }
+    afterPlanEdit();
+    say((g.locked ? "Unlocked " : "Locked ") + g.title + ".");
+    refocus('[data-gd="week-lock"][data-id="' + id + '"]');
+  }
+  function removeWeekGoalHere(weekStart, id) {
+    const S = window.JarvisPlanStore, AA = window.JarvisAiApply; if (!S || !AA) return;
+    S.init();
+    const before = S.all("weeks"), g = ((before.filter(function (w) { return w.weekStart === weekStart; })[0] || {}).goals || []).filter(function (x) { return x.id === id; })[0]; if (!g) return;
+    const r = AA.removeWeekGoal(before, weekStart, id, { now: Date.now() });
+    if (!r.ok || !S.replace("weeks", r.weeks)) { failed(); return; }
+    afterPlanEdit();
+    notice("Removed “" + g.title + "”.", "Undo", function () { if (S.replace("weeks", before)) { afterPlanEdit(); say("Restored."); } else failed(); });
+  }
+  function lockTask(id) {
+    const tl = tasks(), t = tl.filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    saveTasks(tl.map(function (x) { if (x.id !== id) return x; const n = Object.assign({}, x); if (x.locked) delete n.locked; else n.locked = true; return n; }));
+    render(); say((t.locked ? "Unlocked " : "Locked ") + t.text + ".");
+    refocus('[data-gd="task-lock"][data-id="' + id + '"]');
+  }
+  function removeTask(id) {
+    const tl = tasks(), t = tl.filter(function (x) { return x.id === id; })[0]; if (!t) return;
+    saveTasks(tl.filter(function (x) { return x.id !== id; }));
+    render();
+    notice("Removed “" + t.text + "”.", "Undo", function () { saveTasks(tl); render(); say("Restored."); });
   }
   function onKeydown(e) {
     const t = e.target;

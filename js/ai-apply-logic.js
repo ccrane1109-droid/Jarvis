@@ -89,12 +89,14 @@
       return n.type === op.nodeType && norm(n.title) === norm(op.title) && (n.parentId || "") === (parentId || "") && (op.nodeType === "objective" ? n.year === op.year : op.nodeType === "priority" ? n.year === op.year && n.quarter === op.quarter : n.month === op.month);
     })[0] || null;
   }
-  function dupTask(st, op, goalId) {
-    const key = norm(op.text);
+  // fresh: ids of the tasks this same plan has already made. A plan may repeat a task on later days ("Check where you are" every week), so those only count as
+  // duplicates on the same day; the two-week rule is for tasks that were there before the plan.
+  function dupTask(st, op, goalId, fresh) {
+    const key = norm(op.text), made = Array.isArray(fresh) ? fresh : [];
     return liveTasks(st).filter(function (t) {
       if (t.completed || norm(t.text) !== key) return false;
       if (t.date === op.date) return true;
-      return !!goalId && t.goalId === goalId && Math.abs(dayNo(t.date || op.date) - dayNo(op.date)) <= 14;
+      return !!goalId && t.goalId === goalId && made.indexOf(t.id) === -1 && Math.abs(dayNo(t.date || op.date) - dayNo(op.date)) <= 14;
     })[0] || null;
   }
   function dupWeekGoal(st, op) {
@@ -350,7 +352,7 @@
           if (op.goal && !goalId) return skip(index, "Its goal wasn't added");
           const pref = op.parent || "", pkind = pref ? f.kindOf(pref) : "";
           if (pref && !pkind) return skip(index, "Its parent wasn't added");
-          { const d = dupTask(st, op, goalId); if (d) { made[op.ref] = { kind: "task", id: d.id, label: d.text }; return skip(index, "You already have this task"); } }
+          { const d = dupTask(st, op, goalId, result.created.tasks); if (d) { made[op.ref] = { kind: "task", id: d.id, label: d.text }; return skip(index, "You already have this task"); } }
           const id = c.makeId("task");
           const t = { id: id, text: op.text, priority: op.priority || "medium", time: op.time || "", category: op.category || "", goalId: goalId || null, date: op.date, completed: false, order: nextOrderFor(st.tasks, op.date), createdAt: c.now, ai: mark(c, op) };
           if (op.time) t.kind = "scheduled";

@@ -19,7 +19,7 @@
   function esc(s) { return core().escapeHtml(s); }
   function ai() { return window.JarvisAI; }
 
-  const TITLES = { smart_goal: "Your SMART goal", breakdown: "Plan for your goal", monthly: "Monthly plan", weekly: "Weekly plan", daily: "Plan for the day", reschedule: "Missed tasks", review: "What your review shows", progress: "How your goals are going", assistant: "Suggested changes" };
+  const TITLES = { smart_goal: "Your SMART goal", breakdown: "Plan for your goal", replan: "Adjust your plan", monthly: "Monthly plan", weekly: "Weekly plan", daily: "Plan for the day", reschedule: "Missed tasks", review: "What your review shows", progress: "How your goals are going", assistant: "Suggested changes" };
   const ASSESS_LABEL = { on_track: "On track", at_risk: "At risk", behind: "Behind", not_enough_data: "Not enough data" };
   const INSIGHT_LABEL = { win: "Went well", challenge: "Was hard", pattern: "Pattern", suggestion: "Suggestion" };
 
@@ -49,16 +49,39 @@
     return h;
   }
 
+  const ENERGY_OPTS = [["", "Not set (treated as moderate)"], ["deep", "Deep work: high concentration"], ["moderate", "Moderate work: medium concentration"], ["light", "Light work: low concentration"]];
+  function energySelect(value) {
+    return '<label class="ai-f"><span>How much concentration</span><select name="energy">' + ENERGY_OPTS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (value || "") ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select></label>';
+  }
   function editFormHtml(op, i) {
     const f = function (name, label, type, value, extra) { return '<label class="ai-f"><span>' + label + '</span><input type="' + type + '" name="' + name + '" value="' + esc(value === undefined ? "" : value) + '" ' + (extra || "") + '></label>'; };
     let h = '<div class="ai-edit" data-edit="' + i + '">';
     if (op.op === "goal.create") h += f("name", "Goal", "text", op.name, 'maxlength="80"') + f("due", "Target date", "date", op.due);
     else if (op.op === "node.create") h += f("title", "Title", "text", op.title, 'maxlength="140"') + (op.due !== undefined || op.nodeType ? f("due", "Deadline (optional)", "date", op.due) : "");
     else if (op.op === "weekgoal.create") h += f("title", "Weekly goal", "text", op.title, 'maxlength="140"');
-    else if (op.op === "task.create" || op.op === "task.update") h += (op.op === "task.create" ? f("text", "Task", "text", op.text, 'maxlength="140"') : "") + f("date", "Day", "date", op.date) + f("time", "Start time (optional)", "time", op.time) + f("durationMin", "Minutes (optional)", "number", op.durationMin, 'min="5" max="480" step="5" inputmode="numeric"');
+    else if (op.op === "task.create" || op.op === "task.update") h += (op.op === "task.create" ? f("text", "Task", "text", op.text, 'maxlength="140"') : "") + f("date", "Day", "date", op.date) + f("time", "Start time (optional)", "time", op.time) + f("durationMin", "Minutes (optional)", "number", op.durationMin, 'min="5" max="480" step="5" inputmode="numeric"') + energySelect(op.energy);
     else if (op.op === "habit.create") h += f("name", "Habit", "text", op.name, 'maxlength="60"') + f("time", "Time (optional)", "time", op.time);
     h += '<p class="ai-err" data-edit-err role="alert"></p><div class="ai-row"><button type="button" class="btn btn-primary" data-sheet-act="edit-save" data-i="' + i + '">Save change</button><button type="button" class="btn btn-secondary" data-sheet-act="edit-cancel">Cancel</button></div></div>';
     return h;
+  }
+  // What you can lock: the plan items, weekly goals, tasks and habits JARVIS proposes. Locked means: a later adjustment never changes or removes it.
+  function canLock(op) { return ["node.create", "weekgoal.create", "task.create", "habit.create"].indexOf(op.op) !== -1; }
+  function madeByRules() { return !!(cur && cur.run && cur.run.source === "rules"); }
+  // The ref of an op and of everything that sits under it (its children name it as their parent).
+  function withDescendants(index) {
+    const out = {}, start = cur.ops[index];
+    if (!start) return out;
+    out[index] = true;
+    let grew = true;
+    while (grew) {
+      grew = false;
+      cur.ops.forEach(function (o, i) {
+        if (out[i] || !o.parent) return;
+        const hit = Object.keys(out).some(function (k) { const p = cur.ops[k]; return p && p.ref && p.ref === o.parent; });
+        if (hit) { out[i] = true; grew = true; }
+      });
+    }
+    return out;
   }
   function canEdit(op) { return ["goal.create", "node.create", "weekgoal.create", "task.create", "task.update", "habit.create"].indexOf(op.op) !== -1; }
 
@@ -71,9 +94,12 @@
         '<span class="ai-op-text"><span class="ai-op-kind">' + esc(r.kind) + '</span> <span class="ai-op-title">' + esc(r.title) + '</span></span></label>' +
         '<div class="ai-op-sub">' + (r.detail ? '<span>' + esc(r.detail) + '</span>' : "") + (r.parent ? '<span class="ai-op-parent">Part of: ' + esc(r.parent) + '</span>' : "") +
         (r.why ? '<span class="ai-dim">' + esc(r.why) + '</span>' : "") +
+        (op.locked && r.status !== "locked" ? '<span class="ai-badge">🔒 Locked by you</span>' : "") +
         (r.status === "duplicate" ? '<span class="ai-badge">Already have it</span>' : "") + (r.status === "missing" ? '<span class="ai-badge">No longer there</span>' : "") + (r.status === "locked" ? '<span class="ai-badge">🔒 Locked</span>' : "") +
         (r.warning ? '<span class="ai-warn">' + esc(r.warning) + '</span>' : "") + '</div>' +
-        (canEdit(op) && !off ? '<button type="button" class="ai-link" data-sheet-act="edit" data-i="' + r.index + '">Edit</button>' : "") +
+        '<span class="ai-op-tools">' + (canEdit(op) && !off ? '<button type="button" class="ai-link" data-sheet-act="edit" data-i="' + r.index + '">Edit</button>' : "") +
+        (canLock(op) && !off && madeByRules() ? '<button type="button" class="ai-link" data-sheet-act="lock" data-i="' + r.index + '" aria-pressed="' + !!op.locked + '" aria-label="' + esc((op.locked ? "Unlock: " : "Lock: ") + r.title) + '">' + (op.locked ? "Unlock" : "Lock") + '</button>' : "") +
+        (madeByRules() && !off ? '<button type="button" class="ai-link" data-sheet-act="remove" data-i="' + r.index + '" aria-label="' + esc("Remove from this plan: " + r.title) + '">Remove</button>' : "") + '</span>' +
         (cur.editing === r.index ? editFormHtml(op, r.index) : "") + '</li>';
     }).join("") + '</ul>';
   }
@@ -84,6 +110,7 @@
     if (cur.done) return doneHtml();
     let h = '<p class="ai-sum">' + esc(r.summary) + '</p>';
     if (run.fallback) h += '<p class="ai-dim">A backup model prepared this one.</p>';
+    if (madeByRules()) h += '<p class="ai-dim ai-rules-note">JARVIS worked this out from your goal, its date and its numbers. No AI was used. Edit, lock or remove anything, then approve. Nothing exists until you do.</p>';
     if (r.notes && r.notes.length) h += '<ul class="ai-notes">' + r.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ul>';
     h += extrasHtml(r);
     if (r.dropped && r.dropped.length) h += '<p class="ai-dim">' + r.dropped.length + ' suggested change' + (r.dropped.length === 1 ? " was" : "s were") + ' left out because ' + (r.dropped.length === 1 ? "it didn't" : "they didn't") + ' pass JARVIS\'s checks.</p>';
@@ -91,7 +118,7 @@
     h += rowsHtml();
     h += '<p class="ai-err" data-ai-err role="alert"></p>';
     h += '<div class="ai-actions">' + (cur.rows.length ? '<button type="button" class="btn btn-primary" data-sheet-act="apply"' + (pickedCount() ? "" : " disabled") + '>' + (run.kind === "daily" ? "Approve plan" : "Apply") + ' (' + pickedCount() + ')</button>' : "") +
-      '<button type="button" class="btn btn-secondary" data-sheet-act="regen">Regenerate</button>' +
+      '<button type="button" class="btn btn-secondary" data-sheet-act="regen">' + (madeByRules() ? (run.kind === "replan" ? "Work it out again" : "Regenerate\u2026") : "Regenerate") + '</button>' +
       (run.kind === "daily" ? '<button type="button" class="btn btn-secondary" data-sheet-act="lighter">Lighter day</button><button type="button" class="btn btn-secondary" data-sheet-act="heavier">Heavier day</button>' : "") +
       '<button type="button" class="btn btn-secondary" data-sheet-act="dismiss">Not now</button></div>';
     return h;
@@ -105,7 +132,7 @@
     let h = '<p class="ai-sum" role="status">' + (parts.length ? "Added " + esc(parts.join(", ")) + "." : "Nothing needed to be added.") + '</p>';
     if (d.summary.skipped.length) h += '<p class="ai-dim">Skipped ' + d.summary.skipped.length + ':</p><ul class="ai-notes">' + d.summary.skipped.slice(0, 8).map(function (s) { return '<li>' + esc(s.reason) + '</li>'; }).join("") + '</ul>';
     if (d.summary.notes && d.summary.notes.length) h += '<ul class="ai-notes">' + d.summary.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ul>';
-    h += '<p class="ai-dim">Everything it made is marked AI, so you can tell it from what you made. Edit it like anything else.</p><div class="ai-actions"><button type="button" class="btn btn-secondary" data-sheet-act="undo">Undo this plan</button>' +
+    h += '<p class="ai-dim">' + (madeByRules() ? "Everything it made is marked as made by the planner, so you can tell it from what you made. Edit, lock or remove it like anything else; \u201cAdjust plan\u201d on the goal never touches what you locked." : "Everything it made is marked AI, so you can tell it from what you made. Edit it like anything else.") + '</p><div class="ai-actions"><button type="button" class="btn btn-secondary" data-sheet-act="undo">Undo this plan</button>' +
       (cur.run.kind === "smart_goal" && cur.opts.onApplied && c.goals ? '<button type="button" class="btn btn-primary" data-sheet-act="plan-goal">Plan this goal</button>' : "") + '</div>';
     return h;
   }
@@ -118,7 +145,7 @@
   function readEdit(root, i) {
     const box = root.querySelector('[data-edit="' + i + '"]'), patch = {};
     if (!box) return patch;
-    Array.prototype.forEach.call(box.querySelectorAll("input[name]"), function (inp) {
+    Array.prototype.forEach.call(box.querySelectorAll("input[name], select[name]"), function (inp) {
       const k = inp.name, v = inp.value.trim();
       if (k === "durationMin") patch[k] = v === "" ? null : Number(v);
       else patch[k] = v === "" ? null : v;
@@ -140,8 +167,37 @@
       if ((v.op.op === "task.create" || v.op.op === "task.update") && v.op.date && v.op.date < core().todayISODate()) { if (err) err.textContent = "Pick today or a later day."; return; }
       cur.ops[i] = v.op; cur.editing = -1; refreshRows(); draw(root); return;
     }
+    if (act === "lock") {
+      const op = cur.ops[i]; if (!op) return;
+      cur.ops[i] = Object.assign({}, op, { locked: !op.locked });
+      if (!cur.ops[i].locked) delete cur.ops[i].locked;
+      refreshRows(); draw(root);
+      const b = root.querySelector('[data-sheet-act="lock"][data-i="' + i + '"]'); if (b) b.focus();
+      return;
+    }
+    if (act === "remove") {
+      const gone = withDescendants(i), n = Object.keys(gone).length;
+      if (!n) return;
+      const label = (cur.rows.filter(function (r) { return r.index === i; })[0] || {}).title || "that item";
+      const keep = [], pickedNow = {};
+      cur.ops.forEach(function (o, k) { if (!gone[k]) { pickedNow[keep.length] = !!cur.picked[k]; keep.push(o); } });
+      cur.ops = keep; cur.picked = pickedNow; cur.editing = -1;
+      refreshRows(); draw(root);
+      const live = root.querySelector(".ai-count"); if (live) live.setAttribute("data-removed", String(n));
+      const note = root.querySelector("[data-ai-err]"); if (note) note.textContent = "Removed “" + label + "”" + (n > 1 ? " and the " + (n - 1) + (n === 2 ? " item" : " items") + " under it" : "") + " from this plan. Regenerate to get it back.";
+      const first = root.querySelector('[data-sheet-act="remove"]'); if (first) first.focus();
+      return;
+    }
     if (act === "keep-insight") { const x = cur.run.result.insights[i]; if (x && ai().addInsight(x.text)) { btn.textContent = "Remembered"; btn.disabled = true; } return; }
     if (act === "dismiss") { ai().dismiss(cur.run.id); close(); return; }
+    if ((act === "regen" || act === "lighter" || act === "heavier") && madeByRules()) {
+      // A plan JARVIS worked out itself is made again from the goal, with settings you choose; it never goes to the AI.
+      const GP = window.JarvisGoalPlan, run = cur.run, goalId = run.input && run.input.goalId;
+      if (!GP || !goalId) return;
+      if (run.kind === "replan") { close(); window.setTimeout(function () { GP.adjust(goalId); }, 60); return; }
+      close(); window.setTimeout(function () { GP.regenerate(run); }, 60);
+      return;
+    }
     if (act === "regen" || act === "lighter" || act === "heavier") {
       const run = cur.run, input = Object.assign({}, run.input);
       if (act === "lighter") input.workload = "lighter"; if (act === "heavier") input.workload = "heavier";
