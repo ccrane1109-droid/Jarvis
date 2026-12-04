@@ -88,7 +88,7 @@
   }
   function taskBrief(t, ctx) {
     const l = ctx.linkOf[t.id];
-    return clean({ id: t.id, text: cut(t.text, 90), date: t.date, time: t.time, durationMin: l && l.estMin ? l.estMin : undefined, priority: t.priority === "medium" ? "" : t.priority, goalId: t.goalId, nodeId: l && l.nodeId, locked: t.locked || undefined,
+    return clean({ id: t.id, text: cut(t.text, 90), date: t.date, time: t.time, durationMin: l && l.estMin ? l.estMin : undefined, priority: t.priority === "medium" ? "" : t.priority, energy: t.energy || undefined, goalId: t.goalId, nodeId: l && l.nodeId, locked: t.locked || undefined,
       overdueDays: t.date && !t.completed && t.date < ctx.today && t.kind !== "scheduled" && !t.habitId ? diff(t.date, ctx.today) : undefined, habit: t.habitId ? true : undefined, ai: t.ai ? true : undefined });
   }
   function habitBrief(h, today) {

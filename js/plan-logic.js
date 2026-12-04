@@ -255,6 +255,8 @@
       else node.goalId = g;
     }
     node.status = STATUSES.some(function (s) { return s.key === i.status; }) ? i.status : "active";
+    // Locked: JARVIS never changes, moves or replaces it when it adjusts a plan (only written when the lock was asked about).
+    if (Object.prototype.hasOwnProperty.call(i, "locked")) { if (i.locked === true) node.locked = true; }
 
     // three to a slot (a quarter holds three SMART-linked goals and three independent ones, so a new SMART goal can always have its own)
     if (!errors.year && !errors.quarter && (type === "objective" || type === "priority")) {
@@ -285,6 +287,7 @@
     const r = checkNode(merged, Object.assign({}, c, { nodes: nodes, selfId: id }));
     if (!r.ok) return { ok: false, nodes: nodes, errors: r.errors };
     const next = Object.assign({}, cur, r.node, { updatedAt: c.now });
+    if (patch && Object.prototype.hasOwnProperty.call(patch, "locked") && patch.locked !== true) delete next.locked;
     // a goal/number/revenue node is "achieved" by its own measure; clear a manual tick when the measure changed away from tasks
     if (next.measure !== "tasks" && cur.measure === "tasks") next.doneAt = "";
     return { ok: true, nodes: nodes.map(function (n) { return n === cur || n.id === id ? next : n; }), node: next };

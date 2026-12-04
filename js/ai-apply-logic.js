@@ -45,7 +45,8 @@
   }
   function liveGoals(st) { return st.goals.filter(function (g) { return isObj(g) && g.id && !g.completed; }); }
   function liveTasks(st) { return st.tasks.filter(function (t) { return isObj(t) && t.id; }); }
-  function mark(ctx, op) { return { run: ctx.runId || "", op: op.ref || op.op, at: ctx.now }; }
+  // Everything made is marked with the run it came from; src "rules" says JARVIS's own planner made it from your dates and numbers (no AI model was asked).
+  function mark(ctx, op) { const m = { run: ctx.runId || "", op: op.ref || op.op, at: ctx.now }; if (ctx.src === "rules") m.src = "rules"; return m; }
   function mondayOf(date) { return PWL && PWL.mondayOf ? PWL.mondayOf(date) : date; }
 
   /* ---------------- looking things up: a ref made in this answer, or something that already exists ---------------- */
@@ -66,6 +67,10 @@
     };
   }
   function weekGoalExists(st, id) { for (let i = 0; i < st.weeks.length; i++) { const w = st.weeks[i]; if (isObj(w) && !w.deletedAt && list(w.goals).some(function (g) { return g && g.id === id; })) return id; } return ""; }
+  const ENERGY_LABEL = { deep: "Deep work", moderate: "Moderate work", light: "Light work" };
+  // A weekly goal by its id, and the Monday of the week it is kept in.
+  function weekGoalById(st, id) { for (let i = 0; i < st.weeks.length; i++) { const w = st.weeks[i]; if (isObj(w) && !w.deletedAt) { const g = list(w.goals).filter(function (x) { return x && x.id === id; })[0]; if (g) return g; } } return null; }
+  function weekOfGoal(st, id) { for (let i = 0; i < st.weeks.length; i++) { const w = st.weeks[i]; if (isObj(w) && !w.deletedAt && list(w.goals).some(function (x) { return x && x.id === id; })) return w.weekStart || (typeof w.id === "string" ? w.id.slice(3) : ""); } return ""; }
   function nameOfRef(st, made, ref) {
     if (made[ref]) return made[ref].label || ref;
     const g = st.goals.filter(function (x) { return x && x.id === ref; })[0]; if (g) return g.name;
@@ -183,7 +188,7 @@
           { const d = dupWeekGoal(st, op); if (d) row.status = "duplicate"; made[op.ref] = { kind: "weekgoal", id: d ? d.id : "~" + op.ref, label: op.title }; }
           break;
         case "task.create":
-          row.kind = "Task"; row.title = op.text; row.detail = dateLabel(op.date) + (op.time ? " · " + timeLabel(op.time) : "") + (op.durationMin ? " · " + op.durationMin + " min" : "");
+          row.kind = "Task"; row.title = op.text; row.detail = dateLabel(op.date) + (op.time ? " · " + timeLabel(op.time) : "") + (op.durationMin ? " · " + op.durationMin + " min" : "") + (op.energy ? " · " + ENERGY_LABEL[op.energy] : "");
           row.parent = parentName(op.parent) || parentName(op.goal);
           { const gid = op.goal ? f.goal(op.goal) : "", d = dupTask(st, op, gid && gid.charAt(0) !== "~" ? gid : ""); if (d) row.status = "duplicate"; made[op.ref] = { kind: "task", id: d ? d.id : "~" + op.ref, label: op.text }; }
           break;
@@ -210,7 +215,7 @@
         }
         case "habit.create":
           row.kind = "Habit"; row.title = op.name; row.parent = parentName(op.goal);
-          row.detail = (op.time ? timeLabel(op.time) : "no set time") + (op.days && op.days.length ? " · " + op.days.length + " days a week" : " · daily") + (op.durationMin ? " · " + op.durationMin + " min" : "");
+          row.detail = (op.time ? timeLabel(op.time) + (op.times && op.times.length ? " and " + op.times.map(timeLabel).join(", ") : "") : "no set time") + (op.days && op.days.length ? " · " + op.days.length + " days a week" : " · daily") + (op.durationMin ? " · " + op.durationMin + " min" : "");
           break;
         case "day.top3":
           row.kind = "Top three"; row.title = "Top three for " + dateLabel(op.date);
@@ -227,6 +232,23 @@
           row.detail = [op.due ? "deadline " + dateLabel(n && n.due) + " → " + dateLabel(op.due) : "", op.status ? "status " + (n ? n.status : "") + " → " + op.status : "", op.title ? "renamed “" + op.title + "”" : ""].filter(Boolean).join(" · ");
           row.warning = "This changes something you decided. It is off unless you switch it on.";
           if (!n) row.status = "missing";
+          if (n && n.locked) { row.status = "locked"; row.checked = false; row.detail = "Locked, so it stays"; row.warning = ""; }
+          break;
+        }
+        case "node.retarget": {
+          const n = PL.live(st.nodes).filter(function (x) { return x.id === op.id; })[0];
+          row.kind = "Adjusted goal"; row.title = n ? n.title : "(plan item)";
+          row.detail = [op.title ? "now “" + op.title + "”" : "", op.successMetric ? "measured by " + op.successMetric : "", op.due ? "deadline " + (n && n.due ? dateLabel(n.due) + " → " : "") + dateLabel(op.due) : ""].filter(Boolean).join(" · ");
+          if (!n) row.status = "missing";
+          if (n && n.locked) { row.status = "locked"; row.checked = false; row.detail = "Locked, so it stays as it is"; }
+          break;
+        }
+        case "weekgoal.update": {
+          const g = weekGoalById(st, op.id);
+          row.kind = "Adjusted weekly goal"; row.title = g ? g.title : "(weekly goal)";
+          row.detail = [op.title ? "now “" + op.title + "”" : "", op.steps ? op.steps.length + " steps" : ""].filter(Boolean).join(" · ");
+          if (!g) row.status = "missing";
+          if (g && g.locked) { row.status = "locked"; row.checked = false; row.detail = "Locked, so it stays as it is"; }
           break;
         }
         case "goal.update": {
@@ -299,6 +321,7 @@
           const r = PL.addNode(st.nodes, { type: op.nodeType, title: op.title, criteria: op.criteria || "", successMetric: op.successMetric || "", parentId: parentId, year: op.year, quarter: op.quarter, month: op.month, due: op.due || "", weight: op.weight || 1, status: "active", measure: "tasks", smartGoalId: goalId }, ctxP());
           if (!r.ok) return skip(index, Object.keys(r.errors || {}).map(function (k) { return r.errors[k]; })[0] || "The plan wouldn't accept it");
           const rec = Object.assign({}, r.node, { smartGoalId: goalId, ai: mark(c, op) });
+          if (op.locked === true) rec.locked = true;
           st.nodes = r.nodes.map(function (n) { return n.id === rec.id ? rec : n; });
           made[op.ref] = { kind: "node", id: rec.id, label: op.title };
           result.created.nodes.push(rec.id); undo.nodes.created.push(rec.id);
@@ -315,6 +338,7 @@
           const base = PWL.setWeek(st.weeks, ws, {}, { now: c.now });
           if (!base.ok) return skip(index, base.error || "That isn't a week");
           const wg = { id: c.makeId("wg"), title: op.title, steps: list(op.steps).map(function (s) { return { id: c.makeId("st"), text: s, done: false }; }), parentId: parentId, goalId: goalId, createdAt: c.now, updatedAt: c.now, ai: mark(c, op) };
+          if (op.locked === true) wg.locked = true;
           const week = Object.assign({}, base.week, { goals: list(base.week.goals).concat([wg]), updatedAt: c.now });
           st.weeks = base.weeks.map(function (w) { return w && w.id === week.id ? week : w; });
           made[op.ref] = { kind: "weekgoal", id: wg.id, label: op.title };
@@ -330,6 +354,8 @@
           const id = c.makeId("task");
           const t = { id: id, text: op.text, priority: op.priority || "medium", time: op.time || "", category: op.category || "", goalId: goalId || null, date: op.date, completed: false, order: nextOrderFor(st.tasks, op.date), createdAt: c.now, ai: mark(c, op) };
           if (op.time) t.kind = "scheduled";
+          if (op.energy) t.energy = op.energy;
+          if (op.locked === true) t.locked = true;
           if (pkind === "weekgoal") t.weekGoalId = f.weekgoal(pref);
           st.tasks = st.tasks.concat([t]); made[op.ref] = { kind: "task", id: id, label: op.text };
           const nodeId = pkind === "node" ? f.node(pref) : "";
@@ -348,6 +374,7 @@
           if (op.date) next.date = op.date;
           if (op.time) { next.time = op.time; if (!next.kind) next.kind = "scheduled"; }
           if (op.priority) next.priority = op.priority;
+          if (op.energy) next.energy = op.energy;
           if (op.text) next.text = op.text;
           if (op.date && op.date !== t.date) next.order = nextOrderFor(st.tasks, op.date);
           next.aiTouched = c.runId;
@@ -368,7 +395,7 @@
         case "habit.create": {
           const goalId = op.goal ? f.goal(op.goal) : "";
           if (op.goal && !goalId) return skip(index, "Its goal wasn't added");
-          result.effects.push({ kind: "habit.create", index: index, name: op.name, time: op.time || "", days: op.days || null, durationMin: op.durationMin || 0, goalId: goalId, ai: mark(c, op) });
+          result.effects.push({ kind: "habit.create", index: index, name: op.name, time: op.time || "", times: list(op.times), days: op.days || null, durationMin: op.durationMin || 0, goalId: goalId, locked: op.locked === true, ai: mark(c, op) });
           break;
         }
         case "day.top3": {
@@ -401,12 +428,39 @@
         case "node.update": {
           const n = PL.live(st.nodes).filter(function (x) { return x.id === f.node(op.id); })[0];
           if (!n) return skip(index, "That plan item isn't there any more");
+          if (n.locked) return skip(index, "It is locked");
           remember(undo.nodes.before, st.nodes, n.id);
           const patch = {}; if (op.due) patch.due = op.due; if (op.status) patch.status = op.status; if (op.title) patch.title = op.title;
           const r = PL.editNode(st.nodes, n.id, patch, ctxP());
           if (!r.ok) return skip(index, Object.keys(r.errors || {}).map(function (k) { return r.errors[k]; })[0] || "The plan wouldn't accept it");
           st.nodes = r.nodes.map(function (x) { return x.id === n.id ? Object.assign({}, x, { aiTouched: c.runId }) : x; });
           result.changed.push({ kind: "node", id: n.id });
+          break;
+        }
+        case "node.retarget": {
+          const n = PL.live(st.nodes).filter(function (x) { return x.id === f.node(op.id); })[0];
+          if (!n) return skip(index, "That plan item isn't there any more");
+          if (n.locked) return skip(index, "It is locked");
+          remember(undo.nodes.before, st.nodes, n.id);
+          const patch = {}; if (op.due) patch.due = op.due; if (op.title) patch.title = op.title; if (op.successMetric) patch.successMetric = op.successMetric;
+          const r = PL.editNode(st.nodes, n.id, patch, ctxP());
+          if (!r.ok) return skip(index, Object.keys(r.errors || {}).map(function (k) { return r.errors[k]; })[0] || "The plan wouldn't accept it");
+          st.nodes = r.nodes.map(function (x) { return x.id === n.id ? Object.assign({}, x, { aiTouched: c.runId }) : x; });
+          result.changed.push({ kind: "node", id: n.id });
+          break;
+        }
+        case "weekgoal.update": {
+          const g = weekGoalById(st, f.weekgoal(op.id));
+          if (!g) return skip(index, "That weekly goal isn't there any more");
+          if (g.locked) return skip(index, "It is locked");
+          const ws = weekOfGoal(st, g.id);
+          if (!ws) return skip(index, "That week isn't there any more");
+          remember(undo.weeks.before, st.weeks, "wk_" + ws);
+          const patch = {}; if (op.title) patch.title = op.title; if (op.steps) patch.steps = op.steps;
+          const r = editWeekGoal(st.weeks, ws, g.id, patch, { now: c.now, makeId: c.makeId });
+          if (!r.ok) return skip(index, r.error || "That couldn't be changed");
+          st.weeks = r.weeks;
+          result.changed.push({ kind: "weekgoal", id: g.id });
           break;
         }
         case "goal.update": {
@@ -554,6 +608,7 @@
         const next = Object.assign({}, g, { title: title, updatedAt: c.now });
         if (p.goalId !== undefined) next.goalId = typeof p.goalId === "string" ? p.goalId : "";
         if (p.parentId !== undefined) next.parentId = typeof p.parentId === "string" ? p.parentId : "";
+        if (p.locked !== undefined) { if (p.locked === true) next.locked = true; else delete next.locked; }
         if (Array.isArray(p.steps)) {      // the whole list of step texts: a step whose words are unchanged keeps its tick
           const keep = {}; list(g.steps).forEach(function (x) { keep[norm(x.text)] = x; });
           next.steps = p.steps.map(function (x) { return String(x || "").replace(/\s+/g, " ").trim().slice(0, 140); }).filter(Boolean).slice(0, 12).map(function (x) { return keep[norm(x)] || { id: c.makeId("st"), text: x, done: false }; });

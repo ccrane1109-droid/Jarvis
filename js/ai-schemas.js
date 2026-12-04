@@ -30,6 +30,7 @@
 
   const CATEGORIES = ["business", "health", "learning", "personal", "other"];
   const PRIORITIES = ["high", "medium", "low"];
+  const ENERGY = ["deep", "moderate", "light"];
   const NODE_TYPES = ["objective", "priority", "milestone"];
   const STATUSES = ["active", "paused", "dropped"];
   const ASSESS = ["on_track", "at_risk", "behind", "not_enough_data"];
@@ -47,6 +48,7 @@
     time: function (desc) { return f("time", { desc: desc || "24-hour HH:MM" }); },
     int: function (lo, hi, desc) { return f("int", { lo: lo, hi: hi, desc: desc || "" }); },
     num: function (desc) { return f("num", { desc: desc || "" }); },
+    bool: function (desc) { return f("bool", { desc: desc || "" }); },
     enm: function (list, desc) { return f("enum", { list: list, desc: desc || "" }); },
     ref: function (desc) { return f("ref", { desc: desc || "" }); },
     strs: function (maxItems, maxLen, desc) { return f("strs", { maxItems: maxItems, max: maxLen, desc: desc || "" }); },
@@ -95,6 +97,7 @@
       month: opt(T.month()),
       due: opt(T.date()),
       weight: opt(T.int(1, 5, "importance")),
+      locked: opt(T.bool("true only when the user asked for it to be locked")),
       why: WHY } },
     "weekgoal.create": { sensitive: false, shape: {
       ref: T.ref(),
@@ -103,6 +106,7 @@
       parent: opt(T.ref("The plan item (ref or id) this supports")),
       goal: T.ref("The SMART goal (ref or id) this belongs to"),
       steps: T.strs(6, 140, "Short actionable steps"),
+      locked: opt(T.bool("true only when the user asked for it to be locked")),
       why: WHY } },
     "task.create": { sensitive: false, shape: {
       ref: T.ref(),
@@ -111,9 +115,11 @@
       time: opt(T.time("Start time, only when scheduling it")),
       durationMin: opt(T.int(5, 480, "estimated minutes")),
       priority: opt(T.enm(PRIORITIES)),
+      energy: opt(T.enm(ENERGY, "How much concentration it needs: deep = hard or creative work, moderate = medium, light = easy admin")),
       category: opt(T.str(40)),
       goal: opt(T.ref("The SMART goal (ref or id) it serves")),
       parent: opt(T.ref("The plan item or weekly goal (ref or id) it belongs to")),
+      locked: opt(T.bool("true only when the user asked for it to be locked")),
       why: WHY } },
     "task.update": { sensitive: false, shape: {
       id: T.ref("The id of an existing task from the context"),
@@ -121,6 +127,7 @@
       time: opt(T.time()),
       durationMin: opt(T.int(5, 480)),
       priority: opt(T.enm(PRIORITIES)),
+      energy: opt(T.enm(ENERGY)),
       text: opt(T.str(140)),
       why: WHY } },
     "task.archive": { sensitive: false, shape: {
@@ -132,7 +139,9 @@
       time: opt(T.time()),
       durationMin: opt(T.int(5, 480)),
       days: opt(T.ints(0, 6, 7, "Days of the week, 0 = Sunday. null for every day")),
+      times: opt(T.strs(5, 5, "More times of day (24-hour HH:MM) for a habit done more than once a day; null for one time")),
       goal: T.ref("The SMART goal (ref or id) it supports"),
+      locked: opt(T.bool("true only when the user asked for it to be locked")),
       why: WHY } },
     "day.top3": { sensitive: false, shape: {
       date: T.date(),
@@ -141,6 +150,18 @@
     "week.top3": { sensitive: false, shape: {
       weekStart: T.date(),
       items: T.refs(3, "Up to three tasks (refs or ids) that matter most that week"),
+      why: WHY } },
+    // Used when a plan is adjusted after your progress changed: only what JARVIS made and you did not lock, and only wording and dates.
+    "node.retarget": { sensitive: false, shape: {
+      id: T.ref("The id of an existing plan item"),
+      title: opt(T.str(140)),
+      successMetric: opt(T.str(140)),
+      due: opt(T.date()),
+      why: WHY } },
+    "weekgoal.update": { sensitive: false, shape: {
+      id: T.ref("The id of an existing weekly goal"),
+      title: opt(T.str(140)),
+      steps: opt(T.strs(6, 140, "The whole list of steps; a step with the same words keeps its tick")),
       why: WHY } },
     "node.update": { sensitive: true, shape: {
       id: T.ref("The id of an existing plan item"),
@@ -169,6 +190,7 @@
     breakdown: { ops: ["node.create", "weekgoal.create", "task.create", "habit.create"], maxOps: 60, extras: ["roadmap"], requireParent: true, effort: "high", maxTokens: 16000, summaryMax: 500 },
     monthly: { ops: ["node.create", "weekgoal.create", "task.create", "habit.create"], maxOps: 40, extras: ["priorities"], requireParent: true, effort: "medium", maxTokens: 12000, summaryMax: 500 },
     weekly: { ops: ["weekgoal.create", "task.create", "task.update", "week.top3", "habit.create"], maxOps: 50, extras: ["priorities"], requireParent: true, effort: "medium", maxTokens: 12000, summaryMax: 500 },
+    replan: { ops: ["node.retarget", "weekgoal.update", "weekgoal.create", "task.create", "task.update", "task.archive"], maxOps: 60, extras: [], requireParent: false, effort: "high", maxTokens: 12000, summaryMax: 500 },
     daily: { ops: ["task.create", "task.update", "day.top3"], maxOps: 40, extras: [], requireParent: false, effort: "medium", maxTokens: 8000, summaryMax: 400 },
     reschedule: { ops: ["task.update", "task.archive", "task.create", "node.update", "goal.update"], maxOps: 40, extras: [], requireParent: false, effort: "medium", maxTokens: 8000, summaryMax: 400 },
     review: { ops: ["task.update", "task.create", "habit.create"], maxOps: 10, extras: ["insights"], requireParent: false, effort: "medium", maxTokens: 6000, summaryMax: 500 },
@@ -185,6 +207,7 @@
       case "str": case "date": case "month": case "time": case "ref": s = { type: "string" }; break;
       case "int": s = { type: "integer" }; break;
       case "num": s = { type: "number" }; break;
+      case "bool": s = { type: "boolean" }; break;
       case "enum": s = { type: "string", enum: spec.list.slice() }; break;
       case "strs": case "refs": s = { type: "array", items: { type: "string" } }; break;
       case "ints": s = { type: "array", items: { type: "integer" } }; break;
@@ -251,6 +274,7 @@
         return Number.isInteger(n) && n >= spec.lo && n <= spec.hi ? { ok: true, value: n } : { ok: false, error: path + " must be " + spec.lo + " to " + spec.hi };
       }
       case "num": { const n = typeof v === "number" ? v : Number(v); return isFinite(n) ? { ok: true, value: n } : { ok: false, error: path + " is not a number" }; }
+      case "bool": return typeof v === "boolean" ? { ok: true, value: v } : { ok: false, error: path + " is not true or false" };
       case "enum": return spec.list.indexOf(v) !== -1 ? { ok: true, value: v } : { ok: false, error: path + " is not one of the allowed values" };
       case "strs": case "refs": {
         if (!Array.isArray(v)) return { ok: false, error: path + " is not a list" };
@@ -360,10 +384,12 @@
           if (d < 0) { result.dropped.push({ index: index, reason: "its date is in the past" }); return; }
           if (d > HORIZON_DAYS) { result.dropped.push({ index: index, reason: "its date is too far away" }); return; }
         }
-        if (name === "task.update" && v.date === undefined && v.time === undefined && v.durationMin === undefined && v.priority === undefined && v.text === undefined) {
+        if (name === "task.update" && v.date === undefined && v.time === undefined && v.durationMin === undefined && v.priority === undefined && v.text === undefined && v.energy === undefined) {
           result.dropped.push({ index: index, reason: "it changes nothing" }); return;
         }
       }
+      if (name === "node.retarget" && v.due === undefined && v.title === undefined && v.successMetric === undefined) { result.dropped.push({ index: index, reason: "it changes nothing" }); return; }
+      if (name === "weekgoal.update" && v.title === undefined && v.steps === undefined) { result.dropped.push({ index: index, reason: "it changes nothing" }); return; }
       if (name === "node.update" && v.due === undefined && v.status === undefined && v.title === undefined) { result.dropped.push({ index: index, reason: "it changes nothing" }); return; }
       if (name === "goal.update" && v.due === undefined && v.name === undefined) { result.dropped.push({ index: index, reason: "it changes nothing" }); return; }
       if (v.ref !== undefined) {

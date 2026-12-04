@@ -1436,6 +1436,7 @@
     const made = { id: window.JarvisCore.uid("habit"), name: name, targetDays: clampInt(f.targetDays, 1, 7, 7), dailyTarget: clampInt(f.dailyTarget, 1, 50, 1), completions: {}, createdAt: Date.now() };
     if (f.ai && typeof f.ai === "object") made.ai = { run: String(f.ai.run || "").slice(0, 80), op: String(f.ai.op || "").slice(0, 40), at: Number(f.ai.at) || Date.now() };   // made by JARVIS AI (see ai-apply-logic.js)
     if (typeof f.goalId === "string" && f.goalId) made.goalId = f.goalId.slice(0, 80);
+    if (f.locked === true) made.locked = true;
     const r = changeHabits(function (list) { return { ok: true, habits: list.concat([made]) }; });
     return r.ok ? { ok: true, habit: made, existed: false } : { ok: false, error: r.error };
   }

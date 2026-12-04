@@ -124,6 +124,27 @@
     return p;
   }
 
+  // A proposal made by JARVIS's own planner (planner-logic: your dates and numbers, no AI model asked), put through the same checks and the same
+  // review screen as one from the AI. It needs no sign-in and no server, and costs nothing. -> { ok, run } | { ok: false, error }
+  function propose(kind, input, result, meta) {
+    const m = meta || {}, inp = input || {};
+    if (!S.TASKS[kind]) return fail("invalid", "That kind of plan doesn't exist.");
+    const t = today(), key = m.key || X.periodKey(kind, inp, t), st = readState(), ids = [];
+    st.goals.forEach(function (g) { if (g && g.id) ids.push(g.id); });
+    st.tasks.forEach(function (x) { if (x && x.id) ids.push(x.id); });
+    (st.nodes || []).forEach(function (n) { if (n && n.id && !n.deletedAt) ids.push(n.id); });
+    (st.weeks || []).forEach(function (w) { (w && w.goals || []).forEach(function (g) { if (g && g.id) ids.push(g.id); }); });
+    const checked = S.validateResult(kind, result, { today: t, ids: ids });
+    if (!checked.ok) return fail("invalid", (checked.errors && checked.errors[0]) || "That plan didn't pass JARVIS's checks.");
+    runs.filter(function (r) { return r.key === key && r.status === "proposed"; }).forEach(function (r) { patchRun(r.id, { status: "dismissed" }); });
+    const run = R.newRun({ id: core().uid("ai"), kind: kind, key: key, input: inp, now: now(), auto: false, today: t });
+    setRun(run);
+    const res = Object.assign({}, checked.result, { ops: R.filterOps(checked.result.ops, settings) });
+    const done = patchRun(run.id, { status: "proposed", result: res, summary: res.summary, source: m.source || "rules", model: "", tokens: 0 });
+    emit("runs");
+    return { ok: true, run: done };
+  }
+
   // A request that was in flight when the page closed: ask again with the same id (the server returns the same answer if it finished).
   function resume() {
     if (!signedIn()) return;
@@ -176,6 +197,7 @@
   }
   function ctxFor(run) {
     const c = { now: now(), today: today(), runId: run.id, makeId: function (p) { return core().uid(p); } };
+    if (run.source === "rules") c.src = "rules";
     if (run.kind === "breakdown" && run.input && run.input.goalId && run.result && run.result.roadmap) c.attach = { goalId: run.input.goalId, roadmap: run.result.roadmap };
     return c;
   }
@@ -198,11 +220,11 @@
     effects.forEach(function (e) {
       if (e.kind !== "habit.create" || !h) return;
       const days = e.days && e.days.length ? e.days : null;
-      const r = h.addHabit({ name: e.name, targetDays: days ? days.length : 7, ai: e.ai, goalId: e.goalId });
+      const r = h.addHabit({ name: e.name, targetDays: days ? days.length : 7, ai: e.ai, goalId: e.goalId, locked: e.locked });
       if (!r || !r.ok) { notes.push("Habit “" + e.name + "”: " + ((r && r.error) || "couldn't be added")); return; }
       if (r.existed) { notes.push("You already had a habit called “" + e.name + "”."); return; }
       made.push(r.habit.id);
-      if (e.time && h.planHabit) { const p = h.planHabit(r.habit.id, { time: e.time, days: days || [0, 1, 2, 3, 4, 5, 6], from: today(), duration: e.durationMin || "" }); if (p && p.ok === false && p.error) notes.push("Habit “" + e.name + "”: " + p.error); }
+      if (e.time && h.planHabit) { const p = h.planHabit(r.habit.id, { time: e.time, times: e.times && e.times.length ? [e.time].concat(e.times) : undefined, days: days || [0, 1, 2, 3, 4, 5, 6], from: today(), duration: e.durationMin || "" }); if (p && p.ok === false && p.error) notes.push("Habit “" + e.name + "”: " + p.error); }
     });
     return { made: made, notes: notes };
   }
@@ -318,7 +340,7 @@
   document.addEventListener("jarvis-ready-to-start", init);
 
   window.JarvisAI = {
-    init: init, request: request, apply: apply, undo: undo, dismiss: dismiss, auto: auto, resume: resume, check: check,
+    init: init, request: request, propose: propose, apply: apply, undo: undo, dismiss: dismiss, auto: auto, resume: resume, check: check,
     settings: function () { return settings; }, runs: function () { return runs.slice(); }, run: function (id) { return R.byId(runs, id); }, pending: function () { return R.pending(runs, now()); },
     applied: applied, state: function () { return state; }, chat: function () { return chat.slice(); }, appendChat: appendChat,
     contextFor: contextFor, readState: readState, preview: function (ops) { return A.preview(ops, readState(), { now: now(), today: today() }, envFor(ops)); },
