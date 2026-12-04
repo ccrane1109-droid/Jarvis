@@ -665,11 +665,11 @@
   }
   // A different time for one day only. The habit's usual time and days stay as they are.
   function setHabitTime(it, time, note) {
-    const before = it.time, r = SCH.moveHabit(it.id, it.occDate, time);
+    const before = it.time, r = SCH.moveHabit(it.id, it.occDate, time, it.slot);
     if (!r.ok) { core().showToast(r.error); render(); return false; }
     render();
     showUndo("Moved \u201c" + it.title + "\u201d to " + C.timeLabel(time) + " on " + dayName(it.occDate, { month: "short", day: "numeric" }) + " only." + (note || ""), function () {
-      const u = SCH.moveHabit(it.id, it.occDate, before);
+      const u = SCH.moveHabit(it.id, it.occDate, before, it.slot);
       if (!u.ok) core().showToast(u.error);
       render(); announce("Undone.");
     });

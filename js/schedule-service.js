@@ -175,7 +175,7 @@
       const h = habitsApi();
       if (!h) return { ok: false, error: "Habits aren't available right now." };
       if (it.editable === false) return { ok: false, error: "That day hasn't happened yet." };
-      r = h.setHabitDay(it.id, it.occDate, !was);
+      r = it.slot && h.setHabitSlot ? h.setHabitSlot(it.id, it.occDate, it.slot, !was) : h.setHabitDay(it.id, it.occDate, !was);
       if (r && r.ok === false && !r.error) r.error = "That couldn't be saved.";
     } else if (it.source === "goal") {
       const G = window.JarvisGoals;
@@ -204,17 +204,17 @@
     if (o.scope === "all") {
       const sch = HS ? HS.scheduleOf(rec) : null;
       if (!sch || sch.mode === "flexible") return fail("This habit has no fixed days. Give it a time on this day only.");
-      r = h.planHabit(id, { time: time, days: sch.days, from: HP.plan(rec) && HP.plan(rec).from ? HP.plan(rec).from : date, duration: o.duration });
+      r = h.planHabit(id, { time: time, times: HP.plan(rec) && HP.plan(rec).times.length > 1 ? HP.plan(rec).times : undefined, days: sch.days, from: HP.plan(rec) && HP.plan(rec).from ? HP.plan(rec).from : date, duration: o.duration });
     } else {
-      r = h.assignHabitDay(id, date, time);                 // a usual day is moved for that day only; any other day is put on that day only
+      r = h.assignHabitDay(id, date, time, o.slot);         // a usual day is moved for that day only (the row named by o.slot, for a habit with several times); any other day is put on that day only
       if (r && r.ok && o.duration !== undefined) h.setHabitDuration(id, o.duration);
     }
     return r;
   }
   // Moves one occurrence to another time. The habit's usual time and days are not touched.
-  function moveHabit(id, date, time) { return assignHabit(id, date, time, { scope: "day" }); }
+  function moveHabit(id, date, time, slot) { return assignHabit(id, date, time, { scope: "day", slot: slot }); }
   // Puts one occurrence back: to the habit's usual time, or, for a habit with no usual time, to "no time" on that day.
-  function clearHabit(id, date) { const h = habitsApi(); return h ? h.clearHabitAssignment(id, date) : fail("Habits aren't available right now."); }
+  function clearHabit(id, date, slot) { const h = habitsApi(); return h ? h.clearHabitAssignment(id, date, slot) : fail("Habits aren't available right now."); }
   // The habit's plan fields as they are now, and putting them back exactly (for Undo): its time, days, one-day moves and length.
   function snapshotHabit(id) { const rec = habitRecord(id); return rec && HP ? HP.fields(rec) : null; }
   function restoreHabit(id, saved) { const h = habitsApi(); return h && saved ? h.restoreHabitPlan(id, saved) : fail("That can't be undone."); }

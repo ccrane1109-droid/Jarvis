@@ -2125,7 +2125,10 @@ npx firebase-tools deploy --only firestore:rules</pre>
           <div class="form-row">
             <label for="habitPlanTime">Time in your planner (optional)</label>
             <input type="time" id="habitPlanTime" name="habitPlanTime" step="900" aria-describedby="habitPlanHint">
-            <p class="field-hint" id="habitPlanHint">Give it a time and it appears on your Day planner and Calendar on its days, and ticking it there ticks it here. Leave it empty to keep it off the planner.</p>
+            <p class="field-hint" id="habitPlanHint">Give it a time and it appears in Planning, the Calendar and Home on its days, and ticking it there ticks it here. Leave it empty to keep it off the planner.</p>
+            <div id="habitPlanMore" class="hb-times-more" aria-label="More times in the day"></div>
+            <button type="button" class="btn btn-secondary hb-add-time" id="habitAddTimeBtn">+ Add another time</button>
+            <p class="field-hint" id="habitTimesHint" role="status"></p>
           </div>
           <div class="form-row">
             <label for="habitPlanDuration">Length in minutes (optional)</label>

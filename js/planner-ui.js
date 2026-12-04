@@ -108,7 +108,7 @@
     const counting = it.source === "habit" && it.target > 1, can = it.date <= today();
     const tick = counting ? '<span class="pl-step po-step"><button type="button" class="po-stepbtn" data-pl="habit-step" data-id="' + esc(it.id) + '" data-d="-1" aria-label="One less: ' + esc(it.title) + '"' + (it.count <= 0 || !can ? " disabled" : "") + '>&minus;</button><span class="po-count" aria-label="' + it.count + ' of ' + it.target + '">' + it.count + '/' + it.target + '</span><button type="button" class="po-stepbtn" data-pl="habit-step" data-id="' + esc(it.id) + '" data-d="1" aria-label="One more: ' + esc(it.title) + '"' + (it.completed || !can ? " disabled" : "") + '>+</button></span>'
       : it.source === "task" || it.source === "habit" || it.source === "plan" ? tickBtn(it) : '<span class="po-tick po-tick-off" aria-hidden="true"></span>';
-    const t = timeText(it), dur = durationOf(it), cat = it.source === "plan" && it.categoryName ? it.categoryName : (it.source === "habit" ? "Habit" : "");
+    const t = timeText(it), dur = durationOf(it), cat = it.source === "plan" && it.categoryName ? it.categoryName : (it.source === "habit" ? (it.slotCount > 1 ? "Habit · time " + (it.slotIndex + 1) + " of " + it.slotCount : "Habit") : "");
     const top = (function () { try { const v = D.view(store().all("days"), it.date), tk = taskOf(it); return !!(tk && v.top.some(function (x) { return x.taskId === tk.id; })); } catch (e) { return false; } })();
     const hb = "";
     return '<div class="pl-row' + (it.completed ? " is-done" : "") + (it.source === "habit" ? " is-habit" : "") + '" data-row="' + esc(it.key) + '">' + tick +
@@ -413,10 +413,10 @@
           H.commitTasks(H.getTasks().map(function (x) { return x.id === it.id ? Object.assign({}, x, patch) : x; }));
           notice(pick === "later" ? "Moved “" + it.title + "” to " + C.timeLabel(timeOf(later)) + "." : "Moved “" + it.title + "” to the next day.", "Undo", function () { const h2 = habits(); h2.commitTasks(h2.getTasks().map(function (x) { return x.id === it.id ? before : x; })); render(); });
         } else if (it.source === "habit" && H && pick === "later") {
-          const r = H.moveHabitDay(it.id, it.occDate, timeOf(later));
+          const r = H.moveHabitDay(it.id, it.occDate, timeOf(later), it.slot);
           if (!r.ok) { core().showToast(r.error || "That couldn't be moved."); return; }
           const oldTime = it.time;
-          notice("Moved “" + it.title + "” to " + C.timeLabel(timeOf(later)) + " today only.", "Undo", function () { const u = habits().moveHabitDay(it.id, it.occDate, oldTime); if (!u.ok) core().showToast(u.error || "That couldn't be undone."); render(); });
+          notice("Moved “" + it.title + "” to " + C.timeLabel(timeOf(later)) + " today only.", "Undo", function () { const u = habits().moveHabitDay(it.id, it.occDate, oldTime, it.slot); if (!u.ok) core().showToast(u.error || "That couldn't be undone."); render(); });
         }
       }
     });
