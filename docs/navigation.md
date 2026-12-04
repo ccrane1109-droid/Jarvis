@@ -6,11 +6,13 @@ Five screens were grouped under two sections, so the bottom bar went from six bu
 Home | Health | Planning | Business | More
          |         |                      |
          |         |                      +-- Learning
-         |         +-- Planner  Calendar  Habits  Strategy
+         |         +-- Planning  Habits  Goals  Calendar
          +-- Overview  Workout  Nutrition
 ```
 
-Nothing was removed. Workout, Nutrition, Calendar, Habits and Strategy are the same screens, with the same tabs inside
+> **Update:** Planning's tabs are now **Planning, Habits, Goals, Calendar** (in that order). The old *Planner* and *Strategy* tabs no longer exist; their contents moved into Planning (Daily, Weekly, Monthly) and Goals. See [planner-and-strategy.md](planner-and-strategy.md).
+
+Nothing was removed. Workout, Nutrition, Calendar, Habits and Goals are the same screens, with the same tabs inside
 them, the same data and the same buttons. They now sit under a tab bar that names the section they belong to.
 
 ## How it works
@@ -20,7 +22,7 @@ them, the same data and the same buttons. They now sit under a tab bar that name
   *More* holds Learning; when Learning is open the *More* button is renamed *Learning*.
 - **Header (wider screens):** Home, Health, Planning, Business, Learning.
 - **Tab bar inside a section:** the first thing on every screen of Health and Planning. Health has *Overview, Workout,
-  Nutrition*; Planning has *Planner, Calendar, Habits, Strategy* (the Planner replaced the Planning Overview: see [planner-and-strategy.md](planner-and-strategy.md)). It is the same bar on every screen of its section, so
+  Nutrition*; Planning has *Planning, Habits, Goals, Calendar* (see [planner-and-strategy.md](planner-and-strategy.md)). It is the same bar on every screen of its section, so
   moving between them is one tap, and the tab you are on is highlighted. The bar does not scroll sideways at 320 px.
 - **Pressing Health or Planning** opens that section's Overview. Pressed again while you are on its Overview, it scrolls
   to the top. Pressed while you are on one of the screens inside it (Workout, Calendar...), it goes back to the Overview.
@@ -32,7 +34,7 @@ them, the same data and the same buttons. They now sit under a tab bar that name
 | Screen | Before | Now |
 |---|---|---|
 | Workout, Nutrition, Habits, Calendar | 1 | 2 (Health or Planning, then the tab) |
-| Strategy | 2 (More, Strategy) | 2 (Planning, then Strategy) |
+| Goals (was Strategy) | 2 (More, Strategy) | 2 (Planning, then Goals) |
 | Business | 2 (More, Business) | 1 |
 | Learning | 2 | 2 (More, Learning) |
 

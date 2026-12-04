@@ -170,9 +170,18 @@
     return GP.drift(g, today(), pctOf(g));
   }
   // What the goal card says when the plan needs a look: nothing unless the goal has a plan and progress is clearly off the pace.
+  function mondayOf(d) { const t = new Date(d + "T12:00:00Z"), k = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - k); return t.toISOString().slice(0, 10); }
+  // Is there a weekly goal for this goal in this week or a later one? A plan only reaches a few weeks ahead; when it has run out it says so.
+  function weeksAhead(goalId) {
+    const s = S(), mon = mondayOf(today());
+    return !!s && s.all("weeks").some(function (w) { return w && !w.deletedAt && w.weekStart >= mon && (w.goals || []).some(function (x) { return x && x.goalId === goalId; }); });
+  }
   function noteFor(goalId) {
     const g = goalById(goalId);
     if (!g || g.completed || !hasPlan(goalId)) return null;
+    if (!weeksAhead(goalId) && g.targetDate && g.targetDate > today() && !(g.planNote && g.planNote.weekOf === mondayOf(today()))) {
+      return { state: "extend", text: "This plan has no weekly goals or tasks for this week or after. Adjust it to plan the next weeks.", pct: Math.round(pctOf(g) || 0) };
+    }
     const d = driftOf(goalId);
     if (d.state !== "behind" && d.state !== "ahead") return null;
     const pct = Math.round(pctOf(g) || 0), seen = g.planNote && typeof g.planNote.pct === "number" ? g.planNote.pct : null;
@@ -181,7 +190,7 @@
   }
   function dismissNote(goalId) {
     const h = H(), g = goalById(goalId); if (!h || !g) return;
-    h.commitGoals(h.getGoals().map(function (x) { return x.id === goalId ? Object.assign({}, x, { planNote: { pct: Math.round(pctOf(x) || 0), at: Date.now() } }) : x; }));
+    h.commitGoals(h.getGoals().map(function (x) { return x.id === goalId ? Object.assign({}, x, { planNote: { pct: Math.round(pctOf(x) || 0), weekOf: mondayOf(today()), at: Date.now() } }) : x; }));
   }
   // Said (to screen readers; the goal card shows the same words with an Adjust plan button) right after progress changes put you off the pace of a plan.
   // It never opens anything and never takes the place of an Undo.

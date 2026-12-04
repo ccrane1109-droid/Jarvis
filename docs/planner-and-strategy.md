@@ -1,126 +1,134 @@
-# Planner and Strategy
+# Planning, Habits, Goals and Calendar
 
-Planning now has one rule: **the Planner is where you build your days; the Calendar is where you look at them; Strategy is where the long view lives.**
-Nothing new was stored for this. Every screen reads and writes the same records as before (tasks, habits, calendar events, goals, plan items, weekly
-goals, day and week records), so what you ticked in one place is ticked everywhere.
+The old top-level tabs **Planner, Calendar, Habits, Strategy** are gone. Planning now has four tabs, in this order:
 
 ```
-Planning:   Planner   |   Calendar   |   Habits   |   Strategy
-            (build)       (follow)      (the habits   (long view)
-                                         themselves)
+Planning:   Planning   |   Habits   |   Goals   |   Calendar
+            (build your    (what you    (the long    (look at it
+             days)          repeat)      view)        all)
 ```
 
-## Planner (Planning → Planner)
-
-It replaced the Overview. Three tabs, each with the same bar: **‹ previous · what you are looking at · next ›**, a **Now** shortcut, **+ Add**, the
-compact **JARVIS** button, and **⋯ More**. The tab you left on is remembered on this phone only (`jarvisPlannerUi`, not backed up).
-
-### Daily Planner
-
-| Card | What it shows |
-|---|---|
-| **Heads up** | Only when there is something: things that overlap, a day over your workload limit, a deadline today. A task with no time yet is not a warning here, it is in its own card. Overlaps offer **Review with the planning assistant** (opens in place; you stay in the Planner) |
-| **Today's focus** | The day's **top three** (choose, suggest, tick, remove), **Goals this week** (the weekly goals, ticked here or in Strategy) and the month's goals in one line. If you used the focus timer that day: "Focused today: 35 min in 2 sessions" |
-| **Schedule** | Everything with a time, in order: time blocks, calendar events, timed tasks and **scheduled habits** (each at its time), with overlaps flagged by name, free stretches that never start on top of a habit, and a **+ Plan** button on each free stretch. Tick a row; a habit with a daily count (3 glasses) shows **− 1/3 +** so each time counts. Each row has a menu: Start a focus session, Reschedule (later today, tomorrow, undo), Open it. Done things fold into **Show done** |
-| **Waiting for a time** | Tasks for the day that have none yet, each with **Schedule**; the steps of goals that serve the day; **+ Task**, **+ Habit** |
-| **Habits** | Habits with no set time, and "a few days a week" habits with their week so far; a link to **Open Habits** |
-| **Daily review** | Notes for the day and the end-of-day reflection with quick prompts (Went well, Got in the way, One change for tomorrow). Saved as you type, in the day's own record |
-
-### Weekly Planner
-
-**Weekly goals** (both categories, with steps), the week's **top three** with the reasons each is suggested, **The week** (seven day buttons: what is scheduled, how
-much is free, what still needs a time; tap a day to plan it), **Tasks to place** (this week's tasks with no time, by day, each with **Schedule**),
-**Habits this week** (a grid, a habit by day, ticked in place), intentions (start doing / stop doing), and the **weekly review**: the week's numbers counted
-from your records, what went well, what to change, the next focus, and the carry-forward of unfinished tasks. Its week is the same week Strategy's weekly
-goals show, so moving one moves the other.
-
-### Monthly Planner
-
-**Monthly goals** (SMART-linked and independent), the quarterly goals above them, the month's **weeks** (tap one to plan it), a **month grid** (each day
-with what is on it), the month's tasks and inbox, the overview and money figures, and the **monthly review**.
-
-### What is not in the Planner
-
-* **Overdue clutter.** Earlier open tasks are not listed in the main Planner and are never counted as overlaps or "waiting". They are in
-  **⋯ More → Earlier tasks (N)**, where each one can be moved to today, marked done or put away. Nothing is deleted, and nothing is moved without you.
-* **Goals editing, plan items, vision.** Those are Strategy.
-
-## Calendar (Planning → Calendar)
-
-It reflects the Planner automatically because it reads the same records through the same schedule layer. A task you give a time in the Planner, a habit
-you put on the planner, a block, a moved habit (for one day), a ticked row: all appear in the Calendar as soon as they change, and ticking in the Calendar
-shows in the Planner.
-
-* **Day** and **Week** are the "follow" layout: the timeline, the free time in words ("3 h free"), the top three in a small line, and a **Plan this day** button that opens
-  that day in the Daily Planner. The editing cards moved to the Planner.
-* **Month**, the Hours grid, Agenda, event forms, repeats and Google Calendar sync are unchanged.
-* **+ Add** on the Calendar offers **Event** and **Plan in the Planner** (tasks, habits and time blocks are built in the Planner).
-
-## Habits (Planning → Habits)
-
-Unchanged, and still the one place a habit is created and edited: several days a week, several times a day (a daily count with its own ticks), a usual time
-and duration, a different time for one day, pauses and skips, and a link between a habit and a task that stands for it. Because the Planner and the Calendar read
-the same schedule, a habit you plan for 7:00 on Mondays and Thursdays appears at 7:00 on those days in the Planner's Schedule and in the Calendar, and
-ticking it in any of the three ticks it in all.
-
-## Strategy (Planning → Strategy)
-
-One page, in this order:
-
-1. **Vision board** (pictures, your five-year vision, target date; see [vision-board.md](vision-board.md))
-2. **1–5-year SMART goals**: each a card with progress, the SMART facts, its roadmap, what is linked to it (quarterly, monthly, weekly goals, tasks, habits),
-   its yearly steps, and **Plan it with JARVIS** when AI is available. A "SMART goal" is a goal with the SMART fields or marked long-term.
-3. **Quarterly goals**
-4. **Monthly goals**
-5. **Weekly goals**
-6. **Daily and weekly reviews**: the recent ones, newest first, with **Write** for today or this week
-
-Quarterly, monthly and weekly goals each have **two categories**:
-
-| Category | What belongs in it |
-|---|---|
-| **SMART-linked** | A goal that serves one of your SMART goals: it names one directly, or sits under a quarterly or monthly goal that does |
-| **Independent** | Everything else: a goal that stands on its own |
-
-You choose when you add it (**SMART goal it serves**, or leave it empty), and you can change it later. The grouping is worked out from the links every time you
-look, so a goal whose SMART goal was deleted simply becomes independent; nothing is rewritten. A quarter holds up to 3 SMART-linked and 3 independent
-quarterly goals.
-
-Insights (the numbers, risks and recommendations that used to be Strategy's Overview) is one tap away from the header and has a Back to Strategy button.
-
-## JARVIS (optional)
-
-JARVIS is one small button (✦ JARVIS) in the Planner's toolbar, and a line on Home. It opens a short menu, and everything it proposes goes through the review
-screen: you can edit each item, switch it off, and only then apply it; every plan can be undone. Details, costs and setup: [ai-planning.md](ai-planning.md).
-
-**Breaking a SMART goal down.** *Plan it with JARVIS* on a SMART goal proposes, top down and each piece linked to its parent: quarterly goals → monthly goals
-→ weekly objectives (with steps) → daily tasks → the habits that serve it. Pieces that are already there are switched off as duplicates.
-
-**Without AI.** When you are signed out, the master switch is off, or the server isn't set up, the button says "JARVIS isn't ready" and the JARVIS rows in Strategy are
-hidden. Everything above works without it: you add goals, tasks, habits and blocks yourself, schedule them from **Waiting for a time**, and review the day and week.
-
-## Your data
-
-* **Nothing was moved, rewritten or deleted** by this change. Goals, habits, tasks, calendar events, plan items, weekly goals, day and week records are in the
-  same keys as before. The only new field is `smartGoalId` on a plan item (optional, ignored by older code).
-* `jarvisPlannerUi` (the remembered Planner tab) is device-only. `jarvisPlanOverview` (the old Overview's layout choice) stays in your data, unused.
-* A vision you wrote in the older plan settings is offered by the Vision board (**Use it as my vision**) instead of being dropped.
-
-## What changed from the old screens
+The same bar is on every page of the section, the bottom bar's **Planning** button opens the first one, and nothing from the old layout is kept as a
+second copy: there is no Strategy page, no "Planner" tab and no second Goals screen inside Habits. What used to be in them moved:
 
 | Before | Now |
 |---|---|
-| Planning → Overview (layouts Simple / Balanced / Advanced / My own) | Planning → Planner (Daily, Weekly, Monthly); no layouts |
-| Strategy tabs: Overview, Goals, Yearly, Quarterly, Monthly, Weekly | One Strategy page in the order above; Insights behind a button |
-| Vision board at the top of Habits → Progress → Goals | Top of Strategy |
-| Calendar Day: Daily plan card, Still to schedule, Reflection | Planner → Daily; the Calendar has **Plan this day** |
-| Large JARVIS cards on Home, Planning and Goals; day buttons on the Calendar | One compact JARVIS button |
-| Overdue tasks on Planning's main screen | ⋯ More → Earlier tasks |
+| Planner (Daily, Weekly, Monthly) | **Planning**, same three tabs, named **Daily / Weekly / Monthly**, with the sections listed below |
+| Strategy: Vision board, SMART goals, Quarterly, Monthly, Weekly | **Goals**, same order |
+| Strategy: Daily and weekly reviews | Planning: **Daily review** (Daily tab) and **Weekly review** (Weekly tab). A month has no review |
+| Habits > Progress > Goals dashboard | **Goals**, under *1–5 Year SMART Goals* (one goals list, not two) |
+| Strategy insights, yearly objectives, themes, money | Goals: a collapsed *Yearly objectives, themes and money* block under the SMART goals |
+
+Nothing was moved, rewritten or deleted in your data. Goals, plan items, weekly goals, tasks, habits, calendar events, day and week records are in the
+same keys as before.
+
+## Planning
+
+Each tab has the same bar: previous, what you are looking at, next, **Now**, **+ Add**, the compact **JARVIS** button and **⋯ More** (Search, Earlier tasks,
+Routines, Planner hours, Sleep and protected times, Time block categories).
+
+| Tab | Sections, in this order |
+|---|---|
+| **Daily** | Top three priorities · Daily schedule · Scheduled tasks · Scheduled habits · Daily review |
+| **Weekly** | Weekly goals · Weekly schedule · Three things to do this week · Three things to stop doing this week · Weekly review |
+| **Monthly** | Monthly goals · Monthly schedule · Monthly milestones · Progress toward larger goals |
+
+Reviews exist only for a day and a week. **Progress toward larger goals** lists each open goal with its progress and the monthly goals under it this month.
+
+## Habits
+
+Create a habit, pick **several days at once**, give it a **time** and, with **+ Add another time**, up to six times a day. Each time is ticked on its own
+(a habit "Water" at 9:00, 13:00 and 18:00 is three rows, "1 of 3" and so on). A habit that is planned appears, once, in **Planning > Daily** (Scheduled
+habits and the schedule), the **Calendar** (day, week, month) and **Home**; ticking it in any of them ticks it in all. Moving it for one day moves only that
+time.
+
+## Goals
+
+One page, in this order, each section a level of the hierarchy:
+
+1. **Vision Board** (your picture, five-year vision and date; see [vision-board.md](vision-board.md))
+2. **1–5 Year SMART Goals**: the goals list. Each card shows progress, the next step, and **the plan under it**: quarterly, monthly and weekly goals with their
+   progress, deadlines and a *Locked* mark, and its tasks with how much concentration they need
+3. **Quarterly Goals**
+4. **Monthly Goals**
+5. **Weekly Goals**
+
+Quarterly, monthly and weekly goals each have **two categories**: *SMART-linked* (they contribute to a larger goal: they name it, or sit under a goal
+that does) and *Independent* (they stand on their own). You choose when you add one, and can change it later; the grouping is worked out from the links, so
+a goal whose SMART goal was deleted simply becomes independent. Connections are shown both ways: a card says what it is part of, and a SMART goal's card
+lists what is under it with its progress.
+
+## Plan a goal for me
+
+Enter a goal with a **target date** (Goals > **+ New Goal**) and **Plan this goal for me** is ticked. When you save, JARVIS works out, **without the AI, a
+sign-in or any cost**, from the date and the numbers you gave (start, now, target; or the milestones you listed):
+
+* **quarterly goals** to the end of the goal, each with a deadline (the end of the quarter) and the figure to reach
+* **monthly goals** under them, each with a deadline (the end of the month)
+* **weekly goals** for the next two weeks (a number to add that week, and steps), under the right monthly goal
+* **daily tasks**: focused sessions (deep work) and a short weekly check, on your planner days, each **with a time**
+* **a habit** ("Look at <goal>", five minutes) with a time, so it shows in Planning, the Calendar and Home
+* **a task for each milestone** you listed that has a date
+
+It then opens on the **review screen** (the same one the AI uses). Nothing exists until you approve it:
+
+| You can | How |
+|---|---|
+| **Edit** | A row's title, deadline, day, time, minutes or concentration level |
+| **Lock** | Stops a later adjustment from changing or removing it |
+| **Remove** | Takes the row and everything under it out of this plan |
+| **Regenerate** | *Regenerate…* asks for sessions a week, minutes a session, quarters and weeks to plan, then makes a new plan; it never goes to the AI |
+| **Approve** | *Apply (n)* adds the ticked rows; *Undo this plan* removes them again (anything you had already finished stays) |
+
+Everything it makes is marked as made by the planner (not "AI"), is linked to the goal, and appears under the goal on Goals, in Planning, on the Calendar
+and on Home. **Plan it for me** is on any goal that has no plan yet; **Plan it again** and **Plan it with JARVIS** (only when the AI is on) are in the open card.
+
+### When progress changes
+
+The goal card compares your progress with the share of time used. When you are clearly behind (or ahead) of the pace, it says so ("You are about 24% behind…")
+with **Adjust plan** and **Not now**. **Adjust plan** works the plan out again from where you are now and shows only:
+
+* changes to the quarterly and monthly goals and weekly goals **the planner made and you did not lock** (new figures and deadlines)
+* new weeks and tasks it had not planned yet
+
+Locked items are shown as locked and switched off; things you made yourself, finished things and tasks already in your list are left alone.
+
+### Locking and removing later
+
+Under each goal's plan: every quarterly, monthly and weekly goal has **Edit, Lock/Unlock, Remove**, and every task **Lock/Unlock, Remove**. Removing
+shows an *Undo* for a few seconds.
+
+## Energy-based scheduling
+
+Every task can say how much concentration it needs: **Deep work** (high), **Moderate work** (medium) or **Light work** (low). A task that says nothing is
+treated as moderate, and the answer says so. **Schedule them for me** (Planning > Daily, and the week) proposes times for tasks that have none:
+
+1. Deep work first, in the earliest free stretch that is long enough; moderate work after the first deep session; light work later, from the middle of your planner hours.
+2. Around everything you already have: events, time blocks, tasks with a time and planned habits, each with a break on both sides.
+3. Never inside your protected times (sleep, meals, family…) and never outside your **planner hours**. The break length is a setting (⋯ More > Planner hours).
+4. On today, never before now. A locked task is not given a time. A task is never moved to another day.
+
+You see the proposal first, and apply it (and can undo it). Plans from *Plan this goal for me* are timed the same way.
+
+## Calendar
+
+Everything is drawn from the same records, so a change in one place is the change everywhere, once:
+
+| On the Calendar | From |
+|---|---|
+| Tasks, with their times | Planning, Goals (plan tasks), the To-Do list |
+| Habits at every time | Habits (shown once, not also as a task) |
+| Goal target dates and milestone dates | Goals |
+| **Quarterly and monthly goal deadlines** (all-day) | the plan under a goal; they open the goal (or Planning, for an independent one) |
+| Events, time blocks | Calendar, Planning |
+
+## JARVIS (AI), optional
+
+The AI (Plan it with JARVIS, the assistant, the daily plan…) still works as before and still needs sign-in, the master switch and the server; see
+[ai-planning.md](ai-planning.md). Goal planning above does not.
 
 ## Tests
 
-* Unit: `cd functions && npm test` (`planner-logic.test.js` covers the grouping, week and month maths; `ai-apply-logic.test.js` the linked, editable weekly goals).
-* Browser (headless Chromium, fake JARVIS server, fixed clock): Strategy order and categories; Planner Daily, Weekly and Monthly; Calendar follows the Planner
-  both ways; habits with several times a day; earlier tasks; AI on and off; mobile at 320, 360, 390, 768 and 1100 px with axe (WCAG 2.0/2.1 A and AA plus best practice).
+* Unit: `cd functions && npm test` (planner-logic, goal-planner-logic, energy-schedule-logic, habit-plan-logic, ai-apply-logic and more).
+* Browser (headless Chromium, fixed clock, fake JARVIS server): `nv/n1` navigation and page structure; `nv/h1` habits; `nv/e1` energy scheduling; `nv/g1` the whole goal-planning workflow with the AI off.
 * **Not tested:** a live Claude answer, the deployed function, a real iPhone, two real devices syncing.
-* **Known limit:** at 320 px the two seven-column rows (the month grid and the week's intention day buttons) are about 37–39 px wide and 44–48 px tall.

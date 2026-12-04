@@ -196,7 +196,12 @@
   function planNoteHtml(g) {
     const P = GPl(); if (!P || g.completed) return "";
     const n = P.noteFor(g.id);
-    if (!n) return "";
+    if (!n) {                                                  // no plan to adjust: still say how the goal stands against its date, in a quiet line
+      const ai = aiOn() && window.JarvisAIUI.paceMap ? window.JarvisAIUI.paceMap()[g.id] : null;      // with the AI on, its own reading of the pace (and "add your starting number")
+      if (ai && ai.label) return '<p class="gd-pace">' + esc(ai.label + (ai.expected !== undefined ? " (" + ai.expected + "% of the time used)" : "")) + '</p>';
+      const d = P.driftOf(g.id);
+      return d && d.state !== "unknown" && d.text ? '<p class="gd-pace">' + esc(d.text) + '</p>' : "";
+    }
     return '<p class="gd-plan-note is-' + esc(n.state) + '" role="status"><span>' + esc(n.text) + '</span> <button type="button" class="gd-link" data-gd="plan-adjust" data-id="' + esc(g.id) + '">Adjust plan</button> <button type="button" class="gd-link" data-gd="plan-dismiss" data-id="' + esc(g.id) + '">Not now</button></p>';
   }
   function planButtonsHtml(g) {
@@ -205,25 +210,44 @@
     return has ? '<button type="button" class="btn btn-secondary" data-gd="plan-adjust" data-id="' + id + '">Adjust plan</button>'
       : '<button type="button" class="btn btn-secondary" data-gd="plan" data-id="' + id + '">Plan it for me</button>';
   }
+  // The SMART facts a goal was given (by you or by JARVIS) and its roadmap: what the goal is, in the five words.
+  function smartFactsHtml(g) {
+    const sm = g.smart && typeof g.smart === "object" ? g.smart : {}, list = function (a) { return Array.isArray(a) && a.length ? a.join("; ") : ""; };
+    const row = function (k, v) { return v ? '<div class="sp-fact"><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>' : ""; };
+    const due = GL.isDate(g.targetDate) ? fmtDate(g.targetDate) : "";
+    const facts = row("Specific", sm.specific) + row("Measurable", sm.measurable) + row("Achievable", sm.achievable) + row("Relevant", sm.relevant) + row("Time-bound", due) + row("Starting point", sm.startingPoint) + row("Obstacles", list(sm.obstacles)) + row("Resources", list(sm.resources));
+    let h = "";
+    if (facts && (sm.specific || sm.measurable || sm.achievable || sm.relevant || sm.startingPoint)) h += '<h3 class="gd-h4">SMART</h3><dl class="sp-facts">' + facts + '</dl>';
+    if (sm.needsStart) h += '<p class="gd-none">This goal needs your starting number before JARVIS can say how far along it is. Choose Edit to add it.</p>';
+    if (Array.isArray(g.roadmap) && g.roadmap.length) h += '<h3 class="gd-h4">Roadmap</h3><ol class="gd-road">' + g.roadmap.map(function (r) { return '<li><strong>' + esc(r.label) + '</strong> <span class="gd-tn-d">' + esc(r.period) + '</span><br>' + esc(r.outcome) + '</li>'; }).join("") + '</ol>';
+    return h;
+  }
   function moreHtml(g, p) {
     const sup = supports(g.id), loose = looseTasks(g);
     let h = '<div class="gd-more" id="gdMore_' + esc(g.id) + '">';
     if (g.description) h += '<p class="gd-desc">' + esc(g.description) + '</p>';
+    h += smartFactsHtml(g);
     h += treeHtml(g);
     h += '<h3 class="gd-h4">Milestones</h3>' + msListHtml(g, p);
     h += '<h3 class="gd-h4">Tasks</h3>';
     h += loose.length ? '<ul class="gd-tasks">' + loose.slice(0, 6).map(function (t) {
       return '<li class="gd-task' + (t.completed ? " is-done" : "") + '"><button type="button" class="cal-tick' + (t.completed ? " done" : "") + '" data-gd="task-tick" data-task="' + esc(t.id) + '" aria-pressed="' + !!t.completed + '" aria-label="' + (t.completed ? "Done: " : "Mark done: ") + esc(t.text) + '">' + (t.completed ? "&#10003;" : "") + '</button><span class="gd-task-t">' + esc(t.text) + (t.energy ? ' <span class="gd-made">' + esc(({ deep: "Deep", moderate: "Moderate", light: "Light" })[t.energy] || "") + '</span>' : "") + madeMark(t) + lockMark(t) + '</span><span class="gd-task-d">' + esc(fmtDate(t.date)) + (t.time ? " " + esc(t.time) : "") + '</span>' + toolsHtml("task", t) + '</li>';
     }).join("") + '</ul>' : '<p class="gd-none">No tasks yet.</p>';
-    h += '<div class="gd-more-actions">' + (GPl() && GPl().hasPlan(g.id) ? '<button type="button" class="btn btn-secondary" data-gd="plan-again" data-id="' + esc(g.id) + '">Plan it again</button>' : "") + (aiOn() && GPl() ? '<button type="button" class="btn btn-secondary" data-gd="plan-ai" data-id="' + esc(g.id) + '">Plan with AI</button>' : "") + '<button type="button" class="btn btn-secondary" data-gd="task-new" data-id="' + esc(g.id) + '">+ Add a task</button><button type="button" class="btn btn-secondary" data-gd="link" data-id="' + esc(g.id) + '">' + (sup.length ? "Change plan link" : "Link to a plan item") + '</button></div>';
+    h += '<div class="gd-more-actions">' + (GPl() && GPl().hasPlan(g.id) ? '<button type="button" class="btn btn-secondary" data-gd="plan-again" data-id="' + esc(g.id) + '">Plan it again</button>' : "") + (aiOn() && GPl() ? '<button type="button" class="btn btn-secondary" data-gd="plan-ai" data-id="' + esc(g.id) + '">Plan it with JARVIS</button><button type="button" class="btn btn-secondary" data-ai="goal-steps" data-id="' + esc(g.id) + '">Recommended next steps</button>' : "") + '<button type="button" class="btn btn-secondary" data-act="smart-addq" data-id="' + esc(g.id) + '">Add a quarterly goal</button><button type="button" class="btn btn-secondary" data-gd="task-new" data-id="' + esc(g.id) + '">+ Add a task</button><button type="button" class="btn btn-secondary" data-gd="link" data-id="' + esc(g.id) + '">' + (sup.length ? "Change plan link" : "Link to a plan item") + '</button></div>';
     return h + '</div>';
+  }
+  // "3-year goal" on a goal that is a year or more away: the 1 to 5 year goals stand out from the shorter ones in the same list.
+  function yearsBadge(g) {
+    const PX = window.JarvisPlannerLogic; if (!PX || !GL.isDate(g.targetDate) || g.completed) return "";
+    const y = PX.spanYears(today(), g.targetDate);
+    return y !== null && Math.round(y) >= 1 ? '<span class="gd-cat gd-years">' + Math.round(y) + '-year goal</span>' : "";
   }
   function cardHtml(g, steps) {
     const p = GL.progress(g, tasks()), due = GL.dueInfo(g.targetDate, today()), open = !!ui.open[g.id], id = esc(g.id), pri = GL.priorityOf(g), sup = supports(g.id), nx = GL.nextFor(steps, g.id);
     const cat = catLabel(g);
     let h = '<article class="gd-card' + (g.completed ? " is-done" : "") + '" data-goal="' + id + '" aria-labelledby="gdN_' + id + '">';
     h += '<div class="gd-top"><button type="button" class="gd-main" data-gd="toggle" data-id="' + id + '" aria-expanded="' + open + '" aria-controls="gdMore_' + id + '"><span class="gd-name" id="gdN_' + id + '">' + esc(g.name) + '</span>' +
-      '<span class="gd-meta">' + (cat ? '<span class="gd-cat">' + esc(cat) + '</span>' : "") + (pri !== "medium" && !g.completed ? '<span class="gd-prio is-' + pri + '">' + priLabel(pri) + ' priority</span>' : "") +
+      '<span class="gd-meta">' + (g.ai ? '<span class="vb-ai" title="' + (g.ai.src === "rules" ? "Made by the JARVIS planner" : "Made with JARVIS AI") + '">' + (g.ai.src === "rules" ? "planner" : "AI") + '</span>' : "") + (yearsBadge(g)) + (cat ? '<span class="gd-cat">' + esc(cat) + '</span>' : "") + (pri !== "medium" && !g.completed ? '<span class="gd-prio is-' + pri + '">' + priLabel(pri) + ' priority</span>' : "") +
       (g.completed ? '<span class="gd-due is-done">Completed</span>' : GL.isDate(g.targetDate) ? '<span class="gd-due is-' + due.tone + '">' + esc(fmtDate(g.targetDate)) + ' · ' + esc(due.text.replace(/^Due /, "")) + '</span>' : '<span class="gd-due is-none">No target date</span>') + '</span></button>' +
       '<span class="gd-pct" aria-hidden="true">' + p.pct + '%</span></div>';
     h += barHtml(p.pct, g.name, g.completed) + '<span class="visually-hidden">' + p.pct + ' percent complete</span>';
@@ -252,7 +276,7 @@
     const shown = GL.order(GL.filter(all, ui.filter)), steps = GL.steps(all, tl, td);
     const active = shown.filter(function (g) { return !g.completed; }), done = shown.filter(function (g) { return g.completed; });
     const keep = document.activeElement && document.activeElement.closest && document.activeElement.closest("#gdRoot") ? focusKey(document.activeElement) : "";
-    let h = '<div class="gd-head"><button type="button" class="btn btn-primary gd-new" data-gd="new">+ New Goal</button>' + (aiOn() ? '<button type="button" class="btn btn-secondary" data-ai="new-goal">New goal with JARVIS</button>' : "") + '</div>';
+    let h = '<div class="gd-head"><button type="button" class="btn btn-primary gd-new" data-gd="new">+ New Goal</button>' + (aiOn() ? '<button type="button" class="btn btn-secondary" data-ai="new-goal">New SMART goal with JARVIS</button>' + (active.length ? '<button type="button" class="btn btn-secondary" data-ai="progress">How am I doing?</button>' : "") : "") + '</div>';
     if (!all.length) {
       h += '<div class="gd-empty"><p class="gd-empty-t">What are you working toward?</p><p class="gd-empty-s">Set a goal, split it into milestones, and JARVIS will show how close you are and what to do next.</p><button type="button" class="btn btn-primary" data-gd="new">+ New Goal</button></div>';
     } else {

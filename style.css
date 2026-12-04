@@ -6728,3 +6728,7 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .ai-op-tools { display: flex; flex-wrap: wrap; gap: 2px 4px; }
 .ai-rules-note { margin: 0 0 8px; }
 .gd-task .gd-tn-tools { margin-left: auto; }
+.gd-road { margin: 6px 0 0; padding-left: 20px; font-size: 14px; display: grid; gap: 6px; color: var(--text); overflow-wrap: anywhere; }
+.sp-wg-pct { display: block; }
+.gd-plan-note.is-extend { border-color: var(--card-border); }
+.gd-pace { margin: 0; font-size: 13px; color: var(--text-dim); overflow-wrap: anywhere; }

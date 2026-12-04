@@ -103,10 +103,15 @@
 
   /* ---------------- 5 · weekly goals ---------------- */
 
+  // How far along a weekly goal is: its steps ticked, or done / not done when it has none.
+  function wgProgress(g) {
+    const steps = Array.isArray(g.steps) ? g.steps : [], n = steps.filter(function (x) { return x && x.done; }).length, pct = PX.weekGoalPct(g);
+    return '<span class="sp-card-parent sp-wg-pct">' + (steps.length ? n + " of " + steps.length + (steps.length === 1 ? " step" : " steps") + " · " : "") + pct + "%</span>";
+  }
   function weekGoalHtml(c, g, sid) {
     const parent = g.parentId ? (c.nmap[g.parentId] ? c.nmap[g.parentId].title : (c.wmap[g.parentId] ? c.wmap[g.parentId].title : "")) : "";
     const steps = Array.isArray(g.steps) ? g.steps : [];
-    return '<li class="sp-wg' + (g.done ? " is-done" : "") + '" data-wg="' + esc(g.id) + '"><label class="sp-wg-main"><input type="checkbox" data-act="wg-toggle" data-id="' + esc(g.id) + '"' + (g.done ? " checked" : "") + '> <span class="sp-wg-t">' + esc(g.title) + '</span>' + (g.ai ? ' <span class="vb-ai" title="Made with JARVIS AI">AI</span>' : "") + '</label>' +
+    return '<li class="sp-wg' + (g.done ? " is-done" : "") + '" data-wg="' + esc(g.id) + '"><label class="sp-wg-main"><input type="checkbox" data-act="wg-toggle" data-id="' + esc(g.id) + '"' + (g.done ? " checked" : "") + '> <span class="sp-wg-t">' + esc(g.title) + '</span>' + (g.ai ? (g.ai.src === "rules" ? ' <span class="vb-ai" title="Made by the JARVIS planner">planner</span>' : ' <span class="vb-ai" title="Made with JARVIS AI">AI</span>') : "") + (g.locked ? ' <span class="vb-ai" title="Locked: JARVIS will not change it">Locked</span>' : "") + '</label>' + wgProgress(g) +
       (parent ? '<span class="sp-card-parent">Part of: ' + esc(parent) + '</span>' : "") + (sid ? '<span class="sp-card-parent">SMART goal: ' + esc(smartNameOf(c, sid)) + '</span>' : "") +
       (steps.length ? '<ul class="sp-wg-steps">' + steps.map(function (s) { return '<li><label class="sp-wg-step"><input type="checkbox" data-act="wg-step" data-id="' + esc(g.id) + '" data-step="' + esc(s.id) + '"' + (s.done ? " checked" : "") + '> <span class="' + (s.done ? "sp-wg-done" : "") + '">' + esc(s.text) + '</span></label></li>'; }).join("") + '</ul>' : "") +
       '<span class="sp-wg-acts"><button type="button" class="btn btn-secondary" data-act="wg-edit" data-id="' + esc(g.id) + '" aria-label="Edit weekly goal: ' + esc(g.title) + '">Edit</button><button type="button" class="btn btn-secondary" data-act="wg-remove" data-id="' + esc(g.id) + '" aria-label="Remove weekly goal: ' + esc(g.title) + '">Remove</button></span></li>';
