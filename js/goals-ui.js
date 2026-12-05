@@ -204,8 +204,9 @@
   // A goal made in the SMART steps: how it is going (the rules and reasons are on its dashboard) and what is ready to be planned.
   function smartLineHtml(g) {
     const SP = window.JarvisSmartProgress, P = GPl(); if (!SP || g.completed) return "";
-    const st = SP.status(g, tasks(), today()), offers = P && P.offers ? P.offers(g.id) : [];
+    const st = SP.status(g, tasks(), today()), offers = P && P.offers ? P.offers(g.id) : [], AD = window.JarvisSmartAdapt, sug = AD && AD.count ? AD.count(g) : 0;
     return '<p class="gd-pace is-' + esc(st.state) + '"><span class="gd-state">' + esc(st.label) + '</span> ' + esc(st.reasons[0] || "") + '</p>' +
+      (sug ? '<p class="gd-plan-note is-extend" role="status"><span>' + sug + (sug === 1 ? " adjustment is" : " adjustments are") + ' suggested for your approval.</span> <button type="button" class="gd-link" data-gd="dash" data-id="' + esc(g.id) + '">Review</button></p>' : "") +
       (offers.length ? '<p class="gd-plan-note is-extend" role="status"><span>' + esc(offers.slice(0, 3).map(function (o) { return o.label; }).join(", ")) + (offers.length > 3 ? " +" + (offers.length - 3) : "") + ' ' + (offers.length === 1 ? "is" : "are") + ' ready to be planned.</span> <button type="button" class="gd-link" data-gd="plan" data-id="' + esc(g.id) + '">Plan it</button></p>' : "");
   }
   function planNoteHtml(g) {
