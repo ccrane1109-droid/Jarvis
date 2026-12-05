@@ -6810,3 +6810,13 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .gd-metrics { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 14px; } .gd-metrics li { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .gd-state { font-weight: 800; }
 .gd-pace.is-behind .gd-state { color: var(--danger, #ff6b6b); } .gd-pace.is-ahead .gd-state, .gd-pace.is-ontrack .gd-state, .gd-pace.is-done .gd-state { color: var(--green); } .gd-pace.is-review .gd-state { color: var(--warning, #f5a524); }
+
+/* SMART goals: suggested adjustments (nothing is applied until approved) */
+.sd-sug { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sd-s { padding: 12px; border: 1px solid var(--card-border); border-left-width: 4px; border-radius: 12px; display: grid; gap: 6px; min-width: 0; }
+.sd-s.is-warn { border-left-color: var(--warning, #f5a524); } .sd-s.is-info { border-left-color: var(--accent-hover); }
+.sd-s-h { overflow-wrap: anywhere; } .sd-s-why, .sd-s-assume { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.sd-s-fx { font-size: 13px; } .sd-s-fx ul { margin: 2px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
+.sd-f { display: grid; gap: 4px; } .sd-f label { font-size: 13px; font-weight: 600; } .sd-f input, .sd-f select { min-height: 44px; max-width: 100%; }
+.sd-s-act { display: flex; flex-wrap: wrap; gap: 8px; } .sd-s-act .btn { flex: 1 1 140px; }
+.sd-s-err { margin: 0; }

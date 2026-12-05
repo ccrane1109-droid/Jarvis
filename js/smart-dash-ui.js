@@ -18,7 +18,7 @@
   if (!GL || !SP || !SR) return;
 
   const open = {};         // folded cards and tree levels: key -> true when open (kept while the page is open)
-  const DEFAULT_OPEN = { status: true, numbers: true, next: true, roadmap: true };
+  const DEFAULT_OPEN = { status: true, numbers: true, next: true, sugg: true, roadmap: true };
 
   function core() { return window.JarvisCore; }
   function esc(s) { return core().escapeHtml(s); }

@@ -259,5 +259,5 @@
     if (el) { el.textContent = ""; window.setTimeout(function () { el.textContent = n.text + " The goal has an Adjust plan button."; }, 30); }
   }
 
-  window.JarvisGoalPlan = { isSmart: isSmart, offers: offers, needsCheckpoints: needsCheckpoints, planEven: planEven, plan: plan, adjust: adjust, regenerate: regenerate, hasPlan: hasPlan, driftOf: driftOf, noteFor: noteFor, dismissNote: dismissNote, afterProgress: afterProgress, build: build };
+  window.JarvisGoalPlan = { freeMap: freeMap, days: plannerDays, isSmart: isSmart, offers: offers, needsCheckpoints: needsCheckpoints, planEven: planEven, plan: plan, adjust: adjust, regenerate: regenerate, hasPlan: hasPlan, driftOf: driftOf, noteFor: noteFor, dismissNote: dismissNote, afterProgress: afterProgress, build: build };
 })();
