@@ -54,14 +54,20 @@ test("due wording: overdue, today, tomorrow, soon, later, none", () => {
   assert.equal(G.dueInfo("", TODAY).tone, "none");
 });
 
-test("category chips: the four, All Goals, and Other only when some goal needs it; filtering keeps unknown categories", () => {
-  const goals = [old({ id: "a", category: "Business" }), old({ id: "b", category: "health " }), old({ id: "c", category: "Fitness" }), old({ id: "d", category: "" })];
+test("category chips: the eight standard categories, your own, All Goals and Other; older names land on the same chip", () => {
+  const goals = [old({ id: "a", category: "Business" }), old({ id: "b", category: "health " }), old({ id: "c", category: "Fitness" }), old({ id: "d", category: "" }), old({ id: "e", category: "Travel" }), old({ id: "f", category: "learning" })];
   const chips = G.chips(goals);
-  assert.deepEqual(chips.map((c) => [c.key, c.count]), [["all", 4], ["business", 1], ["health", 1], ["learning", 0], ["personal", 0], ["other", 2]]);
-  assert.deepEqual(G.chips([old({ category: "Learning" })]).map((c) => c.key), ["all", "business", "health", "learning", "personal"], "no Other chip with nothing in it");
-  assert.deepEqual(G.filter(goals, "other").map((g) => g.id), ["c", "d"]);
-  assert.equal(G.filter(goals, "all").length, 4);
+  assert.deepEqual(chips.map((c) => [c.key, c.count]), [["all", 6], ["business", 1], ["education", 1], ["health", 2], ["c:travel", 1], ["other", 1]]);
+  assert.equal(chips.find((c) => c.key === "c:travel").label, "Travel", "your own category keeps your words");
+  assert.deepEqual(G.chips([old({ category: "Learning" })]).map((c) => c.key), ["all", "education"], "no Other chip with nothing in it");
+  assert.deepEqual(G.CATEGORIES.map((c) => c[1]), ["Business", "Finances", "Education", "Faith", "Health", "Skills", "Personal Development", "Lifestyle"]);
+  assert.deepEqual(G.filter(goals, "other").map((g) => g.id), ["d"]);
+  assert.deepEqual(G.filter(goals, "health").map((g) => g.id), ["b", "c"], "Fitness is health");
+  assert.equal(G.filter(goals, "all").length, 6);
   assert.equal(G.filter(goals, "health")[0].category, "health ", "the saved category text is never rewritten");
+  assert.equal(G.categoryLabel("learning"), "Education");
+  assert.equal(G.categoryLabel("Travel"), "Travel");
+  assert.equal(G.categoryLabel(""), "");
 });
 
 test("the list: active goals by target date then importance, finished ones last", () => {
@@ -223,4 +229,89 @@ test("damaged records are skipped, never thrown on", () => {
   assert.doesNotThrow(() => { G.stats(junk, [], TODAY); G.order(junk); G.chips(junk); G.steps(junk, null, TODAY); G.calendarItems(junk, null, "2026-11-01", "2026-11-30"); });
   assert.deepEqual(G.milestones(junk[5]).map((m) => m.id), ["m"]);
   assert.equal(G.stats(junk, [], TODAY).active, 1);
+});
+
+/* ---------------- SMART goals: several metrics, checkpoints, history ---------------- */
+
+const smart = (o) => Object.assign({ id: "s1", name: "Reach $50k", trackMode: "metrics", targetDate: "2027-12-03", createdAt: Date.parse("2026-12-03T12:00:00Z"),
+  metrics: [{ id: "m1", name: "Sales", kind: "money", start: 0, current: 5000, target: 50000 }, { id: "m2", name: "Orders", kind: "number", unit: "orders", start: 0, current: 30, target: 300, weight: 2 }],
+  milestones: [{ id: "c1", text: "Samples approved", done: true }, { id: "c2", text: "Launch", due: "2027-03-01" }] }, o || {});
+
+test("metrics: money, number, percent and recurring are read with safe defaults; a metric with no starting number is not made up", () => {
+  const ms = G.metrics(smart({ metrics: [{ id: "a", name: "Sales", kind: "money", start: 0, target: 100 }, { id: "b", name: "Posts", kind: "recurring", target: 48 }, { id: "c", name: "Loss", kind: "percent", target: 100 }, { id: "d", name: "Followers", kind: "number", target: 1000 }, { id: "e", kind: "weird", target: 1 }, { name: "no id" }] }));
+  assert.deepEqual(ms.map((m) => [m.id, m.kind, m.unit, m.startKnown]), [["a", "money", "$", true], ["b", "recurring", "times", true], ["c", "percent", "%", true], ["d", "number", "", false], ["e", "number", "", false]]);
+  assert.equal(G.metricPct(ms[3]), null, "no starting number: no percentage");
+  assert.equal(G.metricPct(ms[0]), 0);
+});
+
+test("progress of a goal with metrics: the weighted average of its metrics and its checkpoints; finished tasks are not counted by themselves", () => {
+  const g = smart(), p = G.progress(g, [{ id: "t1", completed: true, goalId: "s1" }, { id: "t2", completed: true, goalId: "s1" }]);
+  assert.equal(p.mode, "metrics");
+  // Sales 10% (weight 1), Orders 10% (weight 2), checkpoints 1 of 2 = 50% (weight 3): (10 + 20 + 150) / 6 = 30
+  assert.deepEqual([p.pct, p.done, p.total], [30, 1, 2]);
+  assert.deepEqual(p.metrics.map((m) => [m.id, m.pct]), [["m1", 10], ["m2", 10]]);
+  assert.equal(p.reached, false);
+  const noMetricStart = G.progress(smart({ metrics: [{ id: "m1", name: "Followers", kind: "number", target: 1000 }], milestones: [] }), []);
+  assert.deepEqual([noMetricStart.pct, noMetricStart.needsStart, noMetricStart.reached], [0, 1, false], "a metric that still needs its starting number counts as nothing, and says so");
+  const done = G.progress(smart({ metrics: [{ id: "m1", name: "Sales", kind: "money", start: 0, current: 50000, target: 50000 }], milestones: [{ id: "c1", text: "A", done: true }] }), []);
+  assert.deepEqual([done.pct, done.reached], [100, true]);
+  const down = G.progress(smart({ metrics: [{ id: "w", name: "Weight", kind: "number", unit: "lb", start: 200, current: 190, target: 180 }], milestones: [] }), []);
+  assert.equal(down.pct, 50, "a number that has to go down is measured the same way");
+  assert.equal(G.progress({ id: "x", name: "old", trackMode: "numeric", startValue: 0, currentValue: 5, targetValue: 10 }, []).pct, 50, "older goals are measured exactly as before");
+});
+
+test("setMetric: records where you are now in the metric's history and the goal's progress history; the first number becomes the start when none was given", () => {
+  const goals = [smart({ metrics: [{ id: "m1", name: "Sales", kind: "money", start: 0, current: 5000, target: 50000 }, { id: "m3", name: "Followers", kind: "number", target: 1000 }] })];
+  const r = G.setMetric(goals, "s1", "m1", "12500", { now: Date.UTC(2026, 11, 5, 15), today: "2026-12-05" }, []);
+  assert.ok(r.ok);
+  const m = G.metrics(r.goal).find((x) => x.id === "m1");
+  assert.deepEqual([m.current, m.history], [12500, [{ date: "2026-12-05", value: 12500 }]]);
+  assert.equal(r.goal.history.length, 1);
+  assert.match(r.goal.history[0].text, /Sales: 12500 of 50000/);
+  const again = G.setMetric(r.goals, "s1", "m1", "13000", { now: Date.UTC(2026, 11, 5, 18), today: "2026-12-05" }, []);
+  assert.equal(G.metrics(again.goal).find((x) => x.id === "m1").history.length, 1, "one entry a day: the last number that day");
+  const first = G.setMetric(goals, "s1", "m3", "120", { now: 1, today: "2026-12-05" }, []);
+  assert.deepEqual(G.metrics(first.goal).find((x) => x.id === "m3").startKnown, true, "the first number you give is where you started");
+  assert.equal(G.setMetric(goals, "s1", "m1", "abc", {}, []).ok, false);
+  assert.equal(G.setMetric(goals, "s1", "nope", "1", {}, []).ok, false);
+  assert.equal(goals[0].metrics[0].current, 5000, "the saved list is not changed");
+});
+
+test("addMetric / removeMetric / setMetricStart", () => {
+  const goals = [smart({ metrics: [] })];
+  assert.equal(G.addMetric(goals, "s1", { name: "", kind: "number", target: 5 }, {}).ok, false);
+  assert.equal(G.addMetric(goals, "s1", { name: "x", kind: "number" }, {}).ok, false);
+  const a = G.addMetric(goals, "s1", { name: "Followers", kind: "number", target: 1000 }, { now: 5, makeId: () => "m_new" });
+  assert.ok(a.ok);
+  assert.equal(G.metrics(a.goal)[0].startKnown, false);
+  const b = G.setMetricStart(a.goals, "s1", "m_new", "200", { now: 6 });
+  assert.deepEqual([G.metrics(b.goal)[0].start, G.metrics(b.goal)[0].current], [200, 200]);
+  assert.equal(G.removeMetric(b.goals, "s1", "m_new", {}).goal.metrics.length, 0);
+});
+
+test("syncFromHabits: a recurring metric that follows a habit counts the days the habit was done since the goal started", () => {
+  const goals = [smart({ startDate: "2026-12-01", metrics: [{ id: "r", name: "Workouts", kind: "recurring", target: 36, habitId: "h1", current: 0 }] })];
+  const habits = [{ id: "h1", completions: { "2026-11-30": 1, "2026-12-01": 1, "2026-12-03": 2, "2026-12-04": 0, "2026-12-06": 1 } }];
+  const r = G.syncFromHabits(goals, habits, "2026-12-05", { now: 9 }, []);
+  assert.equal(r.changed, true);
+  assert.equal(G.metrics(r.goals[0])[0].current, 2, "before the start and after today do not count; a day counts once");
+  assert.equal(G.syncFromHabits(r.goals, habits, "2026-12-05", { now: 10 }, []).changed, false);
+  assert.equal(G.startOf({ createdAt: Date.parse("2026-11-02T12:00:00Z") }), "2026-11-02");
+  assert.equal(G.startOf({ startDate: "2027-01-01", createdAt: 5 }), "2027-01-01");
+});
+
+test("checkpoints keep their extra fields and are read with safe defaults", () => {
+  const cps = G.milestones({ milestones: [{ id: "a", text: "Samples", requirement: "3 samples approved", priority: "high", dependsOn: ["b", "a", 5], steps: ["Email", ""], basis: "ai" }, { id: "b", text: "Brief" }] });
+  assert.deepEqual([cps[0].requirement, cps[0].priority, cps[0].dependsOn, cps[0].steps, cps[0].basis], ["3 samples approved", "high", ["b"], ["Email"], "ai"]);
+  assert.deepEqual([cps[1].priority, cps[1].dependsOn, cps[1].basis], ["", [], "you"]);
+  const edited = G.editMilestone([{ id: "g", milestones: [{ id: "a", text: "Samples", requirement: "kept" }] }], "g", "a", { text: "Samples ordered" }, [], {});
+  assert.equal(edited.goal.milestones[0].requirement, "kept", "editing the words never drops the other fields");
+});
+
+test('addDays and diffDays agree (addDays used to land a day late)', () => {
+  assert.equal(G.addDays('2026-12-01', 0), '2026-12-01');
+  assert.equal(G.addDays('2026-12-01', -1), '2026-11-30');
+  assert.equal(G.addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(G.addDays('2028-02-28', 1), '2028-02-29');
+  assert.equal(G.diffDays('2026-12-01', G.addDays('2026-12-01', 40)), 40);
 });
