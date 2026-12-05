@@ -464,14 +464,19 @@
   // -> { ok, goals, taskPatch: { taskId, completed } | null }
   function setMilestoneDone(goals, goalId, msId, done, tasks, ctx) {
     const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now();
-    let taskPatch = null;
+    let taskPatch = null, text = "";
     const r = patch(goals, goalId, function (g) {
-      return mapMilestone(g, msId, function (m) {
+      const next = mapMilestone(g, msId, function (m) {
         const t = taskOf(tasks, m.taskId), n = Object.assign({}, m, { done: !!done });
+        text = str(m.text, MS_MAX);
         if (done) n.doneAt = now; else delete n.doneAt;
         if (t && !!t.completed !== !!done) taskPatch = { taskId: t.id, completed: !!done };
         return n;
       }, now);
+      if (!next) return null;
+      // the history says what happened and how far along the goal is after it (with the task already counted as done)
+      const after = taskPatch ? (Array.isArray(tasks) ? tasks : []).map(function (t) { return t && t.id === taskPatch.taskId ? Object.assign({}, t, { completed: taskPatch.completed }) : t; }) : tasks;
+      return withHistory(next, { kind: "checkpoint", text: (done ? "Reached “" : "Reopened “") + text + "”" }, now, after);
     });
     return r.ok ? Object.assign({}, r, { taskPatch: taskPatch }) : r;
   }
@@ -487,6 +492,7 @@
     const out = list.map(function (g) {
       if (!isObj(g) || !Array.isArray(g.milestones) || !g.milestones.some(function (m) { return isObj(m) && m.taskId; })) return g;
       let dirty = false;
+      const moved = [];
       const ms = g.milestones.map(function (m) {
         if (!isObj(m) || !m.taskId) return m;
         const t = taskOf(tasks, m.taskId);
@@ -495,11 +501,15 @@
         dirty = true;
         const n = Object.assign({}, m, { done: !!t.completed });
         if (t.completed) n.doneAt = now; else delete n.doneAt;
+        moved.push({ text: str(m.text, MS_MAX), done: !!t.completed });
         return n;
       });
       if (!dirty) return g;
       changed = true;
-      return Object.assign({}, g, { milestones: ms, updatedAt: now });
+      // a checkpoint reached (or reopened) by finishing its task anywhere (Calendar, Planning, Home) is recorded in the goal's history, once
+      let out = Object.assign({}, g, { milestones: ms, updatedAt: now });
+      moved.slice(0, 5).forEach(function (x) { out = withHistory(out, { kind: "checkpoint", text: (x.done ? "Reached “" : "Reopened “") + x.text + "”" }, now, tasks); });
+      return out;
     });
     return { goals: changed ? out : list, changed: changed };
   }

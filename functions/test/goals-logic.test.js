@@ -315,3 +315,18 @@ test('addDays and diffDays agree (addDays used to land a day late)', () => {
   assert.equal(G.addDays('2028-02-28', 1), '2028-02-29');
   assert.equal(G.diffDays('2026-12-01', G.addDays('2026-12-01', 40)), 40);
 });
+
+test("reaching a checkpoint is recorded in the goal's history, whether it was ticked or its task was finished somewhere else", () => {
+  const GLx = require("../../js/goals-logic.js");
+  const g = { id: "g", name: "G", trackMode: "milestones", milestones: [{ id: "c1", text: "Samples approved", taskId: "t1" }, { id: "c2", text: "Store live" }] };
+  const tasks = [{ id: "t1", text: "Checkpoint", completed: false, goalId: "g" }];
+  const r = GLx.setMilestoneDone([g], "g", "c1", true, tasks, { now: Date.parse("2026-12-05T12:00:00Z") });
+  assert.deepEqual([r.goal.history.length, r.goal.history[0].kind, r.goal.history[0].text, r.goal.history[0].pct], [1, "checkpoint", "Reached “Samples approved”", 50], "the percentage counts the task as done");
+  assert.deepEqual(r.taskPatch, { taskId: "t1", completed: true });
+  const re = GLx.setMilestoneDone(r.goals, "g", "c1", false, [{ id: "t1", completed: true }], { now: 5 });
+  assert.equal(re.goal.history[1].text, "Reopened “Samples approved”");
+  const via = GLx.syncFromTasks([g], [{ id: "t1", completed: true }], { now: Date.parse("2026-12-06T12:00:00Z") });
+  assert.deepEqual([via.changed, via.goals[0].milestones[0].done, via.goals[0].history.map((h) => h.text)], [true, true, ["Reached “Samples approved”"]]);
+  const again = GLx.syncFromTasks(via.goals, [{ id: "t1", completed: true }], { now: 9 });
+  assert.equal(again.changed, false, "it is recorded once, not every time the lists are read");
+});

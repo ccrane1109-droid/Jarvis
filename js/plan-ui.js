@@ -23,7 +23,7 @@
   const state = { view: "goals", year: 0, quarter: 0, month: "", open: {}, week: "", focusSec: "" };
   // Two pages: Goals and its Insights. A section name (smart, quarterly, monthly, weekly) opens the Goals page at that section.
   const PAGE_OF = { goals: "goals", smart: "goals", yearly: "goals", quarterly: "goals", monthly: "goals", weekly: "goals", insights: "insights" };
-  const SECTION_OF = { smart: "s-smart", yearly: "s-smart", quarterly: "s-quarterly", monthly: "s-monthly", weekly: "s-weekly" };
+  const SECTION_OF = { smart: "s-smart", yearly: "s-yearly", quarterly: "s-quarterly", monthly: "s-monthly", weekly: "s-weekly" };
   // What this device remembers about how you like the screen: whether the overview is open and which sections you folded.
   // Kept on this device only (never synced), and the screen works without it.
   const UI_KEY = "jarvisPlanUi";
@@ -443,6 +443,7 @@
     if (type !== "milestone") body += A.fSelect("year", "Year", yearOptions(n.year), String(n.year));
     if (type === "priority") body += A.fSelect("quarter", "Quarter", [["1", "Q1 (Jan–Mar)"], ["2", "Q2 (Apr–Jun)"], ["3", "Q3 (Jul–Sep)"], ["4", "Q4 (Oct–Dec)"]], String(n.quarter));
     if (type === "milestone") body += '<div class="form-row two-col"><div><label for="spf_year">Year</label><select id="spf_year" name="year">' + A.optionsHtml(yearOptions(n.year), String(n.year)) + '</select></div><div><label for="spf_month">Month</label><select id="spf_month" name="month">' + A.optionsHtml(monthOptions(), mm) + '</select><p class="sp-err hidden" data-err="month" role="alert"></p></div></div>';
+    if (type === "objective") body += A.fSelect("smartGoalId", "SMART goal it serves", A.smartChoices(n.smartGoalId), n.smartGoalId || "", { hint: "Pick one of your SMART goals and this shows under SMART-linked. Leave it as it is and it is an independent yearly goal." });
     if (type !== "objective") {
       body += A.fSelect("smartGoalId", "SMART goal it serves", A.smartChoices(n.smartGoalId), n.smartGoalId || "", { hint: "Pick one of your SMART goals and this shows under SMART-linked in Goagy. Leave it as it is and it is an independent goal." });
       const q = type === "priority" ? Number(n.quarter) : PL.quarterOfMonth(Number(mm));
@@ -490,7 +491,7 @@
         const input = Object.assign({}, v, { type: type, year: Number(v.year) || n.year });
         if (type === "milestone") input.month = String(input.year) + "-" + v.month;
         if (type === "priority") input.quarter = Number(v.quarter);
-        if (type === "objective") { input.parentId = ""; input.smartGoalId = n.smartGoalId || ""; }
+        if (type === "objective") { input.parentId = ""; input.smartGoalId = v.smartGoalId !== undefined ? v.smartGoalId : (n.smartGoalId || ""); }
         if (v.parentId === undefined) input.parentId = n.parentId || "";
         const nodes = store.all("nodes");
         const c = { nodes: nodes, goals: A.goals(), today: store.today() };

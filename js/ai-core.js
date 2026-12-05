@@ -183,15 +183,15 @@
     const prevPlan = {}, nextPlan = {};
     planKinds.forEach(function (k) { prevPlan[k] = before[k]; nextPlan[k] = after[k]; });
     if (planKinds.length && !P.replaceMany(nextPlan)) return { ok: false, error: P.error() || "The plan couldn't be saved." };
-    if (t.goals) {
-      if (!h.commitGoals(after.goals)) { if (planKinds.length) P.replaceMany(prevPlan); return { ok: false, error: "Your goals couldn't be saved. The browser may be full or blocking storage." }; }
-    }
+    // Tasks are written before goals: a goal's checkpoint that points at a new task is let go by the goals reconcile if it is saved while the task doesn't exist yet.
     if (t.tasks) {
       try { h.commitTasks(after.tasks); } catch (e) {
-        if (t.goals) h.commitGoals(before.goals);
         if (planKinds.length) P.replaceMany(prevPlan);
         return { ok: false, error: "Your tasks couldn't be saved." };
       }
+    }
+    if (t.goals) {
+      if (!h.commitGoals(after.goals)) { if (t.tasks) h.commitTasks(before.tasks); if (planKinds.length) P.replaceMany(prevPlan); return { ok: false, error: "Your goals couldn't be saved. The browser may be full or blocking storage." }; }
     }
     return { ok: true };
   }

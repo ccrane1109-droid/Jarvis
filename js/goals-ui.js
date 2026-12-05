@@ -561,7 +561,14 @@
       render();
       notice("Deleted “" + g.name + "”" + (linked ? " (its " + linked + (linked === 1 ? " task stays" : " tasks stay") + " in your To-Do list)." : "."), "Undo", function () { saveTasks(prevTasks); if (save(prevGoals)) { render(); say("Undone."); } });
     };
-    if (a && a.confirmSheet) a.confirmSheet({ title: "Delete this goal?", text: "“" + g.name + "” and its milestones will be removed. Tasks you linked to it are kept.", yes: "Delete", onYes: go });
+    let text = "“" + g.name + "” and its milestones will be removed. Tasks you linked to it are kept.";
+    if (g.framework) {            // a SMART goal: say what happens to everything planned under it (nothing is deleted with it)
+      const S = window.JarvisPlanStore, nodes = S && S.all ? S.all("nodes").filter(function (n) { return n && !n.deletedAt && n.status !== "dropped" && n.smartGoalId === id; }).length : 0;
+      const weeks = S && S.all ? S.all("weeks").reduce(function (n, w) { return n + (w && !w.deletedAt && Array.isArray(w.goals) ? w.goals.filter(function (x) { return x && x.goalId === id; }).length : 0); }, 0) : 0;
+      const open = tasks().filter(function (t) { return t.goalId === id && !t.completed; }).length;
+      text = "“" + g.name + "”, its checkpoints, numbers, notes and review history will be removed." + (nodes + weeks + open ? " Its " + [nodes && nodes + (nodes === 1 ? " yearly, quarterly or monthly goal" : " yearly, quarterly or monthly goals"), weeks && weeks + (weeks === 1 ? " weekly goal" : " weekly goals"), open && open + (open === 1 ? " open task" : " open tasks")].filter(Boolean).join(", ") + " stay as independent goals and tasks: nothing planned under it is deleted." : "") + " You can undo this.";
+    }
+    if (a && a.confirmSheet) a.confirmSheet({ title: "Delete this goal?", text: text, yes: "Delete", onYes: go });
     else go();
   }
 
@@ -690,6 +697,7 @@
     else if (act === "edit-smart") { if (window.JarvisSmartWizard) window.JarvisSmartWizard.open({ goalId: id }); }
     else if (act === "dash") { const D = window.JarvisSmartDash; if (D) D.open(id); }
     else if (act === "complete") completeGoal(id);
+    else if (act === "delete-goal") deleteGoal(id);
     else if (act === "toggle") { ui.open[id] = !ui.open[id]; render(); }
     else if (act === "filter") { ui.filter = el.getAttribute("data-v"); render(); }
     else if (act === "show-done") { ui.showDone = !ui.showDone; render(); }

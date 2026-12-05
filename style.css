@@ -6824,3 +6824,4 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .pw-smart legend { font-weight: 700; padding: 0 6px; }
 .pw-smart-which { display: block; font-weight: 600; margin-bottom: 4px; }
 .pw-smart-pick { display: flex; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
+.sd-foot-end { justify-content: flex-end; } .sd-foot-end .btn { flex: 0 1 auto; }

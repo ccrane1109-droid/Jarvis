@@ -202,7 +202,7 @@
       card("history", "Progress history", historyCard(g), { meta: (g.history || []).length + "" }) +
       card("notes", "Notes and obstacles", notesCard(g), { meta: (g.obstacles || []).filter(function (o) { return o && !o.resolved; }).length ? (g.obstacles || []).filter(function (o) { return o && !o.resolved; }).length + " open" : "" }) +
       card("reviews", "Reviews", reviewsCard(g), { meta: SP.reviewsDue(g, t0).length ? SP.reviewsDue(g, t0).length + " due" : "" }) +
-      '<div class="sd-foot"><button type="button" class="btn btn-secondary" data-gd="edit-smart" data-id="' + esc(g.id) + '">Edit SMART goal</button><button type="button" class="btn ' + (p.reached && !g.completed ? "btn-primary" : "btn-secondary") + '" data-gd="complete" data-id="' + esc(g.id) + '">' + (g.completed ? "Reopen" : "Complete") + '</button></div></div>';
+      '<div class="sd-foot"><button type="button" class="btn btn-secondary" data-gd="edit-smart" data-id="' + esc(g.id) + '">Edit SMART goal</button><button type="button" class="btn ' + (p.reached && !g.completed ? "btn-primary" : "btn-secondary") + '" data-gd="complete" data-id="' + esc(g.id) + '">' + (g.completed ? "Reopen" : "Complete") + '</button></div><div class="sd-foot sd-foot-end"><button type="button" class="btn btn-danger" data-gd="delete-goal" data-id="' + esc(g.id) + '">Delete goal</button></div></div>';
   }
 
   /* ---------------- acting ---------------- */
