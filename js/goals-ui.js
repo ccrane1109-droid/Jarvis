@@ -75,8 +75,11 @@
   function saveTasks(next) { const h = H(); if (!h) return false; h.commitTasks(next); return true; }
   // Keeps the ticks saved on milestones in step with their tasks (the tasks are the truth while they exist).
   function reconcile() {
+    const h = H();
     const r = GL.syncFromTasks(goals(), tasks(), ctx());
-    if (r.changed) { const h = H(); if (h) h.commitGoals(r.goals); }
+    if (r.changed && h) h.commitGoals(r.goals);
+    // a repeated-action metric that follows a habit counts the days that habit was done
+    if (h && h.getHabits) { const x = GL.syncFromHabits(goals(), h.getHabits(), today(), ctx(), tasks()); if (x.changed) h.commitGoals(x.goals); }
   }
 
   /* ---------------- drawing ---------------- */
@@ -115,6 +118,11 @@
         (g.completed ? "" : '<button type="button" class="gd-link" data-gd="upd-open" data-id="' + id + '" aria-expanded="' + (ui.updating === g.id) + '">Update</button>') + '</p>';
       if (ui.updating === g.id && !g.completed) h += '<div class="gd-upd"><label class="visually-hidden" for="gdUpd_' + id + '">' + esc("Where " + g.name + " stands now") + '</label><input type="text" inputmode="decimal" id="gdUpd_' + id + '" class="gd-upd-in" data-gd-upd="' + id + '" value="' + esc(String(p.current)) + '" autocomplete="off"><button type="button" class="btn btn-primary" data-gd="upd-save" data-id="' + id + '">Save</button></div>';
       return h;
+    }
+    if (p.mode === "metrics") {
+      const ms = p.metrics || [];
+      return '<ul class="gd-metrics" aria-label="Numbers tracked">' + ms.slice(0, 4).map(function (m) { return '<li><span>' + esc(m.name) + '</span><span class="gd-fig-dim">' + (m.needsStart ? "needs a starting number" : esc(m.kind === "money" ? val(m.current, m.unit) + " of " + val(m.target, m.unit) : m.kind === "percent" ? nf(m.current) + "% of " + nf(m.target) + "%" : nf(m.current) + " of " + nf(m.target) + (m.unit && m.kind !== "recurring" ? " " + m.unit : "")) + " · " + m.pct + "%") + '</span></li>'; }).join("") + (ms.length > 4 ? '<li class="gd-fig-dim">+ ' + (ms.length - 4) + ' more</li>' : "") + '</ul>' +
+        (p.total ? '<p class="gd-fig"><span>' + p.done + ' of ' + p.total + (p.total === 1 ? ' checkpoint' : ' checkpoints') + ' reached</span></p>' : "");
     }
     if (p.mode === "milestones") return '<p class="gd-fig"><span>' + (p.total ? p.done + ' of ' + p.total + (p.total === 1 ? ' milestone' : ' milestones') : 'No milestones yet') + '</span>' + (p.reached && !g.completed ? '<span class="gd-fig-dim">All done</span>' : "") + '</p>';
     return '<p class="gd-fig"><span>Tracked by hand</span>' + (g.completed ? "" : '<span class="gd-step"><button type="button" class="gd-step-btn" data-gd="step" data-d="-5" data-id="' + id + '" aria-label="' + esc("Lower " + g.name + " by 5%") + '">&minus;</button><button type="button" class="gd-step-btn" data-gd="step" data-d="5" data-id="' + id + '" aria-label="' + esc("Raise " + g.name + " by 5%") + '">+</button></span>') + '</p>';
@@ -193,7 +201,15 @@
   }
 
   // The plan line of a card: nothing, or "Plan it for me", or how the plan is going with "Adjust plan".
+  // A goal made in the SMART steps: how it is going (the rules and reasons are on its dashboard) and what is ready to be planned.
+  function smartLineHtml(g) {
+    const SP = window.JarvisSmartProgress, P = GPl(); if (!SP || g.completed) return "";
+    const st = SP.status(g, tasks(), today()), offers = P && P.offers ? P.offers(g.id) : [];
+    return '<p class="gd-pace is-' + esc(st.state) + '"><span class="gd-state">' + esc(st.label) + '</span> ' + esc(st.reasons[0] || "") + '</p>' +
+      (offers.length ? '<p class="gd-plan-note is-extend" role="status"><span>' + esc(offers.slice(0, 3).map(function (o) { return o.label; }).join(", ")) + (offers.length > 3 ? " +" + (offers.length - 3) : "") + ' ' + (offers.length === 1 ? "is" : "are") + ' ready to be planned.</span> <button type="button" class="gd-link" data-gd="plan" data-id="' + esc(g.id) + '">Plan it</button></p>' : "");
+  }
   function planNoteHtml(g) {
+    if (g.framework) return smartLineHtml(g);
     const P = GPl(); if (!P || g.completed) return "";
     const n = P.noteFor(g.id);
     if (!n) {                                                  // no plan to adjust: still say how the goal stands against its date, in a quiet line
@@ -205,7 +221,9 @@
     return '<p class="gd-plan-note is-' + esc(n.state) + '" role="status"><span>' + esc(n.text) + '</span> <button type="button" class="gd-link" data-gd="plan-adjust" data-id="' + esc(g.id) + '">Adjust plan</button> <button type="button" class="gd-link" data-gd="plan-dismiss" data-id="' + esc(g.id) + '">Not now</button></p>';
   }
   function planButtonsHtml(g) {
-    const P = GPl(); if (!P || g.completed) return "";
+    const P = GPl(); if (!P) return "";
+    if (g.framework) return '<button type="button" class="btn btn-secondary" data-gd="dash" data-id="' + esc(g.id) + '">Dashboard</button>';
+    if (g.completed) return "";
     const has = P.hasPlan(g.id), id = esc(g.id);
     return has ? '<button type="button" class="btn btn-secondary" data-gd="plan-adjust" data-id="' + id + '">Adjust plan</button>'
       : '<button type="button" class="btn btn-secondary" data-gd="plan" data-id="' + id + '">Plan it for me</button>';
@@ -272,6 +290,16 @@
     const root = $("gdRoot");
     if (!root || !ready || !H()) return;
     reconcile();
+    if (ui.dash) {                                         // a SMART goal's dashboard instead of the list, until you go back
+      const D = window.JarvisSmartDash, dg = goalById(ui.dash);
+      if (D && dg) {
+        const keep = document.activeElement && document.activeElement.closest && document.activeElement.closest("#gdRoot") ? focusKey(document.activeElement) : "";
+        root.innerHTML = D.html(dg);
+        if (keep) refocus(keep);
+        return;
+      }
+      ui.dash = "";
+    }
     const all = goals(), tl = tasks(), td = today(), st = GL.stats(all, tl, td);
     const shown = GL.order(GL.filter(all, ui.filter)), steps = GL.steps(all, tl, td);
     const active = shown.filter(function (g) { return !g.completed; }), done = shown.filter(function (g) { return g.completed; });
@@ -428,6 +456,23 @@
     return rows.map(function (i) { return { id: v["msId_" + i] || "", text: v["msText_" + i], due: v["msDue_" + i] || "" }; });
   }
 
+  // A new goal is made in the guided steps (basics, SMART, your final goal). A goal made that way is edited in them too; an older one keeps its quick form.
+  function openNew() { if (window.JarvisSmartWizard) window.JarvisSmartWizard.open({}); else openGoalSheet({}); }
+  function editGoal(id) { const g = goalById(id); if (g && g.framework && window.JarvisSmartWizard) window.JarvisSmartWizard.open({ goalId: id }); else openGoalSheet({ id: id }); }
+  // After a goal made in the steps is saved: a new one gets its roadmap proposed for review; an edited one keeps its approved plan and says what it means for it.
+  function afterSmartSaved(i) {
+    render();
+    const P = GPl();
+    if (!i.editing) {
+      notice("Created “" + i.name + "”.", "Undo", function () { if (i.undo()) { render(); say("Undone."); } });
+      if (P) window.setTimeout(function () { P.plan(i.goalId, { auto: true }); }, 350);
+      return;
+    }
+    const plan = P && P.hasPlan(i.goalId), changed = i.changes && i.changes.any;
+    notice("Saved “" + i.name + "”." + (plan && changed ? " Your approved plan was not changed. The dashboard lists the adjustments this suggests." : ""), "Undo", function () { if (i.undo()) { render(); say("Undone."); } });
+    const D = window.JarvisSmartDash;
+    if (plan && changed && D && D.open) window.setTimeout(function () { D.open(i.goalId); }, 200);
+  }
   function openGoalSheet(o) {
     const a = A(), h = H(); if (!a || !h) return;
     const g = o && o.id ? goalById(o.id) : null;
@@ -640,8 +685,10 @@
     if (!el) return;
     const act = el.getAttribute("data-gd"), id = el.getAttribute("data-id");
     if (act === "undo") { const u = undo; hideUndo(); if (u) u.fn(); return; }
-    if (act === "new") openGoalSheet({});
-    else if (act === "edit") openGoalSheet({ id: id });
+    if (act === "new") openNew();
+    else if (act === "edit") editGoal(id);
+    else if (act === "edit-smart") { if (window.JarvisSmartWizard) window.JarvisSmartWizard.open({ goalId: id }); }
+    else if (act === "dash") { const D = window.JarvisSmartDash; if (D) D.open(id); }
     else if (act === "complete") completeGoal(id);
     else if (act === "toggle") { ui.open[id] = !ui.open[id]; render(); }
     else if (act === "filter") { ui.filter = el.getAttribute("data-v"); render(); }
@@ -742,11 +789,13 @@
     root.addEventListener("paste", inList(onPaste));
     document.addEventListener("jarvis-tasks-changed", function () { reconcile(); if (panelActive()) render(); });
     document.addEventListener("jarvis-goals-changed", function () { if (panelActive()) render(); });
+    document.addEventListener("jarvis-habits-changed", function () { reconcile(); if (panelActive()) render(); });
     render();
   }
 
   window.JarvisGoals = {
-    init: init, render: render, openForm: function (o) { openGoalSheet(o || {}); }, toggleMilestone: toggleMilestone, tickMilestone: tickMilestone, stepsForDay: stepsForDay, addStepToDay: addStepToDay,
+    setDash: function (id) { ui.dash = id || ""; render(); const t = $("gdRoot"); if (t && t.scrollIntoView) t.scrollIntoView({ block: "start" }); }, notice: notice, say: say,
+    init: init, render: render, openForm: function (o) { if (o && o.id) editGoal(o.id); else openNew(); }, afterSmartSaved: afterSmartSaved, toggleMilestone: toggleMilestone, tickMilestone: tickMilestone, stepsForDay: stepsForDay, addStepToDay: addStepToDay,
     // Opens the Goals page with one goal's card open (from the Calendar, Home and the like).
     show: function (goalId) {
       const b = $("navBtnGoals"); if (b) b.click();

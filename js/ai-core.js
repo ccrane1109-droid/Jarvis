@@ -130,7 +130,7 @@
     const m = meta || {}, inp = input || {};
     if (!S.TASKS[kind]) return fail("invalid", "That kind of plan doesn't exist.");
     const t = today(), key = m.key || X.periodKey(kind, inp, t), st = readState(), ids = [];
-    st.goals.forEach(function (g) { if (g && g.id) ids.push(g.id); });
+    st.goals.forEach(function (g) { if (g && g.id) { ids.push(g.id); (g.milestones || []).forEach(function (m) { if (m && m.id) ids.push(m.id); }); } });
     st.tasks.forEach(function (x) { if (x && x.id) ids.push(x.id); });
     (st.nodes || []).forEach(function (n) { if (n && n.id && !n.deletedAt) ids.push(n.id); });
     (st.weeks || []).forEach(function (w) { (w && w.goals || []).forEach(function (g) { if (g && g.id) ids.push(g.id); }); });

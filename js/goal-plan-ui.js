@@ -23,7 +23,7 @@
 (function () {
   "use strict";
 
-  const GP = window.JarvisGoalPlanner, E = window.JarvisEnergySchedule;
+  const GP = window.JarvisGoalPlanner, E = window.JarvisEnergySchedule, SR = window.JarvisSmartRoadmap;
   if (!GP) return;
 
   function core() { return window.JarvisCore; }
@@ -59,7 +59,7 @@
     const P = window.JarvisPlanner;
     if (!P || !P.scheduleFor || !E) return { placed: 0, left: 0, habit: "" };
     const byDate = {}, habit = ops.filter(function (op) { return op.op === "habit.create" && !op.time; })[0] || null, HREF = "__habit";
-    ops.forEach(function (op) { if (op.op === "task.create" && op.date) (byDate[op.date] = byDate[op.date] || []).push(op); });
+    ops.forEach(function (op) { if (op.op === "task.create" && op.date && !op.checkpoint) (byDate[op.date] = byDate[op.date] || []).push(op); });      // a checkpoint's own task is a deadline: it keeps its day, not a time
     let placed = 0, left = 0, habitAt = "";
     Object.keys(byDate).sort().forEach(function (date) {
       const list = byDate[date], items = list.map(function (op, i) { return { id: op.ref, text: op.text, energy: op.energy, priority: op.priority, order: i + 1, minutes: op.durationMin }; });
@@ -104,16 +104,72 @@
     remember(GP.options(o));
     return { ok: true, run: made.run };
   }
-  function plan(goalId, o) {
-    const opts = o || {}, r = build(goalId, opts.options);
-    if (!r.ok) {
-      if (opts.auto) say(r.error);
-      else say(r.error);
-      return false;
-    }
+  /* ---------------- a SMART goal: the rolling plan, from its checkpoints ---------------- */
+
+  function isSmart(g) { return !!(g && g.framework && g.framework.v === 1); }
+  function addDays(d, n) { return core().addDays ? core().addDays(d, n) : new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10); }
+  // The longest free stretch on each of the next three weeks' days: what the plan places its sessions by, so it never stacks work on a full day.
+  function freeMap() {
+    const P = window.JarvisPlanner, out = {};
+    if (!P || !P.freeMinutes) return null;
+    for (let i = 0; i < 21; i++) { const d = addDays(today(), i), m = P.freeMinutes(d); if (m !== null && m !== undefined) out[d] = m; }
+    return out;
+  }
+  function buildSmart(goalId, opts) {
+    const g = goalById(goalId), ai = AIc();
+    if (!g) return { ok: false, error: "That goal isn't there any more." };
+    if (!ai || !SR) return { ok: false, error: "JARVIS planning isn't available right now." };
+    const o = optionsFor(g, opts), cur = GP.options(o);
+    const r = SR.plan(g, stateOf(), today(), { sessionsPerWeek: cur.sessionsPerWeek, sessionMin: cur.sessionMin, days: o.days, free: freeMap() || undefined, only: opts && opts.only });
+    if (!r.ok) return r;
+    const t = placeTasks(r.ops), notes = r.notes.slice();
+    if (t.placed) notes.push(t.placed + (t.placed === 1 ? " task was" : " tasks were") + " given a time, around your calendar, protected times and planner hours.");
+    if (t.left) notes.push(t.left + (t.left === 1 ? " task" : " tasks") + " did not fit into your planner hours that day, so " + (t.left === 1 ? "it has" : "they have") + " no time yet.");
+    const made = ai.propose("breakdown", { goalId: goalId, options: { sessionsPerWeek: cur.sessionsPerWeek, sessionMin: cur.sessionMin }, rolling: true }, { summary: r.summary, questions: r.questions, notes: notes, roadmap: r.roadmap, ops: r.ops }, { source: "rules", key: "rolling|" + goalId });
+    if (!made.ok) return { ok: false, error: made.error && made.error.message ? made.error.message : "That plan couldn't be made." };
+    remember({ sessionsPerWeek: cur.sessionsPerWeek, sessionMin: cur.sessionMin });
+    return { ok: true, run: made.run };
+  }
+  // A SMART goal with no checkpoints can't be planned by rules: what has to happen first is the person's to say (or the AI's to propose, for approval).
+  function needsCheckpoints(goalId) {
+    const a = A(), g = goalById(goalId); if (!a || !g) return;
+    const ai = window.JarvisAIUI && window.JarvisAIUI.available && window.JarvisAIUI.available();
+    a.openSheet({
+      title: "What has to happen first?", submit: "", focus: '[data-sheet-act="cp-add"]',
+      body: '<p>A plan that follows what must come first needs checkpoints: the things to reach, in order, with dates. JARVIS does not make them up.</p>' +
+        '<div class="wz-choices"><button type="button" class="btn btn-primary" data-sheet-act="cp-add">Add checkpoints myself</button>' + (ai ? '<button type="button" class="btn btn-secondary" data-sheet-act="cp-ai">Ask JARVIS AI to propose them</button><p class="field-hint">The AI proposes checkpoints, dates and what comes after what. Anything it assumes is marked, and nothing is added until you approve it.</p>' : "") +
+        '<button type="button" class="btn btn-secondary" data-sheet-act="cp-even">Show an even-pace guide instead</button><p class="field-hint">An even-pace guide splits the target evenly over time. It is a pace, not a plan: it does not know what has to come first.</p></div>',
+      onAct: function (act) {
+        a.closeSheet(true);
+        window.setTimeout(function () {
+          if (act === "cp-add") { if (window.JarvisSmartWizard) window.JarvisSmartWizard.open({ goalId: goalId, step: "timebound" }); }
+          else if (act === "cp-ai") { if (window.JarvisAIUI && window.JarvisAIUI.planGoal) window.JarvisAIUI.planGoal(g); }
+          else if (act === "cp-even") planEven(goalId);
+        }, 80);
+      }
+    });
+  }
+  function planEven(goalId) {
+    const r = build(goalId, {});
+    if (!r.ok) { say(r.error); return false; }
     openReview(r.run);
     return true;
   }
+  function plan(goalId, o) {
+    const opts = o || {}, g = goalById(goalId);
+    if (isSmart(g) && !opts.even) {
+      const r = buildSmart(goalId, Object.assign({}, opts.options || {}, { only: opts.only }));
+      if (!r.ok) { if (r.needs === "checkpoints" && !opts.auto) needsCheckpoints(goalId); else if (r.needs === "checkpoints") say("Your goal is saved. Add checkpoints to plan it: what has to happen first, and by when.", "Add checkpoints", function () { needsCheckpoints(goalId); }); else say(r.error); return false; }
+      openReview(r.run);
+      return true;
+    }
+    const r = build(goalId, opts.options);
+    if (!r.ok) { say(r.error); return false; }
+    openReview(r.run);
+    return true;
+  }
+  // The coming periods that have no plan yet (a quarter within 21 days, a month within 10, a week within 2): offered, never made on their own.
+  function offers(goalId) { const g = goalById(goalId); return isSmart(g) && SR ? SR.offers(g, stateOf(), today()) : []; }
   function stateOf() {
     const s = S(); return s ? { nodes: s.all("nodes"), weeks: s.all("weeks"), tasks: H() ? H().getTasks() : [] } : { nodes: [], weeks: [], tasks: [] };
   }
@@ -203,5 +259,5 @@
     if (el) { el.textContent = ""; window.setTimeout(function () { el.textContent = n.text + " The goal has an Adjust plan button."; }, 30); }
   }
 
-  window.JarvisGoalPlan = { plan: plan, adjust: adjust, regenerate: regenerate, hasPlan: hasPlan, driftOf: driftOf, noteFor: noteFor, dismissNote: dismissNote, afterProgress: afterProgress, build: build };
+  window.JarvisGoalPlan = { isSmart: isSmart, offers: offers, needsCheckpoints: needsCheckpoints, planEven: planEven, plan: plan, adjust: adjust, regenerate: regenerate, hasPlan: hasPlan, driftOf: driftOf, noteFor: noteFor, dismissNote: dismissNote, afterProgress: afterProgress, build: build };
 })();

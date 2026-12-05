@@ -441,6 +441,14 @@
     const ai = aiSettings(), prot = E.protectedOn(ai && ai.protected ? ai.protected : [], new Date(date + "T12:00:00Z").getUTCDay());
     return E.schedule({ date: date, tasks: tasks, window: win, busy: E.busyFromItems(calx.planItems(date, date), date), protected: prot, breakMin: ps.breakMin, now: date === c.today ? c.nowMin : undefined });
   }
+  // How many minutes of one day are free for a task: the planner hours less everything planned (with its breaks) and the protected times. Reading only.
+  function freeMinutes(date) {
+    const E = window.JarvisEnergySchedule, calx = cal();
+    if (!E || !calx || !cp()) return null;
+    const ps = planSettings(), win = cp().dayWindow(), c = clock(), ai = aiSettings(), prot = E.protectedOn(ai && ai.protected ? ai.protected : [], new Date(date + "T12:00:00Z").getUTCDay());
+    const slots = E.freeSlots({ window: win, busy: E.busyFromItems(calx.planItems(date, date), date), protected: prot, breakMin: ps.breakMin, from: date === c.today ? c.nowMin : undefined });
+    return slots.reduce(function (n, x) { return Math.max(n, x.end - x.start); }, 0);       // the longest free stretch: what a session needs
+  }
   // The proposal for one day: { date, placements, unplaced, tasks (by id) }.
   function proposeDay(date) {
     const h = habits(), S = store();
@@ -656,7 +664,7 @@
     context: function () { return { tab: st.tab, date: st.date || today(), active: panelActive() }; },
     // what the Weekly and Monthly files use
     register: function (name, view) { tabViews[name] = view; },
-    scheduleFor: scheduleFor,
+    scheduleFor: scheduleFor, freeMinutes: freeMinutes,
     util: { card: card, esc: esc, tickBtn: tickBtn, itemsOf: itemsOf, remember: remember, today: today, clock: clock, weekWords: weekWords, go: go, setTab: setTab, hm: hm, dayWord: dayWord, rowHtml: rowHtml, chipHtml: chipHtml, weekGoalsFor: weekGoalsFor, goalLineHtml: goalLineHtml, habitRow: habitRow, pastReviewsHtml: pastReviewsHtml, openWeekReview: openWeekReview }
   };
 })();
