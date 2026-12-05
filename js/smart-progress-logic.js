@@ -228,9 +228,25 @@
     if (!answers.progress && !answers.blocked && !answers.next && !answers.adjust) return { ok: false, goals: goals, error: "Answer at least one question." };
     return patchGoal(goals, goalId, function (g) {
       const list = Array.isArray(g.reviews) ? g.reviews.filter(function (x) { return !(isObj(x) && x.kind === r.kind && x.period === r.period); }) : [];
-      const entry = { id: idOf(c, "review", list), kind: r.kind, period: String(r.period), at: now, answers: answers, snapshot: snapshot(g, tasks, isDate(c.today) ? c.today : new Date(now).toISOString().slice(0, 10)), adjust: /^(yes|y)\b/i.test(answers.adjust) || r.needsAdjusting === true };
+      const entry = { id: idOf(c, "review", list), kind: r.kind, period: String(r.period), at: now, answers: answers, snapshot: snapshot(g, tasks, isDate(c.today) ? c.today : new Date(now).toISOString().slice(0, 10)), adjust: r.needsAdjusting === undefined ? /^(yes|y)\b/i.test(answers.adjust) : r.needsAdjusting === true };
       return GL.withHistory(Object.assign({}, g, { reviews: list.concat([entry]).slice(-80), updatedAt: now }), { kind: "review", text: (r.kind.charAt(0).toUpperCase() + r.kind.slice(1)) + " review saved" }, now, tasks);
     });
+  }
+  // The weekly review of the Planning page asks the four weekly questions once, for all SMART goals. Each SMART goal that has started and is not complete
+  // keeps that week's answers in its own review history (with where it stood at the time), and only the goals picked as needing an adjustment are
+  // marked so, which is what makes the dashboard suggest one. -> goals
+  function weeklyGoals(goals, weekStart) {
+    const end = isDate(weekStart) ? GL.addDays(weekStart, 6) : "";
+    return (Array.isArray(goals) ? goals : []).filter(function (g) { return isObj(g) && g.id && g.framework && !g.completed && end && (!GL.startOf(g) || GL.startOf(g) <= end); });
+  }
+  function applyWeekly(goals, weekStart, answers, adjustIds, ctx, tasks) {
+    let out = Array.isArray(goals) ? goals : [], n = 0;
+    const adj = {}; (Array.isArray(adjustIds) ? adjustIds : []).forEach(function (id) { adj[id] = true; });
+    weeklyGoals(out, weekStart).forEach(function (g) {
+      const r = addReview(out, g.id, { kind: "weekly", period: weekStart, answers: answers, needsAdjusting: !!adj[g.id] }, ctx, tasks);
+      if (r.ok) { out = r.goals; n++; }
+    });
+    return { goals: out, count: n };
   }
   // How much the goal moved since a date (from its history): { from, to, delta } in points of progress.
   function movedSince(g, date) {
@@ -242,5 +258,5 @@
   }
 
   return { STATES: STATES, REVIEW_QUESTIONS: REVIEW_QUESTIONS, checkpoints: checkpoints, split: split, timeLeft: timeLeft, status: status, nextActions: nextActions, lastActivity: lastActivity,
-    addNote: addNote, removeNote: removeNote, addObstacle: addObstacle, resolveObstacle: resolveObstacle, reviewsDue: reviewsDue, snapshot: snapshot, addReview: addReview, movedSince: movedSince, quarterKey: quarterKey, monthName: monthName };
+    addNote: addNote, removeNote: removeNote, addObstacle: addObstacle, resolveObstacle: resolveObstacle, reviewsDue: reviewsDue, snapshot: snapshot, addReview: addReview, weeklyGoals: weeklyGoals, applyWeekly: applyWeekly, movedSince: movedSince, quarterKey: quarterKey, monthName: monthName };
 });

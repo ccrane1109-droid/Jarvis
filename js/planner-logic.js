@@ -261,8 +261,8 @@
       .map(function (r) { return { date: r.date, reflection: r.reflection || "", notes: r.notes || "" }; })
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, max);
     const weekly = list(weeks).filter(function (w) {
-      return isObj(w) && !w.deletedAt && isDate(w.weekStart) && (w.reviewedAt || nonEmpty(w.wins) || nonEmpty(w.lessons) || nonEmpty(w.unfinished) || nonEmpty(w.onPriorities) || nonEmpty(w.nextFocus));
-    }).map(function (w) { return { weekStart: w.weekStart, reviewed: !!w.reviewedAt, wins: w.wins || "", lessons: w.lessons || "", unfinished: w.unfinished || "", onPriorities: w.onPriorities || "", nextFocus: w.nextFocus || "" }; })
+      return isObj(w) && !w.deletedAt && isDate(w.weekStart) && (w.reviewedAt || (isObj(w.smartReview) && (nonEmpty(w.smartReview.progress) || nonEmpty(w.smartReview.next))) || nonEmpty(w.wins) || nonEmpty(w.lessons) || nonEmpty(w.unfinished) || nonEmpty(w.onPriorities) || nonEmpty(w.nextFocus));
+    }).map(function (w) { return { weekStart: w.weekStart, reviewed: !!w.reviewedAt, wins: w.wins || "", lessons: w.lessons || "", unfinished: w.unfinished || "", onPriorities: w.onPriorities || "", nextFocus: w.nextFocus || "", smartReview: isObj(w.smartReview) ? w.smartReview : null }; })
       .sort(function (a, b) { return a.weekStart < b.weekStart ? 1 : a.weekStart > b.weekStart ? -1 : 0; }).slice(0, max);
     return { daily: daily, weekly: weekly };
   }

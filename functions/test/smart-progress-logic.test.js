@@ -130,3 +130,22 @@ test("movedSince reads the history", () => {
   assert.deepEqual(P.movedSince(g, "2026-11-30"), { from: 5, to: 12, delta: 7 });
   assert.equal(P.movedSince(goal(), "2026-11-30"), null);
 });
+
+test("weekly review: the four answers are kept with each SMART goal that had started; only the goals ticked are marked as needing an adjustment", () => {
+  const a = goal({ id: "a", framework: { v: 1 } }), b = goal({ id: "b", framework: { v: 1 } }), plain = goal({ id: "p" }), later = goal({ id: "l", framework: { v: 1 }, startDate: "2027-03-01" }), done = goal({ id: "d", framework: { v: 1 }, completed: true });
+  delete plain.framework;
+  const all = [a, b, plain, later, done];
+  assert.deepEqual(P.weeklyGoals(all, "2026-11-30").map((g) => g.id), ["a", "b"], "SMART goals that have started and are not complete; not a plain goal");
+  const r = P.applyWeekly(all, "2026-11-30", { progress: "Samples came back", blocked: "Exams", next: "Finish the order", adjust: "Yes, the first run" }, ["b"], { now: 5, today: TODAY }, []);
+  assert.equal(r.count, 2);
+  const by = (id) => r.goals.filter((g) => g.id === id)[0];
+  assert.deepEqual(by("a").reviews.map((x) => [x.kind, x.period, x.adjust]), [["weekly", "2026-11-30", false]], "not ticked: not flagged, even though the answer starts with yes");
+  assert.deepEqual(by("b").reviews.map((x) => [x.kind, x.period, x.adjust]), [["weekly", "2026-11-30", true]]);
+  assert.equal(by("a").reviews[0].answers.progress, "Samples came back");
+  assert.equal(typeof by("a").reviews[0].snapshot.pct, "number", "where it stood at the time is kept");
+  assert.equal(by("p").reviews, undefined);
+  assert.equal(by("l").reviews, undefined, "a goal that has not started is not reviewed");
+  const again = P.applyWeekly(r.goals, "2026-11-30", { progress: "Edited" }, [], { now: 6, today: TODAY }, []);
+  assert.deepEqual([again.goals.filter((g) => g.id === "a")[0].reviews.length, again.goals.filter((g) => g.id === "b")[0].reviews[0].adjust], [1, false], "saving the same week again replaces its entry");
+  assert.equal(P.applyWeekly(all, "2026-11-30", { progress: "" }, [], { now: 5 }, []).count, 0, "nothing written, nothing recorded");
+});

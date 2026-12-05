@@ -361,7 +361,14 @@
   function weekOf(weeks, weekStart) { return live(weeks).filter(function (w) { return w.id === weekId(weekStart); })[0] || null; }
   function readWeek(w) {
     const top = (Array.isArray(w && w.top) ? w.top : []).filter(isObj).slice(0, 3).map(function (x) { return { taskId: typeof x.taskId === "string" ? x.taskId : "", text: oneLine(x.text).slice(0, TITLE_MAX) }; }).filter(function (x) { return x.taskId || x.text; });
-    return { weekStart: w && w.weekStart, top: top, wins: text(w && w.wins, 2000), lessons: text(w && w.lessons, 2000), nextFocus: text(w && w.nextFocus, 2000), unfinished: text(w && w.unfinished, 2000), onPriorities: text(w && w.onPriorities, 2000), reviewedAt: Number(w && w.reviewedAt) || 0 };
+    const out = { weekStart: w && w.weekStart, top: top, wins: text(w && w.wins, 2000), lessons: text(w && w.lessons, 2000), nextFocus: text(w && w.nextFocus, 2000), unfinished: text(w && w.unfinished, 2000), onPriorities: text(w && w.onPriorities, 2000), reviewedAt: Number(w && w.reviewedAt) || 0 };
+    // The SMART goals part of the weekly review (four answers, and which goals need adjusting). Only present when it was written.
+    const sr = w && isObj(w.smartReview) ? w.smartReview : null;
+    if (sr) {
+      const a = { progress: text(sr.progress, 600), blocked: text(sr.blocked, 600), next: text(sr.next, 600), adjust: text(sr.adjust, 600), goals: (Array.isArray(sr.goals) ? sr.goals : []).filter(function (x) { return typeof x === "string" && x; }).slice(0, 20) };
+      if (a.progress || a.blocked || a.next || a.adjust || a.goals.length) out.smartReview = a;
+    }
+    return out;
   }
   // patch holds only what changes: top (a list), wins (what I accomplished), lessons (obstacles), unfinished, onPriorities, nextFocus (what to change), reviewedAt.
   function setWeek(weeks, weekStart, patch, ctx) {

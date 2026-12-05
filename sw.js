@@ -181,6 +181,7 @@ const APP_SHELL = [
   "./js/goal-planner-logic.js?v=106",
   "./js/goal-plan-ui.js?v=106",
   "./js/smart-wizard-ui.js?v=106",
+  "./js/smart-review-ui.js?v=106",
   "./js/smart-adapt-ui.js?v=106",
   "./js/smart-dash-ui.js?v=106",
   "./js/planner-week-ui.js?v=106",

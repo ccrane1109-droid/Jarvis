@@ -559,3 +559,14 @@ test("a day's 15-minute free stretches: a block moved to a quarter hour keeps it
   assert.equal(shorter.ok, true);
   assert.deepEqual([shorter.blocks[0].start, shorter.blocks[0].end], ["13:15", "13:45"]);
 });
+
+test("readWeek keeps the SMART goals part of a weekly review, cleaned, and leaves it out when empty", () => {
+  const W = require("../../js/plan-week-logic.js");
+  assert.equal(W.readWeek({ weekStart: "2026-11-30" }).smartReview, undefined);
+  assert.equal(W.readWeek({ weekStart: "2026-11-30", smartReview: { progress: "  ", goals: [] } }).smartReview, undefined);
+  const r = W.readWeek({ weekStart: "2026-11-30", smartReview: { progress: "  Good\nweek ", next: "x".repeat(900), goals: ["g1", 5, "", "g2"] } }).smartReview;
+  assert.deepEqual([r.progress, r.next.length, r.goals], ["Good\nweek", 600, ["g1", "g2"]]);
+  const set = W.setWeek([], "2026-11-30", { wins: "ok", smartReview: { adjust: "Yes", goals: ["g1"] }, reviewedAt: 5 }, { now: 1 });
+  assert.deepEqual(set.week.smartReview, { progress: "", blocked: "", next: "", adjust: "Yes", goals: ["g1"] });
+  assert.deepEqual(W.setWeek(set.weeks, "2026-11-30", { wins: "more" }, { now: 2 }).week.smartReview.goals, ["g1"], "another edit of the week keeps it");
+});

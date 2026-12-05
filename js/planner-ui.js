@@ -141,7 +141,7 @@
         (d.reflection ? '<div><dt>Reflection</dt><dd>' + esc(d.reflection) + '</dd></div>' : "") + (d.notes ? '<div><dt>Notes</dt><dd>' + esc(d.notes) + '</dd></div>' : "") + '</dl></details>' +
         '<button type="button" class="btn btn-secondary" data-pl="rv-day" data-date="' + esc(d.date) + '" aria-label="Edit the review for ' + esc(dayShort(d.date)) + '">Edit</button></li>';
     }).join("") : shown.map(function (w) {
-      const parts = [["What I accomplished", w.wins], ["What got in the way", w.lessons], ["Unfinished that matters", w.unfinished], ["Time and priorities", w.onPriorities], ["What I’ll change", w.nextFocus]].filter(function (x) { return x[1]; });
+      const parts = [["What I accomplished", w.wins], ["What got in the way", w.lessons], ["Unfinished that matters", w.unfinished], ["Time and priorities", w.onPriorities], ["What I’ll change", w.nextFocus]].concat(window.JarvisSmartReview ? window.JarvisSmartReview.parts(w) : []).filter(function (x) { return x[1]; });
       return '<li class="sp-rv"><details><summary><span class="sp-rv-t">Week of ' + esc(weekWords(w.weekStart)) + '</span><span class="sp-dim">' + (w.reviewed ? "Reviewed" : "Draft") + ' · ' + esc(clip(w.wins || w.lessons || w.nextFocus, 70)) + '</span></summary>' +
         '<dl class="sp-facts">' + parts.map(function (x) { return '<div><dt>' + esc(x[0]) + '</dt><dd>' + esc(x[1]) + '</dd></div>'; }).join("") + '</dl></details>' +
         '<button type="button" class="btn btn-secondary" data-pl="rv-week" data-week="' + esc(w.weekStart) + '" aria-label="Edit the review for the week of ' + esc(weekWords(w.weekStart)) + '">Edit</button></li>';
@@ -175,10 +175,13 @@
       title: "Review of the week of " + weekWords(ws), submit: "Save review",
       body: A_.fArea("wins", "What did you accomplish?", r.wins, { rows: 3, max: 2000 }) + A_.fArea("lessons", "What got in the way?", r.lessons, { rows: 3, max: 2000 }) +
         A_.fArea("unfinished", "Which unfinished tasks matter most?", r.unfinished, { rows: 2, max: 2000 }) + A_.fArea("onPriorities", "Did your time go to your priorities?", r.onPriorities, { rows: 2, max: 2000 }) +
-        A_.fArea("nextFocus", "What will you change next week?", r.nextFocus, { rows: 3, max: 2000 }),
-      onSubmit: function (f) {
-        const x = W.setWeek(store_.all("weeks"), ws, { wins: f.wins, lessons: f.lessons, unfinished: f.unfinished, onPriorities: f.onPriorities, nextFocus: f.nextFocus, reviewedAt: Date.now() }, {});
+        A_.fArea("nextFocus", "What will you change next week?", r.nextFocus, { rows: 3, max: 2000 }) + (window.JarvisSmartReview ? window.JarvisSmartReview.html(ws, r.smartReview) : ""),
+      onSubmit: function (f, form) {
+        const SR = window.JarvisSmartReview, smart = SR ? SR.read(form) : null, patch = { wins: f.wins, lessons: f.lessons, unfinished: f.unfinished, onPriorities: f.onPriorities, nextFocus: f.nextFocus, reviewedAt: Date.now() };
+        if (smart) patch.smartReview = smart;
+        const x = W.setWeek(store_.all("weeks"), ws, patch, {});
         if (!x.ok || !store_.replace("weeks", x.weeks)) return { ok: false, message: store_.error() || x.error };
+        if (smart && !SR.record(ws, smart)) return { ok: false, message: "Your goals could not be saved." };
         say("Review saved"); render();
         return { ok: true };
       }

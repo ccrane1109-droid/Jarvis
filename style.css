@@ -6820,3 +6820,7 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .sd-f { display: grid; gap: 4px; } .sd-f label { font-size: 13px; font-weight: 600; } .sd-f input, .sd-f select { min-height: 44px; max-width: 100%; }
 .sd-s-act { display: flex; flex-wrap: wrap; gap: 8px; } .sd-s-act .btn { flex: 1 1 140px; }
 .sd-s-err { margin: 0; }
+.pw-smart { border: 1px solid var(--card-border); border-radius: 12px; padding: 10px 12px 4px; margin: 0 0 12px; min-width: 0; }
+.pw-smart legend { font-weight: 700; padding: 0 6px; }
+.pw-smart-which { display: block; font-weight: 600; margin-bottom: 4px; }
+.pw-smart-pick { display: flex; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }

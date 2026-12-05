@@ -174,7 +174,7 @@
     let h = due.length ? '<ul class="sd-due">' + due.map(function (r) { return '<li><span>' + esc(r.label) + '</span><button type="button" class="btn btn-primary" data-sd="review" data-kind="' + r.kind + '" data-period="' + esc(r.period) + '">Write it</button></li>'; }).join("") + '</ul>' : '<p class="sd-dim">No monthly, quarterly or yearly review is due.</p>';
     h += '<p class="sd-dim">Weekly reviews are written in Planning, on the Weekly tab.</p>';
     h += past.length ? '<h4 class="sd-h4">Review history</h4><ul class="sd-rv">' + past.slice(0, 12).map(function (r) {
-      return '<li><details><summary>' + esc(KIND_LABEL[r.kind] || r.kind) + ' · ' + esc(r.period) + ' <span class="sd-dim">' + (r.snapshot ? r.snapshot.pct + "% at the time" : "") + (r.adjust ? " · asked for an adjustment" : "") + '</span></summary><dl class="sp-facts">' +
+      return '<li><details><summary>' + esc(KIND_LABEL[r.kind] || r.kind) + ' · ' + esc(r.kind === "weekly" && GL.isDate(r.period) ? "week of " + fs(r.period) : r.period) + ' <span class="sd-dim">' + (r.snapshot ? r.snapshot.pct + "% at the time" : "") + (r.adjust ? " · asked for an adjustment" : "") + '</span></summary><dl class="sp-facts">' +
         SP.REVIEW_QUESTIONS[r.kind].map(function (q) { return r.answers && r.answers[q[0]] ? '<div class="sp-fact"><dt>' + esc(q[1]) + '</dt><dd>' + esc(r.answers[q[0]]) + '</dd></div>' : ""; }).join("") + '</dl></details></li>'; }).join("") + '</ul>' : "";
     return h;
   }

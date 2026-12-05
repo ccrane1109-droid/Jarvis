@@ -158,6 +158,7 @@
       '<div class="form-row"><label for="pwUnfin">Which unfinished tasks matter most?</label><textarea id="pwUnfin" name="unfinished" rows="2" maxlength="2000">' + esc(r.unfinished) + '</textarea></div>' +
       '<div class="form-row"><label for="pwPrio">Did your time go to your priorities?</label><textarea id="pwPrio" name="onPriorities" rows="2" maxlength="2000">' + esc(r.onPriorities) + '</textarea><p class="field-hint">' + esc((rv.tasksDone ? rv.linkedDone + " of " + rv.tasksDone + " finished tasks counted toward your plan. " : "") + (rv.gratielPlannedMin ? "Gratiel: " + (Math.round(rv.gratielPlannedMin / 6) / 10) + " h planned" + (rv.gratielLoggedMin !== null && rv.gratielLoggedMin !== undefined ? ", " + (Math.round(rv.gratielLoggedMin / 6) / 10) + " h logged." : ", none logged.") : "")) + '</p></div>' +
       '<div class="form-row"><label for="pwNext">What will you change next week?</label><textarea id="pwNext" name="nextFocus" rows="3" maxlength="2000">' + esc(r.nextFocus) + '</textarea></div>' +
+      (window.JarvisSmartReview ? window.JarvisSmartReview.html(c.weekStart, r.smartReview) : "") +
       '<div class="sp-card-actions"><button type="submit" class="btn btn-primary">Save review</button><button type="button" class="btn btn-secondary" data-act="review-prefill">Start from the summary</button></div></form>';
     if (carry.length) {
       h += '<h4 class="sp-h4">Unfinished from days that have passed</h4><p class="sp-dim">Tick the ones to carry forward. They move to ' + esc(dayLabel(target)) + ' as plain tasks; nothing moves until you press the button.</p><ul class="sp-tasks pw-carry">' +
@@ -462,8 +463,11 @@
     if (e.target && e.target.id === "pwReviewForm") {
       e.preventDefault();
       const f = e.target, c = wctx();
-      const r = W.setWeek(store.all("weeks"), c.weekStart, { wins: f.wins.value, lessons: f.lessons.value, unfinished: f.unfinished.value, onPriorities: f.onPriorities.value, nextFocus: f.nextFocus.value, reviewedAt: Date.now() }, {});
+      const SR = window.JarvisSmartReview, smart = SR ? SR.read(f) : null, patch = { wins: f.wins.value, lessons: f.lessons.value, unfinished: f.unfinished.value, onPriorities: f.onPriorities.value, nextFocus: f.nextFocus.value, reviewedAt: Date.now() };
+      if (smart) patch.smartReview = smart;
+      const r = W.setWeek(store.all("weeks"), c.weekStart, patch, {});
       if (!r.ok || !store.replace("weeks", r.weeks)) { A.saveFailed(); return; }
+      if (smart && !SR.record(c.weekStart, smart)) A.saveFailed();
       A.notice("Review saved.", "");
       A.render();
     }
