@@ -30,6 +30,7 @@
   function diff(a, b) { return PL.diffDays(a, b); }
   function mondayOf(date) { return PWL.mondayOf(date); }
   function addDays(d, n) { return PL.addDays(d, n); }
+  function nonEmpty(o) { const c = clean(o); return Object.keys(c).length ? c : undefined; }
   function clean(o) { const out = {}; Object.keys(o).forEach(function (k) { const v = o[k]; if (v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length)) return; out[k] = v; }); return out; }
   function minOf(t) { const m = /^(\d{2}):(\d{2})$/.exec(t || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
 
@@ -78,9 +79,19 @@
     const sm = isObj(g.smart) ? g.smart : null;
     const measurable = p.mode === "numeric" ? clean({ start: g.startValue === undefined ? undefined : p.start, current: g.currentValue === undefined ? undefined : p.current, target: p.target, unit: p.unit }) : p.mode === "milestones" ? { done: p.done, total: p.total } : null;
     const road = list(g.roadmap).slice(0, 12).map(function (r) { return clean({ label: cut(r.label, 40), period: cut(r.period, 24), outcome: cut(r.outcome, 120) }); });
-    return clean({ id: g.id, roadmap: road, name: cut(g.name, 80), category: g.category, priority: g.priority, due: GL.isDate(g.targetDate) ? g.targetDate : "", mode: p.mode, progressPct: p.pct, expectedPct: expected, measurable: measurable, completed: !!g.completed || undefined,
+    // A goal made in the SMART steps: what the person wrote (framework), the numbers it tracks (metrics) and its checkpoints with their order, so a plan is built on
+    // their own words and dates, not guessed. Other goals are drawn exactly as before.
+    let smartPart = {};
+    if (isObj(g.framework) || p.mode === "metrics") {
+      const f = isObj(g.framework) ? g.framework : {}, sp = isObj(f.specific) ? f.specific : {}, ac = isObj(f.achievable) ? f.achievable : {}, rl = isObj(f.relevant) ? f.relevant : {}, ms = isObj(f.measurable) ? f.measurable : {};
+      smartPart = { startDate: GL.startOf ? GL.startOf(g) || undefined : undefined,
+        metrics: GL.metrics ? GL.metrics(g).slice(0, 6).map(function (m) { return clean({ id: m.id, name: cut(m.name, 40), kind: m.kind, unit: m.unit || undefined, start: m.startKnown ? m.start : undefined, current: m.startKnown ? m.current : undefined, target: m.target, weight: m.weight !== 1 ? m.weight : undefined }); }) : undefined,
+        checkpoints: list(GL.milestones(g)).slice(0, 24).map(function (m) { return clean({ id: m.id, text: cut(m.text, 70), due: m.due || undefined, requirement: cut(m.requirement, 120) || undefined, dependsOn: list(m.dependsOn).length ? m.dependsOn.slice(0, 4) : undefined, priority: m.priority || undefined, done: GL.milestoneDone(m, tasks) || undefined, basis: m.basis || undefined }); }),
+        words: nonEmpty({ what: cut(sp.what, 200), success: cut(sp.success, 160), outcomes: list(sp.outcomes).slice(0, 5).map(function (x) { return cut(x, 80); }), how: cut(ms.how, 160), resources: list(ac.resources).slice(0, 6).map(function (x) { return cut(x, 60); }), skills: list(ac.skills).slice(0, 5).map(function (x) { return cut(x, 60); }), obstacles: list(ac.obstacles).slice(0, 5).map(function (x) { return cut(x, 80); }), realistic: cut(ac.realistic, 160), why: cut(rl.why, 160) }) };
+    }
+    return clean(Object.assign({ id: g.id, roadmap: road, name: cut(g.name, 80), category: g.category, priority: g.priority, due: GL.isDate(g.targetDate) ? g.targetDate : "", mode: p.mode, progressPct: p.pct, expectedPct: expected, measurable: measurable, completed: !!g.completed || undefined,
       longTerm: g.longTerm || undefined, smart: sm ? clean({ specific: cut(sm.specific, 160), measurable: cut(sm.measurable, 160), startingPoint: cut(sm.startingPoint, 160), obstacles: list(sm.obstacles).slice(0, 4).map(function (x) { return cut(x, 80); }), needsStart: sm.needsStart || undefined }) : undefined,
-      milestones: p.mode === "milestones" ? GL.milestones ? list(g.milestones).slice(0, 8).map(function (m) { return clean({ id: m.id, text: cut(m.text, 60), done: !!m.done || undefined, due: m.due }); }) : undefined : undefined });
+      milestones: p.mode === "milestones" && !smartPart.checkpoints ? GL.milestones ? list(g.milestones).slice(0, 8).map(function (m) { return clean({ id: m.id, text: cut(m.text, 60), done: !!m.done || undefined, due: m.due }); }) : undefined : undefined }, smartPart));
   }
   function nodeBrief(n, ctx) {
     const linked = ctx.byNode[n.id] || { done: 0, total: 0 };

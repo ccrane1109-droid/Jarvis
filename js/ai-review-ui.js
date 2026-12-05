@@ -113,8 +113,10 @@
     if (run.fallback) h += '<p class="ai-dim">A backup model prepared this one.</p>';
     if (madeByRules()) h += '<p class="ai-dim ai-rules-note">JARVIS worked this out from your goal, its date and its numbers. No AI was used. Edit, lock or remove anything, then approve. Nothing exists until you do.</p>';
     if (r.notes && r.notes.length) h += '<ul class="ai-notes">' + r.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join("") + '</ul>';
+    // what the planner could not know: shown, never guessed (the answer belongs in the goal, then plan again)
+    if (r.questions && r.questions.length) h += '<section class="ai-sec ai-qs"><h3 class="ai-h">Questions for you</h3><ul class="ai-notes">' + r.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join("") + '</ul><p class="ai-dim">Nothing was guessed for these. Answer them in your goal (its SMART steps), then plan again.</p></section>';
     h += extrasHtml(r);
-    if (r.dropped && r.dropped.length) h += '<p class="ai-dim">' + r.dropped.length + ' suggested change' + (r.dropped.length === 1 ? " was" : "s were") + ' left out because ' + (r.dropped.length === 1 ? "it didn't" : "they didn't") + ' pass JARVIS\'s checks.</p>';
+    if (r.dropped && r.dropped.length) h += '<p class="ai-dim">' + r.dropped.length + ' suggested change' + (r.dropped.length === 1 ? " was" : "s were") + ' left out because ' + (r.dropped.length === 1 ? "it didn't" : "they didn't") + ' pass JARVIS\'s checks (' + esc(r.dropped.slice(0, 3).map(function (x) { return x.reason; }).join("; ").slice(0, 200)) + ').</p>';
     if (cur.rows.length) h += '<div class="ai-tools"><span class="ai-count" aria-live="polite">' + pickedCount() + ' of ' + cur.rows.length + ' selected</span><button type="button" class="ai-link" data-sheet-act="all">Select all</button><button type="button" class="ai-link" data-sheet-act="none">Select none</button></div>';
     h += rowsHtml();
     h += '<p class="ai-err" data-ai-err role="alert"></p>';

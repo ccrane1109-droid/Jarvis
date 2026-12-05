@@ -88,7 +88,9 @@
   function finish(run, context, answer) {
     const checked = S.validateResult(run.kind, answer && answer.result, { today: run.today, ids: S.collectIds(context) });
     if (!checked.ok) { const e = R.friendlyError({ kind: "invalid", message: "The AI's answer didn't pass JARVIS's checks, so nothing was proposed. Try again." }); saveState(R.noteSuccess(state, now())); return { ok: false, run: patchRun(run.id, { status: "failed", error: e.message }), error: e }; }
-    const result = Object.assign({}, checked.result, { ops: R.filterOps(checked.result.ops, settings) });
+    // what the server already left out (it checks first) is kept, so the review can say so
+    const serverDropped = answer && answer.result && Array.isArray(answer.result.dropped) ? answer.result.dropped.filter(function (x) { return x && typeof x.reason === "string"; }) : [];
+    const result = Object.assign({}, checked.result, { ops: R.filterOps(checked.result.ops, settings), dropped: serverDropped.concat(checked.result.dropped || []).slice(0, 30) });
     saveState(R.noteSuccess(state, now()));
     const done = patchRun(run.id, { status: "proposed", result: result, summary: result.summary, model: answer.meta && answer.meta.model, tokens: answer.meta ? (answer.meta.inputTokens || 0) + (answer.meta.outputTokens || 0) : 0, fallback: !!(answer.meta && answer.meta.fallback), error: "" });
     emit("runs");

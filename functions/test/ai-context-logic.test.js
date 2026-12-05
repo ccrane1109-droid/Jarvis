@@ -161,3 +161,23 @@ test("a missed habit is history, never an overdue task", () => {
   const open = c.tasks.open.find((t) => t.id === "t_habit");
   assert.equal(open && open.overdueDays, undefined);
 });
+
+test("a SMART goal's context carries what the person wrote, the numbers and the checkpoints in order, so the AI builds on them; other goals are unchanged", () => {
+  const smart = { id: "g_s", name: "Launch the brand", targetDate: "2028-12-03", startDate: "2026-12-01", trackMode: "metrics", priority: "high", createdAt: T0,
+    metrics: [{ id: "m1", name: "Sales", kind: "money", start: 0, current: 1200, target: 50000 }, { id: "m2", name: "Orders", kind: "number", target: 300 }],
+    milestones: [{ id: "c1", text: "Samples approved", due: "2027-02-01", requirement: "3 samples approved", done: true, doneAt: 5 }, { id: "c2", text: "First run", due: "2027-05-01", dependsOn: ["c1"], priority: "high", basis: "assumed" }],
+    framework: { v: 1, specific: { what: "Launch my clothing brand", success: "300 orders", outcomes: ["A collection", "A store"] }, measurable: { how: "Sales and orders" }, achievable: { resources: ["$1,200 saved"], skills: ["Pattern making"], obstacles: ["Exams in May"], realistic: "I made three samples" }, relevant: { why: "My own business" }, statement: "x" } };
+  const d = data({ goals: data().goals.concat([smart]) });
+  const g = X.build("breakdown", d, { input: { goalId: "g_s" } }).goals[0];
+  assert.deepEqual(g.checkpoints.map((c) => [c.id, c.due, c.dependsOn, c.done, c.basis]), [["c1", "2027-02-01", undefined, true, "you"], ["c2", "2027-05-01", ["c1"], undefined, "assumed"]]);
+  assert.equal(g.checkpoints[0].requirement, "3 samples approved");
+  assert.deepEqual(g.metrics.map((m) => [m.name, m.start, m.current, m.target]), [["Sales", 0, 1200, 50000], ["Orders", undefined, undefined, 300]], "a metric with no starting number sends none, it is not made up");
+  assert.equal(g.startDate, "2026-12-01");
+  assert.deepEqual([g.words.what, g.words.success, g.words.obstacles, g.words.realistic], ["Launch my clothing brand", "300 orders", ["Exams in May"], "I made three samples"]);
+  assert.equal(g.milestones, undefined, "the old short list is not sent as well");
+  const plain = X.build("breakdown", d, { input: { goalId: "goal_m" } }).goals[0];
+  assert.equal(plain.checkpoints, undefined);
+  assert.equal(plain.words, undefined);
+  assert.ok(plain.milestones.length, "a plain goal is described as before");
+  assert.ok(JSON.stringify(X.build("breakdown", d, { input: { goalId: "g_s" } })).length < 20000, "and the context stays small");
+});
