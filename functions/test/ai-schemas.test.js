@@ -152,10 +152,10 @@ test("a label used twice is dropped", () => {
 });
 
 test("too many changes are cut off and reported", () => {
-  const ops = []; for (let i = 0; i < 70; i++) ops.push(taskOp({ ref: "t" + i, text: "Task " + i, date: "2026-12-04" }));
+  const ops = []; for (let i = 0; i < 80; i++) ops.push(taskOp({ ref: "t" + i, text: "Task " + i, date: "2026-12-04" }));
   const r = S.validateResult("breakdown", good({ roadmap: [], ops: ops }), { today: TODAY, ids: ["g1"] });
   assert.equal(r.result.ops.length, S.TASKS.breakdown.maxOps);
-  assert.equal(r.result.dropped.length, 10);
+  assert.equal(r.result.dropped.length, 80 - S.TASKS.breakdown.maxOps);
 });
 
 test("progress assessments for goals that don't exist are dropped", () => {

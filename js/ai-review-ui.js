@@ -19,7 +19,7 @@
   function esc(s) { return core().escapeHtml(s); }
   function ai() { return window.JarvisAI; }
 
-  const TITLES = { smart_goal: "Your SMART goal", breakdown: "Plan for your goal", replan: "Adjust your plan", monthly: "Monthly plan", weekly: "Weekly plan", daily: "Plan for the day", reschedule: "Missed tasks", review: "What your review shows", progress: "How your goals are going", assistant: "Suggested changes" };
+  const TITLES = { smart_goal: "Your SMART goal", breakdown: "Plan for your goal", rolling: "Plan for your goal", replan: "Adjust your plan", monthly: "Monthly plan", weekly: "Weekly plan", daily: "Plan for the day", reschedule: "Missed tasks", review: "What your review shows", progress: "How your goals are going", assistant: "Suggested changes" };
   const ASSESS_LABEL = { on_track: "On track", at_risk: "At risk", behind: "Behind", not_enough_data: "Not enough data" };
   const INSIGHT_LABEL = { win: "Went well", challenge: "Was hard", pattern: "Pattern", suggestion: "Suggestion" };
 
@@ -57,7 +57,8 @@
     const f = function (name, label, type, value, extra) { return '<label class="ai-f"><span>' + label + '</span><input type="' + type + '" name="' + name + '" value="' + esc(value === undefined ? "" : value) + '" ' + (extra || "") + '></label>'; };
     let h = '<div class="ai-edit" data-edit="' + i + '">';
     if (op.op === "goal.create") h += f("name", "Goal", "text", op.name, 'maxlength="80"') + f("due", "Target date", "date", op.due);
-    else if (op.op === "node.create") h += f("title", "Title", "text", op.title, 'maxlength="140"') + (op.due !== undefined || op.nodeType ? f("due", "Deadline (optional)", "date", op.due) : "");
+    else if (op.op === "milestone.create") h += f("text", "Checkpoint", "text", op.text, 'maxlength="80"') + f("due", "Date", "date", op.due) + f("requirement", "How you will know it is done", "text", op.requirement, 'maxlength="200"');
+    else if (op.op === "node.create") h += f("title", "Title", "text", op.title, 'maxlength="140"') + (op.due !== undefined || op.nodeType ? f("due", "Deadline (optional)", "date", op.due) : "") + f("criteria", "How you will know it is done (optional)", "text", op.criteria, 'maxlength="500"');
     else if (op.op === "weekgoal.create") h += f("title", "Weekly goal", "text", op.title, 'maxlength="140"');
     else if (op.op === "task.create" || op.op === "task.update") h += (op.op === "task.create" ? f("text", "Task", "text", op.text, 'maxlength="140"') : "") + f("date", "Day", "date", op.date) + f("time", "Start time (optional)", "time", op.time) + f("durationMin", "Minutes (optional)", "number", op.durationMin, 'min="5" max="480" step="5" inputmode="numeric"') + energySelect(op.energy);
     else if (op.op === "habit.create") h += f("name", "Habit", "text", op.name, 'maxlength="60"') + f("time", "Time (optional)", "time", op.time);
@@ -83,7 +84,7 @@
     }
     return out;
   }
-  function canEdit(op) { return ["goal.create", "node.create", "weekgoal.create", "task.create", "task.update", "habit.create"].indexOf(op.op) !== -1; }
+  function canEdit(op) { return ["goal.create", "milestone.create", "node.create", "weekgoal.create", "task.create", "task.update", "habit.create"].indexOf(op.op) !== -1; }
 
   function rowsHtml() {
     if (!cur.rows.length) return '<p class="ai-dim">There are no changes in this proposal.</p>';
@@ -127,7 +128,7 @@
     const d = cur.done;
     if (d.undone) return '<p class="ai-sum">Undone. Everything this plan added has been removed' + (d.kept && d.kept.length ? ", except " + d.kept.length + " task" + (d.kept.length === 1 ? "" : "s") + " you had already finished" : "") + '.</p>';
     const c = d.summary.counts, parts = [];
-    if (c.goals) parts.push(c.goals + " goal" + (c.goals === 1 ? "" : "s")); if (c.nodes) parts.push(c.nodes + " plan item" + (c.nodes === 1 ? "" : "s")); if (c.weekGoals) parts.push(c.weekGoals + " weekly goal" + (c.weekGoals === 1 ? "" : "s"));
+    if (c.goals) parts.push(c.goals + " goal" + (c.goals === 1 ? "" : "s")); if (c.checkpoints) parts.push(c.checkpoints + " checkpoint" + (c.checkpoints === 1 ? "" : "s")); if (c.nodes) parts.push(c.nodes + " plan item" + (c.nodes === 1 ? "" : "s")); if (c.weekGoals) parts.push(c.weekGoals + " weekly goal" + (c.weekGoals === 1 ? "" : "s"));
     if (c.tasks) parts.push(c.tasks + " task" + (c.tasks === 1 ? "" : "s")); if (c.habits) parts.push(c.habits + " habit" + (c.habits === 1 ? "" : "s")); if (c.changed) parts.push(c.changed + " change" + (c.changed === 1 ? "" : "s") + " to existing items");
     let h = '<p class="ai-sum" role="status">' + (parts.length ? "Added " + esc(parts.join(", ")) + "." : "Nothing needed to be added.") + '</p>';
     if (d.summary.skipped.length) h += '<p class="ai-dim">Skipped ' + d.summary.skipped.length + ':</p><ul class="ai-notes">' + d.summary.skipped.slice(0, 8).map(function (s) { return '<li>' + esc(s.reason) + '</li>'; }).join("") + '</ul>';

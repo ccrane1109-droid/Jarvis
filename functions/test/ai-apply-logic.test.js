@@ -69,7 +69,7 @@ test("a breakdown becomes real, connected records, each marked as made by the AI
   assert.ok(t1.ai.run === "run_1");
   assert.equal(r.effects.length, 1, "a habit is handed back to the Habits module, not written here");
   assert.deepEqual([r.effects[0].kind, r.effects[0].name, r.effects[0].days, r.effects[0].goalId], ["habit.create", "Weekly supplier check-in", [1], g.id]);
-  assert.deepEqual(r.counts, { goals: 1, nodes: 3, tasks: 2, weekGoals: 1, habits: 1, changed: 0, skipped: 0 });
+  assert.deepEqual(r.counts, { checkpoints: 0, goals: 1, nodes: 3, tasks: 2, weekGoals: 1, habits: 1, changed: 0, skipped: 0 });
 });
 
 test("the plan items respect the plan's own rules, and say what was refused", () => {
@@ -401,4 +401,57 @@ test("a habit you already have is shown as already there and switched off", () =
   assert.equal(again[1].checked, false);
   const archived = A.preview(ops, Object.assign(empty(), { habits: [{ id: "hb1", name: "Look at Reach $100k revenue", archivedAt: 5 }] }), ctx());
   assert.equal(archived[1].status, "new", "an archived habit does not count");
+});
+
+/* ---------------- SMART goal plans: checkpoints, priorities, dependencies ---------------- */
+
+const GL2 = require("../../js/goals-logic.js");
+const smartGoalState = () => ({ goals: [{ id: "g9", name: "Launch my brand", targetDate: "2028-12-05", trackMode: "metrics", metrics: [], milestones: [{ id: "c1", text: "Samples approved", due: "2027-02-01", requirement: "3 approved" }, { id: "c2", text: "First run", due: "2027-05-01" }], createdAt: 1 }], tasks: [], nodes: [], links: [], weeks: [], days: [], habits: [] });
+
+test("milestone.create adds a checkpoint to the goal, in the order given, with its requirement, priority and what it comes after", () => {
+  const ops = [
+    { op: "milestone.create", ref: "k1", goal: "g9", text: "Store live", due: "2027-06-01", requirement: "A test order is taken", priority: "high", dependsOn: ["c2"], why: "w", sensitive: false },
+    { op: "milestone.create", ref: "k2", goal: "g9", text: "First 50 orders", due: "2027-09-01", requirement: "50 shipped", dependsOn: ["k1"], assumed: true, why: "w", sensitive: false }];
+  const prev = A.preview(ops, smartGoalState(), ctx());
+  assert.deepEqual(prev.map((r) => [r.kind, r.status, r.checked]), [["Checkpoint", "new", true], ["Checkpoint", "new", false]], "an assumption is switched off until you switch it on");
+  assert.match(prev[1].warning, /assumption/i);
+  const r = A.apply(ops, [0, 1], smartGoalState(), ctx());
+  const g = r.state.goals[0], [a, b] = g.milestones.slice(2);
+  assert.deepEqual([g.milestones.length, a.text, a.requirement, a.priority, a.dependsOn, a.basis], [4, "Store live", "A test order is taken", "high", ["c2"], "ai"]);
+  assert.deepEqual([b.dependsOn, b.basis], [[a.id], "assumed"], "a later checkpoint can come after one made in the same answer");
+  assert.equal(r.counts.checkpoints, 2);
+  const again = A.apply(ops, [0, 1], r.state, ctx({ runId: "run_2" }));
+  assert.equal(again.state.goals[0].milestones.length, 4, "the same answer twice adds nothing");
+  assert.ok(again.skipped.some((s) => /already have this checkpoint/.test(s.reason)));
+  const undone = A.undo(r.state, r.undo, ctx());
+  assert.equal(undone.state.goals[0].milestones.length, 2, "undo takes the checkpoints back");
+  assert.equal(A.apply([{ op: "milestone.create", ref: "k", goal: "nope", text: "x", requirement: "y", why: "w" }], [0], smartGoalState(), ctx()).skipped.length, 1);
+});
+
+test("plan items carry a priority, what they come after and the checkpoints they work toward, and are as far along as those checkpoints", () => {
+  const PLm = require("../../js/plan-logic.js");
+  const ops = [
+    { op: "node.create", ref: "y1", nodeType: "objective", title: "2027: Samples", goal: "g9", year: 2027, due: "2027-12-31", priority: "high", checkpoints: ["c1"], criteria: "3 approved", why: "w", sensitive: false },
+    { op: "node.create", ref: "y2", nodeType: "objective", title: "2028: Run", goal: "g9", year: 2028, priority: "medium", dependsOn: ["y1"], checkpoints: ["c2"], why: "w", sensitive: false },
+    { op: "weekgoal.create", ref: "w1", weekStart: "2026-12-07", title: "Work toward Samples", goal: "g9", criteria: "3 approved", due: "2026-12-13", priority: "high", why: "w", sensitive: false },
+    { op: "task.create", ref: "t1", text: "Checkpoint: Samples approved", date: "2027-02-01", goal: "g9", checkpoint: "c1", parent: "w1", why: "w", sensitive: false }];
+  const r = A.apply(ops, [0, 1, 2, 3], smartGoalState(), ctx());
+  const [y1, y2] = PLm.liveNodes(r.state.nodes);
+  assert.deepEqual([y1.priority, y1.measure, y1.checkpointIds, y1.smartGoalId], ["high", "checkpoint", ["c1"], "g9"]);
+  assert.deepEqual([y2.dependsOn, y2.priority], [[y1.id], "medium"]);
+  const wg = r.state.weeks[0].goals[0];
+  assert.deepEqual([wg.criteria, wg.due, wg.priority], ["3 approved", "2026-12-13", "high"]);
+  const t = r.state.tasks[0], g = r.state.goals[0];
+  assert.deepEqual([t.kind, g.milestones[0].taskId], ["deadline", t.id], "the checkpoint now has its task: finishing the task reaches it");
+  assert.equal(g.milestones[1].taskId, undefined);
+  const model = PLm.model({ nodes: r.state.nodes, tasks: r.state.tasks, goals: r.state.goals, links: r.state.links, settings: {}, today: "2026-12-05" });
+  assert.equal(model.progress(y1.id).pct, 0);
+  const done = PLm.model({ nodes: r.state.nodes, tasks: r.state.tasks.map((x) => Object.assign({}, x, { completed: true })), goals: r.state.goals, links: r.state.links, settings: {}, today: "2026-12-05" });
+  assert.equal(done.progress(y1.id).pct, 100, "finishing the checkpoint's task finishes the yearly objective that works toward it");
+  assert.equal(done.progress(y2.id).pct, 0);
+  assert.match(done.progress(y1.id).note, /1 of 1 checkpoint reached/);
+  assert.equal(PLm.editNode(r.state.nodes, y1.id, { title: "2027: Samples approved" }, {}).node.measure, "checkpoint", "editing the words keeps it measured by its checkpoints");
+  assert.equal(GL2.progress(g, r.state.tasks.map((x) => Object.assign({}, x, { completed: true }))).done, 1);
+  const undone = A.undo(r.state, r.undo, ctx());
+  assert.equal(undone.state.goals[0].milestones[0].taskId, undefined, "undo unlinks the checkpoint from the task that was taken back");
 });

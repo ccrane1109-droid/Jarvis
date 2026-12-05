@@ -60,6 +60,7 @@
       node: function (ref) { if (made[ref] && made[ref].kind === "node") return made[ref].id; return PL.live(st.nodes).some(function (n) { return n.id === ref; }) ? ref : ""; },
       task: function (ref) { if (made[ref] && made[ref].kind === "task") return made[ref].id; return st.tasks.some(function (t) { return t && t.id === ref; }) ? ref : ""; },
       weekgoal: function (ref) { return made[ref] && made[ref].kind === "weekgoal" ? made[ref].id : weekGoalExists(st, ref); },
+      milestone: function (ref) { if (made[ref] && made[ref].kind === "milestone") return made[ref].id; return st.goals.some(function (g) { return g && list(g.milestones).some(function (m) { return m && m.id === ref; }); }) ? ref : ""; },
       kindOf: function (ref) {
         if (made[ref]) return made[ref].kind;
         if (st.goals.some(function (g) { return g && g.id === ref; })) return "goal";
@@ -181,8 +182,16 @@
           row.kind = "Goal"; row.title = op.name; row.detail = "Due " + dateLabel(op.due) + (op.trackMode === "numeric" && op.targetValue !== undefined ? " · target " + op.targetValue + (op.unit ? " " + op.unit : "") : "") + (op.milestones && op.milestones.length ? " · " + op.milestones.length + " milestones" : "");
           { const d = dupGoal(st, op); if (d) row.status = "duplicate"; made[op.ref] = { kind: "goal", id: d ? d.id : "~" + op.ref, label: op.name }; }
           break;
+        case "milestone.create":
+          row.kind = "Checkpoint"; row.title = op.text; row.detail = (op.due ? "By " + dateLabel(op.due) : "No date") + (op.requirement ? " · Done when: " + op.requirement : "") + (op.priority ? " · " + op.priority + " priority" : "");
+          row.parent = parentName(op.goal);
+          { const g = st.goals.filter(function (x) { return x && x.id === op.goal; })[0]; if (g && list(g.milestones).some(function (m) { return m && norm(m.text) === norm(op.text); })) row.status = "duplicate"; }
+          made[op.ref] = { kind: "milestone", id: "~" + op.ref, label: op.text };
+          if (op.assumed) { row.checked = false; row.warning = "An assumption: check the date and what “done” means before you switch it on."; }
+          break;
         case "node.create":
           row.kind = { objective: "Yearly objective", priority: "Quarterly goal", milestone: "Monthly goal" }[op.nodeType]; row.title = op.title;
+          if (op.assumed) { row.checked = false; row.warning = "An assumption: check it before you switch it on."; }
           row.detail = op.nodeType === "objective" ? String(op.year) : op.nodeType === "priority" ? op.year + " Q" + op.quarter : op.month;
           row.parent = parentName(op.parent) || parentName(op.goal);
           { const pid = op.parent ? f.node(op.parent) : "", d = pid && pid.charAt(0) !== "~" ? dupNode(st, op, pid) : (!op.parent ? dupNode(st, op, "") : null); if (d) row.status = "duplicate"; made[op.ref] = { kind: "node", id: d ? d.id : "~" + op.ref, label: op.title }; }
@@ -289,7 +298,7 @@
     let st = Object.assign({}, init);                  // shares the lists with `init`; a list is replaced (never edited) when something changes, so reference equality says which changed
     const made = {}, f = finder(st, made), pick = {};
     list(picked).forEach(function (i) { pick[i] = true; });
-    const result = { ok: true, created: { goals: [], nodes: [], tasks: [], weekGoals: [], habits: [] }, changed: [], skipped: [], effects: [], counts: {}, undo: null };
+    const result = { ok: true, created: { goals: [], nodes: [], tasks: [], weekGoals: [], habits: [], checkpoints: [] }, changed: [], skipped: [], effects: [], counts: {}, undo: null };
     const undo = { run: c.runId, at: c.now, tasks: { created: [], before: [] }, goals: { created: [], before: [] }, nodes: { created: [], before: [] }, links: { before: [] }, weeks: { before: [] }, days: { before: [] }, habits: { created: [] } };
     const remember = function (bucket, listRef, id) {   // the record as it was before the first change this run makes to it
       if (bucket.some(function (b) { return b.id === id; })) return;
@@ -318,6 +327,25 @@
           result.created.goals.push(id); undo.goals.created.push(id);
           break;
         }
+        case "milestone.create": {
+          const goalId = op.goal ? f.goal(op.goal) : "";
+          if (!goalId) return skip(index, "Its goal wasn't added");
+          const g0 = st.goals.filter(function (x) { return x && x.id === goalId; })[0];
+          if (!g0) return skip(index, "Its goal wasn't added");
+          const same = list(g0.milestones).filter(function (m) { return m && norm(m.text) === norm(op.text); })[0];
+          if (same) { made[op.ref] = { kind: "milestone", id: same.id, label: same.text }; return skip(index, "You already have this checkpoint"); }
+          if (list(g0.milestones).length >= 60) return skip(index, "A goal can have up to 60 checkpoints");
+          const id = c.makeId("ms");
+          const m = { id: id, text: op.text, done: false, requirement: op.requirement || "", basis: op.assumed ? "assumed" : "ai" };
+          if (op.due) m.due = op.due;
+          if (op.priority) m.priority = op.priority;
+          if (op.dependsOn) { const deps = op.dependsOn.map(function (x) { return f.milestone(x); }).filter(function (x) { return x && x !== id; }); if (deps.length) m.dependsOn = deps; }
+          if (undo.goals.created.indexOf(goalId) === -1) remember(undo.goals.before, st.goals, goalId);
+          st.goals = st.goals.map(function (g) { return g && g.id === goalId ? Object.assign({}, g, { updatedAt: c.now, milestones: list(g.milestones).concat([m]) }) : g; });
+          made[op.ref] = { kind: "milestone", id: id, label: op.text };
+          result.created.checkpoints.push(id);
+          break;
+        }
         case "node.create": {
           const parentId = op.parent ? f.node(op.parent) : "";
           if (op.parent && !parentId) return skip(index, "Its parent wasn't added");
@@ -329,6 +357,10 @@
           const rec = Object.assign({}, r.node, { smartGoalId: goalId, ai: mark(c, op) });
           if (c.src === "rules") rec.ai.sig = sigOf(rec);
           if (op.locked === true) rec.locked = true;
+          if (op.priority) rec.priority = op.priority;
+          if (op.assumed) rec.assumed = true;
+          if (op.dependsOn) { const deps = op.dependsOn.map(function (x) { return f.node(x); }).filter(Boolean); if (deps.length) rec.dependsOn = deps; }
+          if (op.checkpoints) { const cps = op.checkpoints.map(function (x) { return f.milestone(x); }).filter(Boolean); if (cps.length) { rec.measure = "checkpoint"; rec.checkpointIds = cps; } }
           st.nodes = r.nodes.map(function (n) { return n.id === rec.id ? rec : n; });
           made[op.ref] = { kind: "node", id: rec.id, label: op.title };
           result.created.nodes.push(rec.id); undo.nodes.created.push(rec.id);
@@ -346,6 +378,9 @@
           if (!base.ok) return skip(index, base.error || "That isn't a week");
           const wg = { id: c.makeId("wg"), title: op.title, steps: list(op.steps).map(function (s) { return { id: c.makeId("st"), text: s, done: false }; }), parentId: parentId, goalId: goalId, createdAt: c.now, updatedAt: c.now, ai: mark(c, op) };
           if (c.src === "rules") wg.ai.sig = sigOf(wg);
+          if (op.criteria) wg.criteria = op.criteria;
+          if (op.due) wg.due = op.due;
+          if (op.priority) wg.priority = op.priority;
           if (op.locked === true) wg.locked = true;
           const week = Object.assign({}, base.week, { goals: list(base.week.goals).concat([wg]), updatedAt: c.now });
           st.weeks = base.weeks.map(function (w) { return w && w.id === week.id ? week : w; });
@@ -365,6 +400,13 @@
           if (op.energy) t.energy = op.energy;
           if (op.locked === true) t.locked = true;
           if (pkind === "weekgoal") t.weekGoalId = f.weekgoal(pref);
+          // the task that stands for a checkpoint: finishing it reaches the checkpoint (goals-logic.js: a checkpoint with a live task is done when the task is)
+          const cpId = op.checkpoint ? f.milestone(op.checkpoint) : "";
+          if (cpId && goalId && st.goals.some(function (g) { return g && g.id === goalId && list(g.milestones).some(function (m) { return m && m.id === cpId && !m.taskId; }); })) {
+            t.kind = "deadline"; t.milestoneId = cpId;
+            if (undo.goals.created.indexOf(goalId) === -1) remember(undo.goals.before, st.goals, goalId);
+            st.goals = st.goals.map(function (g) { return g && g.id === goalId ? Object.assign({}, g, { updatedAt: c.now, milestones: list(g.milestones).map(function (m) { return m && m.id === cpId ? Object.assign({}, m, { taskId: id }) : m; }) }) : g; });
+          }
           st.tasks = st.tasks.concat([t]); made[op.ref] = { kind: "task", id: id, label: op.text };
           const nodeId = pkind === "node" ? f.node(pref) : "";
           if (nodeId) { remember(undo.links.before, st.links, id); const l = PL.setLink(st.links, id, nodeId, ctxP()); if (l.ok) st.links = l.links; }
@@ -498,7 +540,7 @@
     result.state = st;
     result.touched = {}; Object.keys(init).forEach(function (k) { result.touched[k] = st[k] !== init[k]; });
     result.undo = undo;
-    result.counts = { goals: result.created.goals.length, nodes: result.created.nodes.length, tasks: result.created.tasks.length, weekGoals: result.created.weekGoals.length, habits: result.effects.filter(function (e) { return e.kind === "habit.create"; }).length, changed: result.changed.length, skipped: result.skipped.length };
+    result.counts = { checkpoints: result.created.checkpoints.length, goals: result.created.goals.length, nodes: result.created.nodes.length, tasks: result.created.tasks.length, weekGoals: result.created.weekGoals.length, habits: result.effects.filter(function (e) { return e.kind === "habit.create"; }).length, changed: result.changed.length, skipped: result.skipped.length };
     return result;
   }
 
