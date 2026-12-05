@@ -329,7 +329,7 @@
     const fields = { name: f.basics.name, category: category, targetDate: f.basics.targetDate, startDate: f.basics.startDate, priority: f.basics.priority, description: f.specific.what.slice(0, 500),
       trackMode: metrics.length ? "metrics" : "milestones", hasNumericTarget: false, metrics: metrics, milestones: milestones, framework: framework, smart: legacySmart(f, cur && cur.smart), longTerm: longTerm, horizon: longTerm ? "long" : "short", updatedAt: now };
     let goal;
-    if (cur) goal = Object.assign({}, cur, fields);
+    if (cur) { goal = Object.assign({}, cur, fields); if (GL.priorityOf(cur) !== GL.priorityOf(goal)) goal.priorityShift = { from: GL.priorityOf(cur), to: GL.priorityOf(goal), at: now }; }
     else goal = Object.assign({ startValue: 0, currentValue: 0, targetValue: 0, unit: "", manualProgressPct: 0 }, fields, { id: mk("goal"), completed: false, createdAt: now, history: [], notes: [], obstacles: [], reviews: [] });
     if (!cur && !goal.longTerm) delete goal.longTerm;
     return { ok: true, goals: cur ? list0.map(function (g) { return g === cur ? goal : g; }) : list0.concat([goal]), goal: goal, changes: cur ? changes(cur, goal) : null };

@@ -107,7 +107,12 @@
       (p.metrics || []).forEach(function (m) { if (m.pct !== null && tl.share !== null) comps.push({ w: m.weight, e: Math.round(100 * tl.share), pct: m.pct, name: m.name }); });
       const dated = cps.all.filter(function (c) { return c.due; });
       if (cps.all.length && dated.length) comps.push({ w: GL.CHECKPOINT_WEIGHT, e: Math.round(100 * dated.filter(function (c) { return c.due <= today; }).length / cps.all.length), pct: Math.round(100 * cps.done.length / cps.all.length), name: "checkpoints" });
-    } else if (tl.share !== null) comps.push({ w: 1, e: Math.round(100 * tl.share), pct: p.pct, name: "progress" });
+    } else {
+      // checkpoints with dates say where a goal should be: the share of them whose date has passed. Without dates, the share of the time that has passed.
+      const dated = cps.all.filter(function (c) { return c.due; });
+      if (p.mode === "milestones" && cps.all.length && dated.length === cps.all.length) comps.push({ w: 1, e: Math.round(100 * dated.filter(function (c) { return c.due <= today; }).length / cps.all.length), pct: p.pct, name: "checkpoints" });
+      else if (tl.share !== null) comps.push({ w: 1, e: Math.round(100 * tl.share), pct: p.pct, name: "progress" });
+    }
     const wsum = comps.reduce(function (a, c) { return a + c.w; }, 0);
     if (wsum) expected = Math.round(comps.reduce(function (a, c) { return a + c.w * c.e; }, 0) / wsum);
     const gap = expected === null ? 0 : p.pct - expected;

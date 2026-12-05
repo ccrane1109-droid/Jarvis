@@ -299,6 +299,7 @@
     if (Object.keys(errors).length) return { ok: false, goals: list, errors: errors };
     const now = typeof c.now === "number" ? c.now : Date.now();
     const next = Object.assign({}, cur, f, { updatedAt: now });
+    if (priorityOf(cur) !== priorityOf(next)) next.priorityShift = { from: priorityOf(cur), to: priorityOf(next), at: now };
     if (Array.isArray(input.milestones)) {
       const keep = {}; milestones(cur).forEach(function (m) { keep[m.id] = (cur.milestones || []).filter(function (x) { return x && x.id === m.id; })[0]; });
       next.milestones = newMilestones(input.milestones, Object.assign({ now: now }, c), keep);
@@ -329,7 +330,7 @@
   }
   function setPriority(goals, id, p, ctx) {
     const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now();
-    return patch(goals, id, function (g) { return PRIORITIES.indexOf(p) === -1 ? null : Object.assign({}, g, { priority: p, updatedAt: now }); });
+    return patch(goals, id, function (g) { if (PRIORITIES.indexOf(p) === -1) return null; const n = Object.assign({}, g, { priority: p, updatedAt: now }); if (priorityOf(g) !== p) n.priorityShift = { from: priorityOf(g), to: p, at: now }; return n; });
   }
 
   /* ---------------- changing metrics and keeping a history ---------------- */
