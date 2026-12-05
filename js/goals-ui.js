@@ -547,6 +547,11 @@
         const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-danger gd-del"; b.textContent = "Delete goal";
         b.addEventListener("click", function () { a.closeSheet(true); deleteGoal(g.id); });
         form.appendChild(b);
+        if (!g.framework && window.JarvisSmartWizard) {           // a goal made before the steps: describe it in them (what it has is filled in; nothing is lost)
+          const w = document.createElement("button"); w.type = "button"; w.className = "btn btn-secondary"; w.textContent = "Describe as a SMART goal";
+          w.addEventListener("click", function () { a.closeSheet(true); window.JarvisSmartWizard.open({ goalId: g.id }); });
+          form.insertBefore(w, form.firstChild.nextSibling);
+        }
       }
     }
   }

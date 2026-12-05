@@ -213,3 +213,18 @@ test("clean never throws and never keeps stray fields", () => {
   assert.deepEqual([c.basics.name, c.basics.priority, c.measurable.metrics[0].kind, c.measurable.metrics[0].target], ["A goal", "medium", "number", 1500]);
   assert.equal("evil" in c.basics, false);
 });
+
+test("an older numeric goal read into the steps keeps where you are now, its checkpoints keep their ids, ticks and tasks", () => {
+  const SGx = require("../../js/smart-goal-logic.js"), GLx = require("../../js/goals-logic.js");
+  const old = { id: "g", name: "Reach $50,000 in sales", category: "business", targetDate: "2027-12-03", trackMode: "numeric", hasNumericTarget: true, startValue: 0, targetValue: 50000, currentValue: 5000, unit: "$", createdAt: Date.parse("2026-09-01T12:00:00Z"), priority: "high",
+    milestones: [{ id: "ml1", text: "First $1,000", due: "2027-03-01", done: true, doneAt: 5 }, { id: "ml2", text: "First $10,000", due: "2027-09-01", taskId: "t1" }] };
+  const fw = SGx.fromGoal(old, "2026-12-05");
+  assert.deepEqual([fw.measurable.metrics[0].start, fw.measurable.metrics[0].target, fw.measurable.metrics[0].current, fw.measurable.metrics[0].kind], [0, 50000, 5000, "money"]);
+  fw.specific.what = "Reach $50,000 in total sales"; fw.specific.success = "$50,000"; fw.measurable.how = "Total sales"; fw.achievable.resources = ["An audience"]; fw.relevant.why = "To live off it"; fw.statement = "I will reach $50,000."; fw.approvedAt = 1;
+  const r = SGx.save([old], fw, { now: 10, makeId: (p) => p + "_new" }, "g");
+  assert.ok(r.ok, JSON.stringify(r.errors));
+  const m = GLx.metrics(r.goal)[0];
+  assert.deepEqual([m.current, m.start, m.target], [5000, 0, 50000], "where you are now is kept, not reset to the start");
+  assert.deepEqual(r.goal.milestones.map((x) => [x.id, x.done, x.taskId]), [["ml1", true, undefined], ["ml2", undefined, "t1"]]);
+  assert.equal(r.goal.priority, "high");
+});

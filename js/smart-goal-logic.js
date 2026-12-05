@@ -113,6 +113,7 @@
     const kind = GL.METRIC_KINDS.indexOf(m.kind) !== -1 ? m.kind : "number", st = numOrNull(m.start), tg = numOrNull(m.target);
     const out = { key: str(m.key || m.id, 40), id: typeof m.id === "string" ? m.id : "", name: str(m.name, 60), kind: kind, unit: str(m.unit, 20), start: st === null || isNaN(st) ? "" : st, target: tg === null || isNaN(tg) ? "" : tg, weight: Math.max(1, Math.min(5, Math.round(Number(m.weight) || 1))) };
     if (typeof m.habitId === "string" && m.habitId) out.habitId = m.habitId;
+    const cu = numOrNull(m.current); if (cu !== null && !isNaN(cu)) out.current = cu;           // only set when an older goal's number is read into the steps
     if (st !== null && isNaN(st)) out.badStart = true;
     if (tg !== null && isNaN(tg)) out.badTarget = true;
     return out;
@@ -276,7 +277,7 @@
     fw.specific.what = text(sm.specific || g.description, 400); fw.measurable.how = text(sm.measurable, 400); fw.measurable.startingPoint = text(sm.startingPoint, 600);
     fw.achievable.realistic = text(sm.achievable, 400); fw.achievable.obstacles = list(sm.obstacles); fw.achievable.resources = list(sm.resources); fw.relevant.why = text(sm.relevant, 400);
     const md = GL.mode(g);
-    if (md === "numeric") fw.measurable.metrics = [{ key: "m1", id: "", name: str(g.name, 60), kind: g.unit === "$" ? "money" : "number", unit: g.unit === "$" ? "$" : str(g.unit, 20), start: sm.needsStart ? "" : Number(g.startValue) || 0, target: Number(g.targetValue) || 0, weight: 1 }];
+    if (md === "numeric") fw.measurable.metrics = [{ key: "m1", id: "", name: str(g.name, 60), kind: g.unit === "$" ? "money" : "number", unit: g.unit === "$" ? "$" : str(g.unit, 20), start: sm.needsStart ? "" : Number(g.startValue) || 0, target: Number(g.targetValue) || 0, weight: 1, current: isFinite(Number(g.currentValue)) ? Number(g.currentValue) : undefined }];
     else if (md === "metrics") fw.measurable.metrics = GL.metrics(g).map(function (m) { return { key: m.id, id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.startKnown ? m.start : "", target: m.target, weight: m.weight }; });
     fw.timebound.checkpoints = GL.milestones(g).map(function (m) { return { key: m.id, id: m.id, text: m.text, due: m.due, requirement: m.requirement, priority: m.priority, dependsOn: m.dependsOn, steps: m.steps }; });
     return clean(fw);
@@ -317,7 +318,7 @@
     const metrics = f.measurable.metrics.filter(function (m) { return m.name; }).map(function (m) {
       const id = m.id && oldM[m.id] ? m.id : mk("metric"), base = oldM[id] || {};
       const rec = Object.assign({}, base, { id: id, name: m.name, kind: m.kind, unit: m.unit, target: m.target, weight: m.weight });
-      if (m.start !== "") { rec.start = m.start; if (rec.current === undefined) rec.current = m.start; } else if (base.start === undefined) delete rec.start;
+      if (m.start !== "") { rec.start = m.start; if (rec.current === undefined) rec.current = m.current !== undefined ? m.current : m.start; } else if (base.start === undefined) delete rec.start;
       if (m.kind === "recurring") { delete rec.start; if (rec.current === undefined) rec.current = 0; }
       if (m.habitId) rec.habitId = m.habitId; else delete rec.habitId;
       return rec;

@@ -6773,7 +6773,7 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .sd-sum::-webkit-details-marker { display: none; }
 .sd-sum::after { content: "▾"; color: var(--text-dim); margin-left: 8px; }
 .sd-card[open] > .sd-sum::after { content: "▴"; }
-.sd-h { font-weight: 700; font-size: 16px; }
+.sd-h { font-weight: 700; font-size: 16px; margin: 0; }
 .sd-meta { color: var(--text-dim); font-size: 13px; margin-left: auto; text-align: right; overflow-wrap: anywhere; }
 .sd-body { padding: 0 14px 14px; display: grid; gap: 8px; min-width: 0; }
 .sd-dim { color: var(--text-dim); font-size: 13px; margin: 0; overflow-wrap: anywhere; }

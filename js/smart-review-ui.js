@@ -33,11 +33,11 @@
       const st = SP.status(g, tk, today()), p = GL.progress(g, tk), next = SP.nextActions(g, tk, today(), 1)[0];
       return '<li><strong>' + esc(g.name) + '</strong> <span class="sp-dim">' + p.pct + '% · ' + esc(st.label) + (next ? ' · Next: ' + esc(next.text) : "") + '</span></li>';
     }).join("");
-    return '<fieldset class="pw-smart"><legend>Your SMART goals</legend><p class="field-hint">Where each one stands now. These answers are kept with this week and with each goal.</p><ul class="sp-sublist">' + lines + '</ul>' +
+    return '<fieldset class="pw-smart"><legend>Your SMART goals</legend><p class="sp-dim">Where each one stands now. These answers are kept with this week and with each goal.</p><ul class="sp-sublist">' + lines + '</ul>' +
       Q.map(function (q) { return '<div class="form-row"><label for="sr_' + q[0] + '">' + esc(q[1]) + '</label><textarea id="sr_' + q[0] + '" name="sr_' + q[0] + '" rows="2" maxlength="600">' + esc(sv[q[0]] || "") + '</textarea></div>'; }).join("") +
       '<div class="form-row" role="group" aria-labelledby="sr_which"><span id="sr_which" class="pw-smart-which">Which goal or deadline needs adjusting? (optional)</span>' + list.map(function (g, i) {
         return '<label class="pw-smart-pick"><input type="checkbox" name="sr_goal" value="' + esc(g.id) + '"' + (picked[g.id] ? " checked" : "") + '> <span>' + esc(g.name) + '</span></label>';
-      }).join("") + '<p class="field-hint">A goal you tick gets a suggested adjustment on its dashboard. Nothing changes until you approve it there.</p></div></fieldset>';
+      }).join("") + '<p class="sp-dim">A goal you tick gets a suggested adjustment on its dashboard. Nothing changes until you approve it there.</p></div></fieldset>';
   }
   function read(form) {
     if (!form || !form.querySelector('[name="sr_progress"]')) return null;

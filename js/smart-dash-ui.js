@@ -42,7 +42,7 @@
   // A folding card. Its open state is remembered across redraws by key.
   function card(key, title, body, o) {
     o = o || {};
-    return '<details class="sd-card" data-sd-key="' + esc(key) + '"' + (isOpen(key) ? " open" : "") + '><summary class="sd-sum"><span class="sd-h">' + esc(title) + '</span>' + (o.meta ? '<span class="sd-meta">' + o.meta + '</span>' : "") + '</summary><div class="sd-body">' + body + '</div></details>';
+    return '<details class="sd-card" data-sd-key="' + esc(key) + '"' + (isOpen(key) ? " open" : "") + '><summary class="sd-sum"><h3 class="sd-h">' + esc(title) + '</h3>' + (o.meta ? '<span class="sd-meta">' + o.meta + '</span>' : "") + '</summary><div class="sd-body">' + body + '</div></details>';
   }
   const PRI = { high: "High priority", medium: "Medium priority", low: "Low priority" };
   function chip(t, cls) { return '<span class="sd-chip' + (cls ? " " + cls : "") + '">' + esc(t) + '</span>'; }
