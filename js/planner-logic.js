@@ -5,14 +5,14 @@
    Two screens use this:
 
      Planning (Planning › Planning)  Daily, Weekly, Monthly: where the schedule is built, with the daily and weekly reviews.
-     Goals (Planning › Goals)        one page, five sections in a fixed order: Vision Board · 1–5 Year SMART Goals · Quarterly Goals ·
-                                     Monthly Goals · Weekly Goals.
+     Goals (Planning › Goals)        one page, six sections in a fixed order: Vision Board · 1–5 Year SMART Goals · Yearly Goals ·
+                                     Quarterly Goals · Monthly Goals · Weekly Goals.
 
    Nothing here stores anything. The records are the ones that already exist: goals (jarvisGoals), plan items (jarvisPlanNodes: quarterly
    priorities and monthly milestones), weekly goals (inside jarvisPlanWeeks), tasks (jarvisTasks), days (jarvisPlanDays) and weeks.
 
    SMART-linked or independent
-   A quarterly goal, a monthly goal or a weekly goal is "SMART-linked" when it can be traced to one of your SMART goals, and "independent"
+   A yearly goal, a quarterly goal, a monthly goal or a weekly goal is "SMART-linked" when it can be traced to one of your SMART goals, and "independent"
    when it can't. A plan item is traced by its own smartGoalId, by the goal it follows (goalId), or by the plan items above it. A weekly
    goal is traced by its goalId or by the plan item it belongs to. A link to something that is gone is not a link: the goal is independent.
    ========================================================================== */
@@ -26,6 +26,7 @@
   const GOALS_SECTIONS = [
     { id: "vision", title: "Vision Board" },
     { id: "smart", title: "1–5 Year SMART Goals" },
+    { id: "yearly", title: "Yearly Goals" },
     { id: "quarterly", title: "Quarterly Goals" },
     { id: "monthly", title: "Monthly Goals" },
     { id: "weekly", title: "Weekly Goals" }
@@ -261,8 +262,8 @@
       .map(function (r) { return { date: r.date, reflection: r.reflection || "", notes: r.notes || "" }; })
       .sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).slice(0, max);
     const weekly = list(weeks).filter(function (w) {
-      return isObj(w) && !w.deletedAt && isDate(w.weekStart) && (w.reviewedAt || nonEmpty(w.wins) || nonEmpty(w.lessons) || nonEmpty(w.unfinished) || nonEmpty(w.onPriorities) || nonEmpty(w.nextFocus));
-    }).map(function (w) { return { weekStart: w.weekStart, reviewed: !!w.reviewedAt, wins: w.wins || "", lessons: w.lessons || "", unfinished: w.unfinished || "", onPriorities: w.onPriorities || "", nextFocus: w.nextFocus || "" }; })
+      return isObj(w) && !w.deletedAt && isDate(w.weekStart) && (w.reviewedAt || (isObj(w.smartReview) && (nonEmpty(w.smartReview.progress) || nonEmpty(w.smartReview.next))) || nonEmpty(w.wins) || nonEmpty(w.lessons) || nonEmpty(w.unfinished) || nonEmpty(w.onPriorities) || nonEmpty(w.nextFocus));
+    }).map(function (w) { return { weekStart: w.weekStart, reviewed: !!w.reviewedAt, wins: w.wins || "", lessons: w.lessons || "", unfinished: w.unfinished || "", onPriorities: w.onPriorities || "", nextFocus: w.nextFocus || "", smartReview: isObj(w.smartReview) ? w.smartReview : null }; })
       .sort(function (a, b) { return a.weekStart < b.weekStart ? 1 : a.weekStart > b.weekStart ? -1 : 0; }).slice(0, max);
     return { daily: daily, weekly: weekly };
   }

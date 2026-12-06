@@ -88,7 +88,9 @@
   function finish(run, context, answer) {
     const checked = S.validateResult(run.kind, answer && answer.result, { today: run.today, ids: S.collectIds(context) });
     if (!checked.ok) { const e = R.friendlyError({ kind: "invalid", message: "The AI's answer didn't pass JARVIS's checks, so nothing was proposed. Try again." }); saveState(R.noteSuccess(state, now())); return { ok: false, run: patchRun(run.id, { status: "failed", error: e.message }), error: e }; }
-    const result = Object.assign({}, checked.result, { ops: R.filterOps(checked.result.ops, settings) });
+    // what the server already left out (it checks first) is kept, so the review can say so
+    const serverDropped = answer && answer.result && Array.isArray(answer.result.dropped) ? answer.result.dropped.filter(function (x) { return x && typeof x.reason === "string"; }) : [];
+    const result = Object.assign({}, checked.result, { ops: R.filterOps(checked.result.ops, settings), dropped: serverDropped.concat(checked.result.dropped || []).slice(0, 30) });
     saveState(R.noteSuccess(state, now()));
     const done = patchRun(run.id, { status: "proposed", result: result, summary: result.summary, model: answer.meta && answer.meta.model, tokens: answer.meta ? (answer.meta.inputTokens || 0) + (answer.meta.outputTokens || 0) : 0, fallback: !!(answer.meta && answer.meta.fallback), error: "" });
     emit("runs");
@@ -130,7 +132,7 @@
     const m = meta || {}, inp = input || {};
     if (!S.TASKS[kind]) return fail("invalid", "That kind of plan doesn't exist.");
     const t = today(), key = m.key || X.periodKey(kind, inp, t), st = readState(), ids = [];
-    st.goals.forEach(function (g) { if (g && g.id) ids.push(g.id); });
+    st.goals.forEach(function (g) { if (g && g.id) { ids.push(g.id); (g.milestones || []).forEach(function (m) { if (m && m.id) ids.push(m.id); }); } });
     st.tasks.forEach(function (x) { if (x && x.id) ids.push(x.id); });
     (st.nodes || []).forEach(function (n) { if (n && n.id && !n.deletedAt) ids.push(n.id); });
     (st.weeks || []).forEach(function (w) { (w && w.goals || []).forEach(function (g) { if (g && g.id) ids.push(g.id); }); });
@@ -183,15 +185,15 @@
     const prevPlan = {}, nextPlan = {};
     planKinds.forEach(function (k) { prevPlan[k] = before[k]; nextPlan[k] = after[k]; });
     if (planKinds.length && !P.replaceMany(nextPlan)) return { ok: false, error: P.error() || "The plan couldn't be saved." };
-    if (t.goals) {
-      if (!h.commitGoals(after.goals)) { if (planKinds.length) P.replaceMany(prevPlan); return { ok: false, error: "Your goals couldn't be saved. The browser may be full or blocking storage." }; }
-    }
+    // Tasks are written before goals: a goal's checkpoint that points at a new task is let go by the goals reconcile if it is saved while the task doesn't exist yet.
     if (t.tasks) {
       try { h.commitTasks(after.tasks); } catch (e) {
-        if (t.goals) h.commitGoals(before.goals);
         if (planKinds.length) P.replaceMany(prevPlan);
         return { ok: false, error: "Your tasks couldn't be saved." };
       }
+    }
+    if (t.goals) {
+      if (!h.commitGoals(after.goals)) { if (t.tasks) h.commitTasks(before.tasks); if (planKinds.length) P.replaceMany(prevPlan); return { ok: false, error: "Your goals couldn't be saved. The browser may be full or blocking storage." }; }
     }
     return { ok: true };
   }

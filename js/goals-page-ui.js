@@ -1,15 +1,16 @@
 /* ==========================================================================
    JARVIS — Goals: the page.
 
-   One page, five sections, always in this order:
+   One page, six sections, always in this order:
 
      1  Vision Board               (the card at the top of the screen: vision-ui.js)
      2  1–5 Year SMART Goals       your goals, each with how far along it is, what is under it, and what is linked to it (goals-ui.js draws the list)
-     3  Quarterly Goals            a quarter at a time
-     4  Monthly Goals              a month at a time
-     5  Weekly Goals               a week at a time
+     3  Yearly Goals               a year at a time
+     4  Quarterly Goals            a quarter at a time
+     5  Monthly Goals              a month at a time
+     6  Weekly Goals               a week at a time
 
-   Quarterly, monthly and weekly goals each come in two categories: SMART-linked (they can be traced to one of your SMART goals, so they
+   Yearly, quarterly, monthly and weekly goals each come in two categories: SMART-linked (they can be traced to one of your SMART goals, so they
    count toward it) and independent (they can't). Which is which is worked out, never typed: see planner-logic.js. A goal you add picks its
    category with the "SMART goal it serves" choice in its form. Every goal says what it is part of and how far along it is.
 
@@ -70,7 +71,21 @@
     return A.section("s-smart", "1–5 Year SMART Goals", b, { open: true, summary: A.plural(open.length, "goal") + (done.length ? " · " + done.length + " finished" : "") });
   }
 
-  /* ---------------- 3 · quarterly goals ---------------- */
+  /* ---------------- 3 · yearly goals ---------------- */
+
+  // A year's objectives, in the same two categories as the quarters below it. The year-by-year roadmap (themes, money, what feeds each objective) stays under
+  // the SMART goals above; this is the list you add to and tick off.
+  function yearSection(c) {
+    const m = A.model(), thisYear = Number(today().slice(0, 4));
+    if (!state.goalYear) state.goalYear = thisYear;
+    const y = state.goalYear, list = m.objectivesOf(y), live = list.filter(function (n) { return n.status !== "dropped"; });
+    const lists = PX.splitBySmart(list, function (n) { return nodeSmartId(c, n); });
+    let b = stepper(String(y), "y-nav", "Previous year", "Next year", y === thisYear ? "" : '<div class="sp-head-btns"><button type="button" class="btn btn-secondary" data-act="y-now">This year</button></div>');
+    b += categoriesHtml("y", lists, function (n, sid) { return A.nodeCard(n, { parentLine: true, smartName: smartNameOf(c, sid) }); }, { canLink: c.smartList.some(function (x) { return !x.done; }), word: "yearly goal", addAct: "y-add" });
+    return A.section("s-yearly", "Yearly Goals", b, { open: true, summary: y + " · " + A.plural(live.length, "goal") });
+  }
+
+  /* ---------------- 4 · quarterly goals ---------------- */
 
   function quarterSection(c) {
     const m = A.model(), y = state.year, q = state.quarter, V = A.quarterViews;
@@ -86,7 +101,7 @@
     return A.section("s-quarterly", "Quarterly Goals", b, { open: true, summary: "Q" + q + " " + y + " · " + A.plural(live.length, "goal") });
   }
 
-  /* ---------------- 4 · monthly goals ---------------- */
+  /* ---------------- 5 · monthly goals ---------------- */
 
   function monthSection(c) {
     const m = A.model(), mk = state.month, V = A.monthViews;
@@ -101,7 +116,7 @@
     return A.section("s-monthly", "Monthly Goals", b, { open: true, summary: A.monthLabel(mk) + " · " + A.plural(live.length, "goal") });
   }
 
-  /* ---------------- 5 · weekly goals ---------------- */
+  /* ---------------- 6 · weekly goals ---------------- */
 
   // How far along a weekly goal is: its steps ticked, or done / not done when it has none.
   function wgProgress(g) {
@@ -141,7 +156,7 @@
   A.register("goals", {
     html: function () {
       const c = gather();
-      return '<h2 class="visually-hidden" data-focus-top>Goals</h2>' + smartSection(c) + quarterSection(c) + monthSection(c) + weekSection(c);
+      return '<h2 class="visually-hidden" data-focus-top>Goals</h2>' + smartSection(c) + yearSection(c) + quarterSection(c) + monthSection(c) + weekSection(c);
     },
     after: function () {
       if (window.JarvisGoals && window.JarvisGoals.render) window.JarvisGoals.render();
@@ -170,6 +185,9 @@
     if (q < 1) { q = 4; y--; } else if (q > 4) { q = 1; y++; }
     state.year = y; state.quarter = q; A.render();
   };
+  A.acts["y-nav"] = function (el) { state.goalYear = (state.goalYear || Number(today().slice(0, 4))) + Number(el.getAttribute("data-dir")); A.render(); };
+  A.acts["y-now"] = function () { state.goalYear = Number(today().slice(0, 4)); A.render(); };
+  A.acts["y-add"] = function (el) { A.openNodeSheet({ type: "objective", year: state.goalYear || Number(today().slice(0, 4)), smartGoalId: el.getAttribute("data-linked") === "1" ? firstSmartId() : "" }); };
   A.acts["q-now"] = function () { state.year = Number(today().slice(0, 4)); state.quarter = PL.quarterOfDate(today()); A.render(); };
   A.acts["m-now"] = function () { state.month = today().slice(0, 7); state.year = Number(state.month.slice(0, 4)); A.render(); };
   A.acts["q-add"] = function (el) { A.openNodeSheet({ type: "priority", year: state.year, quarter: state.quarter, smartGoalId: el.getAttribute("data-linked") === "1" ? firstSmartId() : "" }); };

@@ -97,7 +97,22 @@
       month: opt(T.month()),
       due: opt(T.date()),
       weight: opt(T.int(1, 5, "importance")),
+      priority: opt(T.enm(PRIORITIES, "How much it matters")),
+      dependsOn: opt(T.refs(4, "Plan items (refs or ids) that have to be finished before this one can be")),
+      checkpoints: opt(T.refs(6, "The checkpoints (refs or existing ids) of the SMART goal this plan item works toward: it is done when they are")),
+      assumed: opt(T.bool("true when its date or requirement is your assumption, not something the person told you; the person must approve it")),
       locked: opt(T.bool("true only when the user asked for it to be locked")),
+      why: WHY } },
+    // A checkpoint: a milestone of the SMART goal itself, in the order things have to happen. Made by the AI only; the rule-based planner uses the checkpoints you wrote.
+    "milestone.create": { sensitive: false, shape: {
+      ref: T.ref(),
+      goal: T.ref("The SMART goal (ref or id) this checkpoint belongs to"),
+      text: T.str(80, "The checkpoint as a short title"),
+      due: opt(T.date("When it should be reached. null when the person gave no date and none can be fairly inferred")),
+      requirement: T.str(200, "How you will know it is done: something that can be checked"),
+      priority: opt(T.enm(PRIORITIES)),
+      dependsOn: opt(T.refs(4, "Checkpoints (refs or existing ids) that have to be reached first")),
+      assumed: opt(T.bool("true when the date or the requirement is your assumption, not something the person told you; the person must approve it")),
       why: WHY } },
     "weekgoal.create": { sensitive: false, shape: {
       ref: T.ref(),
@@ -106,6 +121,9 @@
       parent: opt(T.ref("The plan item (ref or id) this supports")),
       goal: T.ref("The SMART goal (ref or id) this belongs to"),
       steps: T.strs(6, 140, "Short actionable steps"),
+      criteria: opt(T.str(200, "How you know the week's goal is done")),
+      due: opt(T.date("The last day it should be done by")),
+      priority: opt(T.enm(PRIORITIES)),
       locked: opt(T.bool("true only when the user asked for it to be locked")),
       why: WHY } },
     "task.create": { sensitive: false, shape: {
@@ -117,6 +135,7 @@
       priority: opt(T.enm(PRIORITIES)),
       energy: opt(T.enm(ENERGY, "How much concentration it needs: deep = hard or creative work, moderate = medium, light = easy admin")),
       category: opt(T.str(40)),
+      checkpoint: opt(T.ref("The checkpoint (ref or existing id) this task is the deadline for: finishing the task reaches it")),
       goal: opt(T.ref("The SMART goal (ref or id) it serves")),
       parent: opt(T.ref("The plan item or weekly goal (ref or id) it belongs to")),
       locked: opt(T.bool("true only when the user asked for it to be locked")),
@@ -187,7 +206,7 @@
   // What each kind of request may return. requireParent: every created plan item, weekly goal and task must say which goal it serves.
   const TASKS = {
     smart_goal: { ops: ["goal.create"], maxOps: 1, extras: [], requireParent: false, effort: "medium", maxTokens: 6000, summaryMax: 400 },
-    breakdown: { ops: ["node.create", "weekgoal.create", "task.create", "habit.create"], maxOps: 60, extras: ["roadmap"], requireParent: true, effort: "high", maxTokens: 16000, summaryMax: 500 },
+    breakdown: { ops: ["milestone.create", "node.create", "weekgoal.create", "task.create", "habit.create"], maxOps: 70, extras: ["roadmap"], requireParent: true, effort: "high", maxTokens: 16000, summaryMax: 500 },
     monthly: { ops: ["node.create", "weekgoal.create", "task.create", "habit.create"], maxOps: 40, extras: ["priorities"], requireParent: true, effort: "medium", maxTokens: 12000, summaryMax: 500 },
     weekly: { ops: ["weekgoal.create", "task.create", "task.update", "week.top3", "habit.create"], maxOps: 50, extras: ["priorities"], requireParent: true, effort: "medium", maxTokens: 12000, summaryMax: 500 },
     replan: { ops: ["node.retarget", "weekgoal.update", "weekgoal.create", "task.create", "task.update", "task.archive"], maxOps: 60, extras: [], requireParent: false, effort: "high", maxTokens: 12000, summaryMax: 500 },
@@ -320,7 +339,7 @@
   }
 
   // ops that name a parent (goal/parent/...) and which of them is required
-  const PARENT_FIELDS = { "node.create": ["goal"], "weekgoal.create": ["goal"], "task.create": ["goal", "parent"], "habit.create": ["goal"] };
+  const PARENT_FIELDS = { "milestone.create": ["goal"], "node.create": ["goal"], "weekgoal.create": ["goal"], "task.create": ["goal", "parent"], "habit.create": ["goal"] };
 
   // The whole answer. env: { today: "YYYY-MM-DD", ids: [every id in the context, any kind] }.
   // -> { ok, result: { summary, questions, notes, ops, ...extras, dropped: [{ index, reason }] }, errors: [] }
@@ -365,6 +384,10 @@
       for (const fld of ["parent", "goal", "id"]) {
         if (v[fld] !== undefined && !refs[v[fld]] && !known[v[fld]]) { result.dropped.push({ index: index, reason: fld + " points at something that is not there" }); return; }
       }
+      // what a plan item or checkpoint comes after, and the checkpoint it works toward: kept only where they point at something that is there
+      if (v.dependsOn) { v.dependsOn = v.dependsOn.filter(function (id) { return refs[id] || known[id]; }); if (!v.dependsOn.length) delete v.dependsOn; }
+      if (v.checkpoints) { v.checkpoints = v.checkpoints.filter(function (id) { return refs[id] || known[id]; }); if (!v.checkpoints.length) delete v.checkpoints; }
+      if (v.checkpoint !== undefined && !refs[v.checkpoint] && !known[v.checkpoint]) delete v.checkpoint;
       if (v.items) {
         const okItems = v.items.filter(function (id) { return refs[id] || known[id]; });
         v.items = okItems;

@@ -123,6 +123,7 @@
     if (m.kind === "percent" && m.noMeasure) notes.push("This goal has no number, milestones or percentage to measure by, so the steps are a steady 0 to 100% by its date. Add a measure for sharper steps.");
     const sess = opt.sessionsPerWeek + (opt.sessionsPerWeek === 1 ? " session" : " sessions") + " of " + opt.sessionMin + " minutes a week";
     notes.push("This plan comes from your dates and numbers. It assumes " + sess + " on " + dayNames(opt.days) + ". You can change any of it before you approve.");
+    notes.push("It is a pacing plan made by rules, not an AI: the steps share the time between now and the target date, and it does not know what your goal needs. For a plan built on what has to happen first, describe the goal as a SMART goal with checkpoints.");
 
     // ---- which quarters
     const firstQ = (function () {

@@ -231,3 +231,26 @@ test("the real SDK turns the request into the HTTP call the docs describe (no ne
   assert.equal(call.body.output_config.format.type, "json_schema");
   assert.ok(!("betas" in call.body), "betas travel as a header, not in the body");
 });
+
+test("a SMART goal breakdown: the instructions say not to invent numbers and to build on checkpoints, and a good answer passes the checks (the AI path; the live API is not exercised)", async () => {
+  const ans = { summary: "A roadmap from your three checkpoints, with one assumed.", questions: ["What is the most you can spend on the first run?"], notes: ["The yearly sales figure is left out: no figure was given."], roadmap: [{ label: "2027", period: "2027", outcome: "Samples, a first run and a store" }],
+    ops: [
+      { op: "milestone.create", ref: "k1", goal: "goal_1", text: "Pay the manufacturer's deposit", due: "2027-03-01", requirement: "Deposit paid and receipt kept", dependsOn: ["c1"], priority: "high", assumed: true, why: "Production can't start without it; the date is assumed from your first-run date." },
+      { op: "node.create", ref: "y1", nodeType: "objective", title: "2027: first run and store", year: 2027, goal: "goal_1", checkpoints: ["c1", "k1"], criteria: "First run delivered and the store takes an order", successMetric: "2 checkpoints reached", due: "2027-12-31", priority: "high", why: "The checkpoints dated in 2027." }
+    ] };
+  const c = fakeClient([reply(ans)]);
+  const ctx = { today: TODAY, goals: [{ id: "goal_1", name: "Launch the brand", checkpoints: [{ id: "c1", text: "Samples approved", due: "2027-02-01" }] }], tasks: { open: [] } };
+  const out = await ai.handle(OWNER, run({ task: "breakdown", requestId: "req_abcdefgh_9", input: { goalId: "goal_1" }, context: ctx }), d(c));
+  assert.equal(out.ok, true);
+  const sys = c.requests[0].system;
+  assert.match(sys, /NEVER invent a number/);
+  assert.match(sys, /assumed: true/);
+  assert.match(sys, /not equal slices of time/);
+  assert.match(sys, /only for the quarter that is current/);
+  assert.doesNotMatch(sys, /never create nodeType objective/, "the old 'no yearly level' rule is gone");
+  const ops = out.result.ops;
+  assert.deepEqual(ops.map((o) => o.op), ["milestone.create", "node.create"]);
+  assert.equal(ops[0].assumed, true, "what was assumed is flagged for the person to approve");
+  assert.deepEqual(ops[1].checkpoints, ["c1", "k1"]);
+  assert.deepEqual(out.result.questions, ["What is the most you can spend on the first run?"], "it asks instead of guessing the budget");
+});

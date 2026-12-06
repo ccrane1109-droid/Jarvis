@@ -44,16 +44,17 @@ time.
 
 ## Goals
 
-One page, in this order, each section a level of the hierarchy:
+One page, in this order, each section a level of the hierarchy (how a SMART goal is made, tracked and adjusted is in [smart-goals.md](smart-goals.md)):
 
 1. **Vision Board** (your picture, five-year vision and date; see [vision-board.md](vision-board.md))
 2. **1–5 Year SMART Goals**: the goals list. Each card shows progress, the next step, and **the plan under it**: quarterly, monthly and weekly goals with their
    progress, deadlines and a *Locked* mark, and its tasks with how much concentration they need
-3. **Quarterly Goals**
-4. **Monthly Goals**
-5. **Weekly Goals**
+3. **Yearly Goals** (a year at a time)
+4. **Quarterly Goals**
+5. **Monthly Goals**
+6. **Weekly Goals**
 
-Quarterly, monthly and weekly goals each have **two categories**: *SMART-linked* (they contribute to a larger goal: they name it, or sit under a goal
+Yearly, quarterly, monthly and weekly goals each have **two categories**: *SMART-linked* (they contribute to a larger goal: they name it, or sit under a goal
 that does) and *Independent* (they stand on their own). You choose when you add one, and can change it later; the grouping is worked out from the links, so
 a goal whose SMART goal was deleted simply becomes independent. Connections are shown both ways: a card says what it is part of, and a SMART goal's card
 lists what is under it with its progress.

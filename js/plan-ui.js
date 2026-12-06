@@ -23,7 +23,7 @@
   const state = { view: "goals", year: 0, quarter: 0, month: "", open: {}, week: "", focusSec: "" };
   // Two pages: Goals and its Insights. A section name (smart, quarterly, monthly, weekly) opens the Goals page at that section.
   const PAGE_OF = { goals: "goals", smart: "goals", yearly: "goals", quarterly: "goals", monthly: "goals", weekly: "goals", insights: "insights" };
-  const SECTION_OF = { smart: "s-smart", yearly: "s-smart", quarterly: "s-quarterly", monthly: "s-monthly", weekly: "s-weekly" };
+  const SECTION_OF = { smart: "s-smart", yearly: "s-yearly", quarterly: "s-quarterly", monthly: "s-monthly", weekly: "s-weekly" };
   // What this device remembers about how you like the screen: whether the overview is open and which sections you folded.
   // Kept on this device only (never synced), and the screen works without it.
   const UI_KEY = "jarvisPlanUi";
@@ -382,7 +382,7 @@
       if (n.description) h5 += '<p class="sp-notes">' + esc(n.description) + '</p>';
       if (n.notes) h5 += '<p class="sp-notes">' + esc(n.notes) + '</p>';
       if (o.pace !== false) h5 += A.paceHtml(n.id);
-      h5 += '<dl class="sp-facts">' + (n.successMetric ? '<div><dt>Success metric</dt><dd>' + esc(n.successMetric) + '</dd></div>' : "") + (n.criteria ? '<div><dt>Done when</dt><dd>' + esc(n.criteria) + '</dd></div>' : "") + (n.weight > 1 ? '<div><dt>Weight</dt><dd>' + n.weight + ' of 5</dd></div>' : "") + (n.measure !== "tasks" ? '<div><dt>Measured by</dt><dd>' + esc((PL.MEASURES.filter(function (x) { return x.key === n.measure; })[0] || {}).label || "") + '</dd></div>' : "") +
+      h5 += '<dl class="sp-facts">' + (n.successMetric ? '<div><dt>Success metric</dt><dd>' + esc(n.successMetric) + '</dd></div>' : "") + (n.criteria ? '<div><dt>Done when</dt><dd>' + esc(n.criteria) + '</dd></div>' : "") + (n.weight > 1 ? '<div><dt>Weight</dt><dd>' + n.weight + ' of 5</dd></div>' : "") + (n.measure !== "tasks" ? '<div><dt>Measured by</dt><dd>' + esc(n.measure === "checkpoint" ? "Checkpoints reached" : (PL.MEASURES.filter(function (x) { return x.key === n.measure; })[0] || {}).label || "") + '</dd></div>' : "") +
         '<div><dt>Deadline</dt><dd>' + esc(A.fmtDate(dl)) + (n.due ? "" : " (end of its " + (n.type === "objective" ? "year" : n.type === "priority" ? "quarter" : "month") + ")") + '</dd></div></dl>';
       if (o.children) h5 += o.children;
       if (n.measure === "number") h5 += '<div class="sp-inline"><label for="spnum_' + esc(n.id) + '">Current' + (n.unit ? " (" + esc(n.unit) + ")" : "") + '</label><input type="number" inputmode="decimal" min="0" id="spnum_' + esc(n.id) + '" data-num-for="' + esc(n.id) + '" value="' + esc(n.current === null ? 0 : n.current) + '"><button type="button" class="btn btn-secondary" data-act="save-number" data-id="' + esc(n.id) + '">Update</button></div>';
@@ -443,6 +443,7 @@
     if (type !== "milestone") body += A.fSelect("year", "Year", yearOptions(n.year), String(n.year));
     if (type === "priority") body += A.fSelect("quarter", "Quarter", [["1", "Q1 (Jan–Mar)"], ["2", "Q2 (Apr–Jun)"], ["3", "Q3 (Jul–Sep)"], ["4", "Q4 (Oct–Dec)"]], String(n.quarter));
     if (type === "milestone") body += '<div class="form-row two-col"><div><label for="spf_year">Year</label><select id="spf_year" name="year">' + A.optionsHtml(yearOptions(n.year), String(n.year)) + '</select></div><div><label for="spf_month">Month</label><select id="spf_month" name="month">' + A.optionsHtml(monthOptions(), mm) + '</select><p class="sp-err hidden" data-err="month" role="alert"></p></div></div>';
+    if (type === "objective") body += A.fSelect("smartGoalId", "SMART goal it serves", A.smartChoices(n.smartGoalId), n.smartGoalId || "", { hint: "Pick one of your SMART goals and this shows under SMART-linked. Leave it as it is and it is an independent yearly goal." });
     if (type !== "objective") {
       body += A.fSelect("smartGoalId", "SMART goal it serves", A.smartChoices(n.smartGoalId), n.smartGoalId || "", { hint: "Pick one of your SMART goals and this shows under SMART-linked in Goagy. Leave it as it is and it is an independent goal." });
       const q = type === "priority" ? Number(n.quarter) : PL.quarterOfMonth(Number(mm));
@@ -450,7 +451,9 @@
       // Quarterly goals used to hang under a yearly objective. That is still possible while you have objectives (or this one has a parent).
       if (type === "milestone" || pc.length > 1 || n.parentId) body += A.fSelect("parentId", type === "priority" ? "Supports yearly objective" : "Part of", pc, n.parentId || "", { hint: type === "priority" ? "Optional. A quarterly goal can stand on its own." : "Optional. Pick the quarterly goal or objective this monthly goal moves forward." });
     }
-    body += A.fSelect("measure", "How will you measure it?", PL.MEASURES.map(function (x) { return [x.key, x.label]; }), n.measure, { hint: (PL.MEASURES.filter(function (x) { return x.key === n.measure; })[0] || {}).hint });
+    // an item a SMART goal's plan made follows that goal's checkpoints: keep that choice when it is edited (it is not offered for a new item)
+    const measureOpts = PL.MEASURES.map(function (x) { return [x.key, x.label]; }).concat(n.measure === "checkpoint" ? [["checkpoint", "Checkpoints reached (from its goal)"]] : []);
+    body += A.fSelect("measure", "How will you measure it?", measureOpts, n.measure, { hint: n.measure === "checkpoint" ? "It is as far along as the checkpoints of its SMART goal that it works toward." : (PL.MEASURES.filter(function (x) { return x.key === n.measure; })[0] || {}).hint });
     body += '<div data-for="revenue budget number">' + A.fText("target", "Target", n.target === null || n.target === undefined ? "" : n.target, { mode: "decimal", placeholder: "e.g. 120000", hint: "Revenue and spending use the money you enter by month; they never use task completion." }) + '</div>';
     body += '<div data-for="number" class="form-row two-col"><div><label for="spf_current">Current number</label><input id="spf_current" name="current" inputmode="decimal" value="' + esc(n.current === null || n.current === undefined ? "" : n.current) + '" autocomplete="off"><p class="sp-err hidden" data-err="current" role="alert"></p></div><div><label for="spf_unit">Unit</label><input id="spf_unit" name="unit" maxlength="16" value="' + esc(n.unit) + '" placeholder="e.g. hires" autocomplete="off"></div></div>';
     body += '<div data-for="goal">' + A.fSelect("goalId", "Your goal", goalOpts, n.goalId, { hint: "Follows that goal's own progress from Habits → Goals." }) + '</div>';
@@ -488,7 +491,7 @@
         const input = Object.assign({}, v, { type: type, year: Number(v.year) || n.year });
         if (type === "milestone") input.month = String(input.year) + "-" + v.month;
         if (type === "priority") input.quarter = Number(v.quarter);
-        if (type === "objective") { input.parentId = ""; input.smartGoalId = n.smartGoalId || ""; }
+        if (type === "objective") { input.parentId = ""; input.smartGoalId = v.smartGoalId !== undefined ? v.smartGoalId : (n.smartGoalId || ""); }
         if (v.parentId === undefined) input.parentId = n.parentId || "";
         const nodes = store.all("nodes");
         const c = { nodes: nodes, goals: A.goals(), today: store.today() };

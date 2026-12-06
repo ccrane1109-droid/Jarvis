@@ -3,11 +3,11 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const P = require("../../js/planner-logic.js");
 
-test("Goals has five sections, in the exact order asked for", () => {
+test("Goals has six sections, in order: the SMART goals, then yearly, quarterly, monthly and weekly goals (each in two categories)", () => {
   assert.deepEqual(P.GOALS_SECTIONS.map((s) => s.title), [
-    "Vision Board", "1–5 Year SMART Goals", "Quarterly Goals", "Monthly Goals", "Weekly Goals"
+    "Vision Board", "1–5 Year SMART Goals", "Yearly Goals", "Quarterly Goals", "Monthly Goals", "Weekly Goals"
   ]);
-  assert.deepEqual(P.GOALS_SECTIONS.map((s) => s.id), ["vision", "smart", "quarterly", "monthly", "weekly"]);
+  assert.deepEqual(P.GOALS_SECTIONS.map((s) => s.id), ["vision", "smart", "yearly", "quarterly", "monthly", "weekly"]);
 });
 
 test("Planning has three sub-tabs: Daily, Weekly, Monthly", () => {

@@ -13,6 +13,18 @@
      milestones     [ { id, text, done, due*, taskId*, doneAt* } ]   (older ones only had id, text, done)
      completedAt*, updatedAt*                                          (* = new, optional)
 
+   SMART goals (made in the guided form, see smart-goal-logic.js) add more optional fields, all kept exactly as saved:
+     startDate*      the day the goal starts (the pace is measured from it; older goals use the day they were made)
+     framework*      the answers to the SMART questions and the approved statement (smart-goal-logic.js)
+     metrics*        [ { id, name, kind: "number" | "money" | "percent" | "recurring", unit, start, current, target, weight 1-5, habitId*, history: [ { date, value } ] } ]
+                     trackMode "metrics": one goal can have several. A metric with no starting number yet is left out of the progress and asked about
+     milestones      the goal's CHECKPOINTS: the same list as before, each may also have requirement (how you know it is done), priority, dependsOn (ids of
+                     checkpoints that come first), steps, note, phase
+     history*, notes*, obstacles*, reviews*, assumptions*, dismissed*   the dashboard's records (see smart-progress-logic.js)
+
+   Progress of a goal with metrics is the weighted average of its metrics and of its checkpoints (all checkpoints count as one part, weighted like three
+   metrics). Finished tasks are never counted by themselves: a task counts only through the checkpoint it is linked to.
+
    A milestone can have one task (taskId, a task in the To-Do list / Calendar). While the task exists, the milestone is done exactly when
    the task is: the task is the one source of truth, so completing it in the Calendar completes the milestone and there is nothing to
    keep in step. Nothing here ever changes progress by itself: milestone progress is counted from milestones, and numeric and manual
@@ -25,8 +37,12 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  const CATEGORIES = [["business", "Business"], ["health", "Health"], ["learning", "Learning"], ["personal", "Personal"]];
-  const MODES = ["milestones", "numeric", "manual"];
+  const CATEGORIES = [["business", "Business"], ["finances", "Finances"], ["education", "Education"], ["faith", "Faith"], ["health", "Health"], ["skills", "Skills"], ["personal-development", "Personal Development"], ["lifestyle", "Lifestyle"]];
+  // Goals saved before the longer list keep their words; these older names (and the AI's) land on the same chips.
+  const CATEGORY_ALIAS = { learning: "education", personal: "personal-development", "personal development": "personal-development", finance: "finances", financial: "finances", money: "finances", school: "education", study: "education", spiritual: "faith", fitness: "health" };
+  const MODES = ["milestones", "numeric", "manual", "metrics"];
+  const METRIC_KINDS = ["number", "money", "percent", "recurring"];
+  const METRIC_LIMIT = 8, METRIC_HISTORY = 120, CHECKPOINT_WEIGHT = 3;
   const PRIORITIES = ["high", "medium", "low"];
   const NAME_MAX = 80, CAT_MAX = 40, MS_MAX = 80, DESC_MAX = 500, SOON_DAYS = 14, SOON_STEP_DAYS = 7, MS_LIMIT = 60;
 
@@ -35,9 +51,9 @@
   function isDate(d) { return typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + "T12:00:00Z")); }
   function num(v, d) { const n = typeof v === "number" ? v : (typeof v === "string" && v.trim() !== "" ? Number(v) : NaN); return isFinite(n) ? n : (d === undefined ? 0 : d); }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
-  function dayNo(d) { return Math.round(Date.parse(d + "T12:00:00Z") / 86400000); }
+  function dayNo(d) { return Math.round(Date.parse(d + "T00:00:00Z") / 86400000); }
   function diffDays(a, b) { return dayNo(b) - dayNo(a); }
-  function addDays(d, n) { return new Date((dayNo(d) + n) * 86400000 + 43200000).toISOString().slice(0, 10); }
+  function addDays(d, n) { return new Date((dayNo(d) + n) * 86400000).toISOString().slice(0, 10); }
   function live(goals) { return (Array.isArray(goals) ? goals : []).filter(function (g) { return isObj(g) && typeof g.id === "string" && g.id; }); }
   function rankOf(p) { return p === "high" ? 0 : p === "low" ? 2 : 1; }
   function priorityOf(g) { return PRIORITIES.indexOf(g && g.priority) !== -1 ? g.priority : "medium"; }
@@ -50,9 +66,37 @@
   }
   function milestones(g) {
     return (g && Array.isArray(g.milestones) ? g.milestones : []).filter(function (m) { return isObj(m) && typeof m.id === "string" && m.id; }).map(function (m) {
-      return { id: m.id, text: str(m.text, MS_MAX), done: !!m.done, due: isDate(m.due) ? m.due : "", taskId: typeof m.taskId === "string" ? m.taskId : "", doneAt: typeof m.doneAt === "number" ? m.doneAt : 0 };
+      return { id: m.id, text: str(m.text, MS_MAX), done: !!m.done, due: isDate(m.due) ? m.due : "", taskId: typeof m.taskId === "string" ? m.taskId : "", doneAt: typeof m.doneAt === "number" ? m.doneAt : 0,
+        requirement: str(m.requirement, 200), priority: PRIORITIES.indexOf(m.priority) !== -1 ? m.priority : "", dependsOn: Array.isArray(m.dependsOn) ? m.dependsOn.filter(function (d) { return typeof d === "string" && d && d !== m.id; }).slice(0, 8) : [],
+        steps: Array.isArray(m.steps) ? m.steps.map(function (x) { return str(x, 140); }).filter(Boolean).slice(0, 10) : [], note: str(m.note, 300), phase: str(m.phase, 60), basis: m.basis === "assumed" || m.basis === "ai" ? m.basis : "you" };
     });
   }
+  // The day the goal starts: the start date you gave, else the day it was made.
+  function startOf(g) {
+    if (g && isDate(g.startDate)) return g.startDate;
+    return g && typeof g.createdAt === "number" && g.createdAt > 0 ? new Date(g.createdAt).toISOString().slice(0, 10) : "";
+  }
+
+  /* ---------------- metrics (a goal can have several) ---------------- */
+
+  function metrics(g) {
+    return (g && Array.isArray(g.metrics) ? g.metrics : []).filter(function (m) { return isObj(m) && typeof m.id === "string" && m.id; }).slice(0, METRIC_LIMIT).map(function (m) {
+      const kind = METRIC_KINDS.indexOf(m.kind) !== -1 ? m.kind : "number", known = !(m.start === undefined || m.start === null || m.start === "") || kind === "recurring" || kind === "percent";
+      const start = kind === "recurring" ? 0 : num(m.start, 0), target = num(m.target, 0);
+      return { id: m.id, name: str(m.name, 60), kind: kind, unit: kind === "money" ? (str(m.unit, 4) || "$") : kind === "percent" ? "%" : kind === "recurring" ? str(m.unit, 20) || "times" : str(m.unit, 20),
+        start: start, current: m.current === undefined || m.current === null || m.current === "" ? start : num(m.current, start), target: target, startKnown: known,
+        weight: clamp(Math.round(num(m.weight, 1)), 1, 5), habitId: typeof m.habitId === "string" ? m.habitId : "", period: m.period === "week" || m.period === "month" ? m.period : "", perPeriod: Math.max(0, num(m.perPeriod, 0)),
+        history: Array.isArray(m.history) ? m.history.filter(function (h) { return isObj(h) && isDate(h.date) && isFinite(Number(h.value)); }).slice(-METRIC_HISTORY).map(function (h) { return { date: h.date, value: Number(h.value) }; }) : [] };
+    });
+  }
+  // 0..100, or null while the starting number is not known (a progress made from a guessed start would be a made-up figure).
+  function metricPct(m) {
+    if (!m.startKnown) return null;
+    const span = m.target - m.start;
+    if (span === 0) return m.current === m.target ? 100 : 0;
+    return clamp(Math.round(100 * (m.current - m.start) / span), 0, 100);
+  }
+  function metricReached(m) { const span = m.target - m.start; return m.startKnown && (span === 0 ? m.current === m.target : span > 0 ? m.current >= m.target : m.current <= m.target); }
   function taskOf(tasks, id) { if (!id || !Array.isArray(tasks)) return null; for (let i = 0; i < tasks.length; i++) if (tasks[i] && tasks[i].id === id) return tasks[i]; return null; }
   // A milestone with a live task is done when that task is; otherwise it is done when it was ticked.
   function milestoneDone(m, tasks) { const t = taskOf(tasks, m.taskId); return t ? !!t.completed : !!m.done; }
@@ -60,7 +104,16 @@
   // -> { mode, pct, done, total, start, current, target, remaining, unit, reached }
   function progress(g, tasks) {
     const md = mode(g), out = { mode: md, pct: 0, done: 0, total: 0, start: 0, current: 0, target: 0, remaining: 0, unit: str(g && g.unit, 20), reached: false };
-    if (md === "milestones") {
+    if (md === "metrics") {
+      const ms = metrics(g), cps = milestones(g), comps = [];
+      out.metrics = ms.map(function (m) { const pct = metricPct(m); if (pct !== null) comps.push({ w: m.weight, pct: pct }); return { id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.start, current: m.current, target: m.target, pct: pct, reached: metricReached(m), needsStart: !m.startKnown, weight: m.weight }; });
+      out.total = cps.length; out.done = cps.filter(function (m) { return milestoneDone(m, tasks); }).length;
+      if (cps.length) comps.push({ w: CHECKPOINT_WEIGHT, pct: Math.round(100 * out.done / cps.length) });
+      const wsum = comps.reduce(function (a, c) { return a + c.w; }, 0);
+      out.pct = wsum ? clamp(Math.round(comps.reduce(function (a, c) { return a + c.w * c.pct; }, 0) / wsum), 0, 100) : 0;
+      out.reached = comps.length > 0 && out.metrics.every(function (m) { return m.needsStart || m.reached; }) && (!cps.length || out.done === cps.length) && !out.metrics.some(function (m) { return m.needsStart; });
+      out.needsStart = out.metrics.filter(function (m) { return m.needsStart; }).length;
+    } else if (md === "milestones") {
       const ms = milestones(g);
       out.total = ms.length; out.done = ms.filter(function (m) { return milestoneDone(m, tasks); }).length;
       out.pct = out.total ? Math.round(100 * out.done / out.total) : 0;
@@ -95,17 +148,28 @@
 
   /* ---------------- categories and the list ---------------- */
 
+  // The chip a category belongs to: one of the eight standard keys, "c:<slug>" for a category you typed yourself, "other" for none.
   function categoryKey(cat) {
     const c = str(cat, CAT_MAX).toLowerCase();
-    for (let i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i][0] === c) return CATEGORIES[i][0];
-    return "other";
+    if (!c) return "other";
+    for (let i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i][0] === c || CATEGORIES[i][1].toLowerCase() === c) return CATEGORIES[i][0];
+    if (CATEGORY_ALIAS[c]) return CATEGORY_ALIAS[c];
+    return "c:" + (c.replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "x");
   }
-  // The filter chips: All Goals, the four categories, and "Other" only when some goal has some other (or no) category. -> [ { key, label, count } ]
+  // What to call it: the standard name, or exactly what you typed for your own category.
+  function categoryLabel(cat) {
+    const k = categoryKey(cat);
+    for (let i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i][0] === k) return CATEGORIES[i][1];
+    return k === "other" ? "" : str(cat, CAT_MAX);
+  }
+  // The filter chips: All Goals, then every category some goal has (the standard ones in their order, your own after them), "Other" for goals with none.
+  // -> [ { key, label, count } ]
   function chips(goals) {
-    const list = live(goals), count = {};
-    list.forEach(function (g) { const k = categoryKey(g.category); count[k] = (count[k] || 0) + 1; });
+    const list = live(goals), count = {}, own = {};
+    list.forEach(function (g) { const k = categoryKey(g.category); count[k] = (count[k] || 0) + 1; if (k.indexOf("c:") === 0 && !own[k]) own[k] = str(g.category, CAT_MAX); });
     const out = [{ key: "all", label: "All Goals", count: list.length }];
-    CATEGORIES.forEach(function (c) { out.push({ key: c[0], label: c[1], count: count[c[0]] || 0 }); });
+    CATEGORIES.forEach(function (c) { if (count[c[0]]) out.push({ key: c[0], label: c[1], count: count[c[0]] }); });
+    Object.keys(own).sort().forEach(function (k) { out.push({ key: k, label: own[k], count: count[k] }); });
     if (count.other) out.push({ key: "other", label: "Other", count: count.other });
     return out;
   }
@@ -235,6 +299,7 @@
     if (Object.keys(errors).length) return { ok: false, goals: list, errors: errors };
     const now = typeof c.now === "number" ? c.now : Date.now();
     const next = Object.assign({}, cur, f, { updatedAt: now });
+    if (priorityOf(cur) !== priorityOf(next)) next.priorityShift = { from: priorityOf(cur), to: priorityOf(next), at: now };
     if (Array.isArray(input.milestones)) {
       const keep = {}; milestones(cur).forEach(function (m) { keep[m.id] = (cur.milestones || []).filter(function (x) { return x && x.id === m.id; })[0]; });
       next.milestones = newMilestones(input.milestones, Object.assign({ now: now }, c), keep);
@@ -265,7 +330,89 @@
   }
   function setPriority(goals, id, p, ctx) {
     const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now();
-    return patch(goals, id, function (g) { return PRIORITIES.indexOf(p) === -1 ? null : Object.assign({}, g, { priority: p, updatedAt: now }); });
+    return patch(goals, id, function (g) { if (PRIORITIES.indexOf(p) === -1) return null; const n = Object.assign({}, g, { priority: p, updatedAt: now }); if (priorityOf(g) !== p) n.priorityShift = { from: priorityOf(g), to: p, at: now }; return n; });
+  }
+
+  /* ---------------- changing metrics and keeping a history ---------------- */
+
+  // One line in the goal's progress history. kind: "progress" | "checkpoint" | "note" | "review" | "adjust" | "metric".
+  function withHistory(g, entry, now, tasks) {
+    const day = new Date(now).toISOString().slice(0, 10), pct = progress(g, tasks).pct;
+    const e = { id: "h_" + now + "_" + (Array.isArray(g.history) ? g.history.length : 0), at: now, date: isDate(entry.date) ? entry.date : day, kind: entry.kind || "progress", text: str(entry.text, 200), pct: pct };
+    return Object.assign({}, g, { history: (Array.isArray(g.history) ? g.history : []).concat([e]).slice(-300) });
+  }
+  function mapMetric(g, id, fn) {
+    let found = false;
+    const list = (Array.isArray(g.metrics) ? g.metrics : []).map(function (m) { if (isObj(m) && m.id === id) { found = true; return fn(m); } return m; });
+    return found ? Object.assign({}, g, { metrics: list }) : null;
+  }
+  // Where you are now on one metric. Adds it to the metric's own history and to the goal's progress history.
+  function setMetric(goals, goalId, metricId, value, ctx, tasks) {
+    const c = ctx || {}, now = typeof c.now === "number" ? c.now : Date.now(), v = String(value === undefined || value === null ? "" : value).trim();
+    if (v === "" || !isFinite(Number(v))) return { ok: false, goals: goals, error: "Enter a number." };
+    const day = isDate(c.today) ? c.today : new Date(now).toISOString().slice(0, 10);
+    const r = patch(goals, goalId, function (g) {
+      const next = mapMetric(g, metricId, function (m) {
+        const hist = (Array.isArray(m.history) ? m.history : []).filter(function (h) { return !(isObj(h) && h.date === day); }).concat([{ date: day, value: Number(v) }]).slice(-METRIC_HISTORY);
+        const out = Object.assign({}, m, { current: Number(v), history: hist });
+        if (m.start === undefined || m.start === null || m.start === "") out.start = Number(v);      // the first number you give is where you started
+        return out;
+      });
+      if (!next) return null;
+      const m = metrics(next).filter(function (x) { return x.id === metricId; })[0];
+      return withHistory(Object.assign({}, next, { updatedAt: now }), { kind: "metric", date: day, text: m.name + ": " + m.current + (m.unit && m.kind !== "money" ? " " + m.unit : "") + " of " + m.target }, now, tasks);
+    });
+    return r.ok ? r : { ok: false, goals: goals, error: "That metric isn't there any more." };
+  }
+  function setMetricStart(goals, goalId, metricId, value, ctx) {
+    const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now(), v = String(value === undefined || value === null ? "" : value).trim();
+    if (v === "" || !isFinite(Number(v))) return { ok: false, goals: goals, error: "Enter a number." };
+    const r = patch(goals, goalId, function (g) { const n = mapMetric(g, metricId, function (m) { return Object.assign({}, m, { start: Number(v), current: m.current === undefined || m.current === null || m.current === "" || num(m.current, 0) === num(m.start, 0) ? Number(v) : m.current }); }); return n ? Object.assign({}, n, { updatedAt: now }) : null; });
+    return r.ok ? r : { ok: false, goals: goals, error: "That metric isn't there any more." };
+  }
+  function addMetric(goals, goalId, m, ctx) {
+    const c = ctx || {}, now = typeof c.now === "number" ? c.now : Date.now(), name = str(isObj(m) ? m.name : "", 60);
+    if (!name) return { ok: false, goals: goals, error: "Name the metric." };
+    if (!isObj(m) || METRIC_KINDS.indexOf(m.kind) === -1) return { ok: false, goals: goals, error: "Pick what kind of metric it is." };
+    if (!isFinite(Number(m.target)) || String(m.target).trim() === "") return { ok: false, goals: goals, error: "Enter the number you are aiming for." };
+    const r = patch(goals, goalId, function (g) {
+      const cur = Array.isArray(g.metrics) ? g.metrics : [];
+      if (cur.length >= METRIC_LIMIT) return null;
+      const rec = { id: c.makeId ? c.makeId("metric") : "metric_" + now + "_" + cur.length, name: name, kind: m.kind, unit: str(m.unit, 20), target: Number(m.target), weight: clamp(Math.round(num(m.weight, 1)), 1, 5) };
+      if (!(m.start === undefined || m.start === null || String(m.start).trim() === "") && isFinite(Number(m.start))) { rec.start = Number(m.start); rec.current = Number(m.start); }
+      if (typeof m.habitId === "string" && m.habitId) rec.habitId = m.habitId;
+      return Object.assign({}, g, { metrics: cur.concat([rec]), trackMode: "metrics", updatedAt: now });
+    });
+    return r.ok ? r : { ok: false, goals: goals, error: "A goal can have up to " + METRIC_LIMIT + " metrics." };
+  }
+  function removeMetric(goals, goalId, metricId, ctx) {
+    const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now();
+    return patch(goals, goalId, function (g) { const list = (g.metrics || []).filter(function (m) { return !(isObj(m) && m.id === metricId); }); return list.length === (g.metrics || []).length ? null : Object.assign({}, g, { metrics: list, updatedAt: now }); });
+  }
+  // A recurring metric that follows a habit counts the days that habit was done since the goal started. habits: the habit records (completions by day).
+  // -> { goals, changed }
+  function syncFromHabits(goals, habits, today, ctx, tasks) {
+    const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now(), list = Array.isArray(goals) ? goals : [], hs = Array.isArray(habits) ? habits : [];
+    let changed = false;
+    const out = list.map(function (g) {
+      if (!isObj(g) || !Array.isArray(g.metrics) || !g.metrics.some(function (m) { return isObj(m) && m.kind === "recurring" && m.habitId; })) return g;
+      const from = startOf(g);
+      let dirty = false;
+      const ms = g.metrics.map(function (m) {
+        if (!isObj(m) || m.kind !== "recurring" || !m.habitId) return m;
+        const h = hs.filter(function (x) { return x && x.id === m.habitId; })[0];
+        if (!h || !h.completions || !isObj(h.completions)) return m;
+        let n = 0;
+        Object.keys(h.completions).forEach(function (d) { if (isDate(d) && (!from || d >= from) && (!isDate(today) || d <= today) && Number(h.completions[d]) > 0) n++; });
+        if (num(m.current, 0) === n) return m;
+        dirty = true;
+        return Object.assign({}, m, { current: n, history: (Array.isArray(m.history) ? m.history : []).filter(function (x) { return !(isObj(x) && x.date === today); }).concat(isDate(today) ? [{ date: today, value: n }] : []).slice(-METRIC_HISTORY) });
+      });
+      if (!dirty) return g;
+      changed = true;
+      return Object.assign({}, g, { metrics: ms, updatedAt: now });
+    });
+    return { goals: changed ? out : list, changed: changed };
   }
 
   /* ---------------- milestones ---------------- */
@@ -317,14 +464,19 @@
   // -> { ok, goals, taskPatch: { taskId, completed } | null }
   function setMilestoneDone(goals, goalId, msId, done, tasks, ctx) {
     const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now();
-    let taskPatch = null;
+    let taskPatch = null, text = "";
     const r = patch(goals, goalId, function (g) {
-      return mapMilestone(g, msId, function (m) {
+      const next = mapMilestone(g, msId, function (m) {
         const t = taskOf(tasks, m.taskId), n = Object.assign({}, m, { done: !!done });
+        text = str(m.text, MS_MAX);
         if (done) n.doneAt = now; else delete n.doneAt;
         if (t && !!t.completed !== !!done) taskPatch = { taskId: t.id, completed: !!done };
         return n;
       }, now);
+      if (!next) return null;
+      // the history says what happened and how far along the goal is after it (with the task already counted as done)
+      const after = taskPatch ? (Array.isArray(tasks) ? tasks : []).map(function (t) { return t && t.id === taskPatch.taskId ? Object.assign({}, t, { completed: taskPatch.completed }) : t; }) : tasks;
+      return withHistory(next, { kind: "checkpoint", text: (done ? "Reached “" : "Reopened “") + text + "”" }, now, after);
     });
     return r.ok ? Object.assign({}, r, { taskPatch: taskPatch }) : r;
   }
@@ -340,6 +492,7 @@
     const out = list.map(function (g) {
       if (!isObj(g) || !Array.isArray(g.milestones) || !g.milestones.some(function (m) { return isObj(m) && m.taskId; })) return g;
       let dirty = false;
+      const moved = [];
       const ms = g.milestones.map(function (m) {
         if (!isObj(m) || !m.taskId) return m;
         const t = taskOf(tasks, m.taskId);
@@ -348,11 +501,15 @@
         dirty = true;
         const n = Object.assign({}, m, { done: !!t.completed });
         if (t.completed) n.doneAt = now; else delete n.doneAt;
+        moved.push({ text: str(m.text, MS_MAX), done: !!t.completed });
         return n;
       });
       if (!dirty) return g;
       changed = true;
-      return Object.assign({}, g, { milestones: ms, updatedAt: now });
+      // a checkpoint reached (or reopened) by finishing its task anywhere (Calendar, Planning, Home) is recorded in the goal's history, once
+      let out = Object.assign({}, g, { milestones: ms, updatedAt: now });
+      moved.slice(0, 5).forEach(function (x) { out = withHistory(out, { kind: "checkpoint", text: (x.done ? "Reached “" : "Reopened “") + x.text + "”" }, now, tasks); });
+      return out;
     });
     return { goals: changed ? out : list, changed: changed };
   }
@@ -386,10 +543,11 @@
   }
 
   return {
-    CATEGORIES: CATEGORIES, MODES: MODES, PRIORITIES: PRIORITIES, NAME_MAX: NAME_MAX, MS_MAX: MS_MAX, MS_LIMIT: MS_LIMIT, SOON_DAYS: SOON_DAYS,
+    CATEGORIES: CATEGORIES, CATEGORY_ALIAS: CATEGORY_ALIAS, METRIC_KINDS: METRIC_KINDS, METRIC_LIMIT: METRIC_LIMIT, CHECKPOINT_WEIGHT: CHECKPOINT_WEIGHT, MODES: MODES, PRIORITIES: PRIORITIES, NAME_MAX: NAME_MAX, MS_MAX: MS_MAX, MS_LIMIT: MS_LIMIT, SOON_DAYS: SOON_DAYS,
     mode: mode, milestones: milestones, milestoneDone: milestoneDone, progress: progress, dueInfo: dueInfo, categoryKey: categoryKey, chips: chips, filter: filter, order: order,
     stats: stats, steps: steps, nextFor: nextFor, create: create, update: update, setCompleted: setCompleted, setCurrent: setCurrent, stepManual: stepManual, setPriority: setPriority,
     addMilestone: addMilestone, editMilestone: editMilestone, removeMilestone: removeMilestone, setMilestoneDone: setMilestoneDone, linkTask: linkTask, syncFromTasks: syncFromTasks,
+    startOf: startOf, metrics: metrics, metricPct: metricPct, metricReached: metricReached, categoryLabel: categoryLabel, withHistory: withHistory, setMetric: setMetric, setMetricStart: setMetricStart, addMetric: addMetric, removeMetric: removeMetric, syncFromHabits: syncFromHabits,
     taskDraft: taskDraft, calendarItems: calendarItems, priorityOf: priorityOf, isDate: isDate, addDays: addDays, diffDays: diffDays
   };
 });

@@ -236,8 +236,10 @@
     }
 
     // how it is measured
-    const measure = MEASURES.some(function (m) { return m.key === i.measure; }) ? i.measure : "tasks";
+    // "checkpoint": made by a SMART goal's plan: it is as far along as the checkpoints of the goal it names (checkpointIds) are reached. Not offered in the form.
+    const measure = i.measure === "checkpoint" ? "checkpoint" : MEASURES.some(function (m) { return m.key === i.measure; }) ? i.measure : "tasks";
     node.measure = measure; node.target = null; node.current = null; node.unit = ""; node.goalId = "";
+    if (measure === "checkpoint") node.checkpointIds = (Array.isArray(i.checkpointIds) ? i.checkpointIds : []).filter(function (x, k, a) { return typeof x === "string" && x && a.indexOf(x) === k; }).slice(0, 12);
     if (measure === "revenue" || measure === "budget") {
       const t = amount(i.target);
       if (t === undefined || t === null || t <= 0) errors.target = measure === "revenue" ? "Enter the revenue target (more than 0)." : "Enter the spending limit (more than 0).";
@@ -680,6 +682,14 @@
         if (n.target) out.pct = Math.round(100 * out.actual / n.target);
         out.complete = out.pct !== null && out.pct >= 100;
         out.note = fmt(out.actual) + " of " + fmt(n.target) + (n.unit ? " " + n.unit : "");
+      } else if (n.measure === "checkpoint") {
+        // as far along as its checkpoints: the ones that are reached (a checkpoint with a task is reached when the task is done)
+        const g = goalFor(n.smartGoalId), ids = Array.isArray(n.checkpointIds) ? n.checkpointIds : [];
+        const cps = g && GL && GL.milestones ? GL.milestones(g).filter(function (m) { return ids.indexOf(m.id) !== -1; }) : [];
+        const done = cps.filter(function (m) { return GL.milestoneDone(m, tasks); }).length;
+        out.done = done; out.total = cps.length; out.pct = cps.length ? Math.round(100 * done / cps.length) : null; out.complete = cps.length > 0 && done === cps.length;
+        if (n.doneAt) { out.pct = 100; out.complete = true; out.manual = true; }
+        out.note = n.doneAt ? "Marked complete" : cps.length ? done + " of " + cps.length + (cps.length === 1 ? " checkpoint" : " checkpoints") + " reached" : "Its checkpoint was removed from the goal";
       } else if (n.measure === "goal") {
         const g = goalFor(n.goalId);
         out.pct = goalPct(g);
