@@ -27,7 +27,7 @@
   const DURATIONS = [{ key: "6m", label: "6 months", months: 6 }, { key: "1y", label: "1 year", months: 12 }, { key: "2y", label: "2 years", months: 24 }, { key: "3y", label: "3 years", months: 36 }, { key: "5y", label: "5 years", months: 60 }];
   const REVIEW_EVERY = [["weekly", "Every week"], ["monthly", "Every month"], ["quarterly", "Every quarter"]];
   const METRIC_KINDS = [["money", "Money ($)"], ["number", "A number"], ["percent", "A percentage"], ["recurring", "A repeated action (how many times)"]];
-  const MAX = { name: 80, text: 400, line: 140, list: 8, checkpoints: 24, steps: 8 };
+  const MAX = { name: 80, text: 400, line: 140, list: 8, checkpoints: 24, steps: 8, pictures: 4 };
 
   // The guiding questions and examples shown on each page. The wording is the whole prompt: nothing is filled in for you.
   const GUIDE = {
@@ -63,6 +63,7 @@
     const raw = Array.isArray(v) ? v : typeof v === "string" ? v.split(/\r?\n/) : [];
     return raw.map(function (x) { return str(String(x).replace(/^[\s\-*•\d.)]+/, ""), len || MAX.line); }).filter(Boolean).slice(0, max || MAX.list);
   }
+  function ids(v) { return (Array.isArray(v) ? v : []).filter(function (x) { return typeof x === "string" && x; }).slice(0, MAX.pictures); }
   function numOrNull(v) { if (v === undefined || v === null || String(v).trim() === "") return null; const n = Number(String(v).replace(/[$,\s]/g, "")); return isFinite(n) ? n : NaN; }
   function pad(n) { return String(n).padStart(2, "0"); }
   function addMonths(d, n) {
@@ -88,7 +89,7 @@
 
   function blank(today) {
     return { v: 1,
-      basics: { name: "", category: "", startDate: isDate(today) ? today : "", targetDate: "", duration: "", priority: "medium", situation: "" },
+      basics: { name: "", category: "", startDate: isDate(today) ? today : "", targetDate: "", duration: "", priority: "medium", situation: "", imageIds: [] },
       specific: { what: "", success: "", outcomes: [] },
       measurable: { how: "", startingPoint: "", metrics: [] },
       achievable: { resources: [], skills: [], obstacles: [], realistic: "" },
@@ -101,7 +102,7 @@
     const i = isObj(input) ? input : {}, b = isObj(i.basics) ? i.basics : {}, s = isObj(i.specific) ? i.specific : {}, m = isObj(i.measurable) ? i.measurable : {}, a = isObj(i.achievable) ? i.achievable : {}, r = isObj(i.relevant) ? i.relevant : {}, t = isObj(i.timebound) ? i.timebound : {};
     const pr = GL.PRIORITIES.indexOf(b.priority) !== -1 ? b.priority : "medium";
     return { v: 1,
-      basics: { name: str(b.name, MAX.name), category: str(b.category, 40), startDate: isDate(b.startDate) ? b.startDate : "", targetDate: isDate(b.targetDate) ? b.targetDate : "", duration: str(b.duration, 12), priority: pr, situation: text(b.situation, 600) },
+      basics: { name: str(b.name, MAX.name), category: str(b.category, 40), startDate: isDate(b.startDate) ? b.startDate : "", targetDate: isDate(b.targetDate) ? b.targetDate : "", duration: str(b.duration, 12), priority: pr, situation: text(b.situation, 600), imageIds: (Array.isArray(b.imageIds) ? b.imageIds : []).filter(function (x) { return typeof x === "string" && x; }).slice(0, MAX.pictures) },
       specific: { what: text(s.what), success: text(s.success), outcomes: list(s.outcomes) },
       measurable: { how: text(m.how), startingPoint: text(m.startingPoint, 600), metrics: (Array.isArray(m.metrics) ? m.metrics : []).filter(isObj).slice(0, GL.METRIC_LIMIT).map(cleanMetric) },
       achievable: { resources: list(a.resources), skills: list(a.skills), obstacles: list(a.obstacles), realistic: text(a.realistic) },
@@ -113,6 +114,7 @@
     const kind = GL.METRIC_KINDS.indexOf(m.kind) !== -1 ? m.kind : "number", st = numOrNull(m.start), tg = numOrNull(m.target);
     const out = { key: str(m.key || m.id, 40), id: typeof m.id === "string" ? m.id : "", name: str(m.name, 60), kind: kind, unit: str(m.unit, 20), start: st === null || isNaN(st) ? "" : st, target: tg === null || isNaN(tg) ? "" : tg, weight: Math.max(1, Math.min(5, Math.round(Number(m.weight) || 1))) };
     if (typeof m.habitId === "string" && m.habitId) out.habitId = m.habitId;
+    const src = GL.readSource(m.source); if (src) out.source = src;
     const cu = numOrNull(m.current); if (cu !== null && !isNaN(cu)) out.current = cu;           // only set when an older goal's number is read into the steps
     if (st !== null && isNaN(st)) out.badStart = true;
     if (tg !== null && isNaN(tg)) out.badTarget = true;
@@ -154,9 +156,12 @@
       if (!f.measurable.how && !f.measurable.metrics.length) e.how = "Say how you will measure success.";
       f.measurable.metrics.forEach(function (m, i) {
         if (!m.name) e["metric_" + i + "_name"] = "Name this metric.";
-        if (m.badTarget || m.target === "") e["metric_" + i + "_target"] = m.kind === "recurring" ? "How many times in total?" : "Enter the number you are aiming for.";
+        const sourced = m.source && (m.source.type === "tasks" || m.source.type === "reading");           // its target can come from the tasks assigned / the book's total pages
+        if (m.source && m.source.type === "workout" && !m.source.exerciseId) e["metric_" + i + "_source"] = "Pick the exercise.";
+        if (m.source && m.source.type === "reading" && !m.source.bookId) e["metric_" + i + "_source"] = "Pick the book.";
+        if (m.badTarget || (m.target === "" && !sourced)) e["metric_" + i + "_target"] = m.kind === "recurring" ? "How many times in total?" : "Enter the number you are aiming for.";
         if (m.badStart) e["metric_" + i + "_start"] = "Enter a number, or leave it empty.";
-        if (m.kind !== "recurring" && m.kind !== "percent" && m.start === "" && !m.badStart) w.push("“" + (m.name || "Metric " + (i + 1)) + "” has no starting number. Progress on it will wait until you enter where you are now.");
+        if (m.kind !== "recurring" && m.kind !== "percent" && m.start === "" && !m.badStart && !m.source) w.push("“" + (m.name || "Metric " + (i + 1)) + "” has no starting number. Progress on it will wait until you enter where you are now.");
         if (m.kind !== "recurring" && m.start !== "" && m.target !== "" && m.start === m.target) e["metric_" + i + "_target"] = "The target has to be different from the starting number.";
       });
       if (!f.measurable.metrics.length) w.push("No metric yet: progress will be measured by your checkpoints only.");
@@ -208,6 +213,7 @@
     return kind === "money" ? (unit || "$") + s : kind === "percent" ? s + "%" : s + (unit && kind !== "recurring" ? " " + unit : "");
   }
   function metricPhrase(m) {
+    if (m.source && m.source.type === "tasks") return m.name + ": the tasks I assign (" + (m.target === "" ? "all the points assigned so far" : fmtNum(m.target, "", "number") + " points") + ")";
     if (m.kind === "recurring") return m.name + ": " + fmtNum(m.target, "", "recurring") + " " + (m.unit || "times") + " in total";
     return m.name + (m.start === "" ? " up to " : " from ") + (m.start === "" ? "" : fmtNum(m.start, m.kind === "number" ? "" : m.unit, m.kind) + " to ") + fmtNum(m.target, m.unit, m.kind);
   }
@@ -245,7 +251,7 @@
   function followUps(fw) {
     const f = clean(fw), q = [], b = f.basics;
     f.measurable.metrics.forEach(function (m, i) {
-      if (m.kind !== "recurring" && m.kind !== "percent" && m.start === "" && m.name) q.push({ id: "metric_" + i + "_start", step: "measurable", text: "Where are you now on “" + m.name + "”? JARVIS will not assume a starting number." });
+      if (m.kind !== "recurring" && m.kind !== "percent" && m.start === "" && m.name && !m.source) q.push({ id: "metric_" + i + "_start", step: "measurable", text: "Where are you now on “" + m.name + "”? JARVIS will not assume a starting number." });
     });
     const moneyish = ["business", "finances", "Business", "Finances"].indexOf(b.category) !== -1 || /money|revenue|sales|income|save|saving|profit|\$/i.test(f.specific.what + " " + f.specific.success + " " + f.measurable.how);
     if (moneyish && !f.measurable.metrics.some(function (m) { return m.kind === "money"; })) q.push({ id: "money_target", step: "measurable", text: "Is there a money amount you are aiming for (revenue, savings, budget)? None is set, and JARVIS will not pick one." });
@@ -265,21 +271,38 @@
       const c = clean(g.framework);
       c.basics.name = str(g.name, MAX.name) || c.basics.name; c.basics.targetDate = isDate(g.targetDate) ? g.targetDate : c.basics.targetDate; c.basics.startDate = GL.startOf(g) || c.basics.startDate;
       c.basics.priority = GL.priorityOf(g); c.basics.category = str(g.category, 40) || c.basics.category;
-      c.basics.duration = durationKey(c.basics.startDate, c.basics.targetDate);
-      c.measurable.metrics = GL.metrics(g).map(function (m) { return { key: m.id, id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.startKnown ? m.start : "", target: m.target, weight: m.weight, habitId: m.habitId || undefined }; });
+      c.basics.duration = durationKey(c.basics.startDate, c.basics.targetDate); c.basics.imageIds = ids(g.imageIds);
+      c.measurable.metrics = GL.metrics(g).map(function (m) { return { key: m.id, id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.startKnown ? m.start : "", current: m.startKnown ? m.current : undefined, target: m.target, weight: m.weight, habitId: m.habitId || undefined, source: m.source || undefined }; });
       c.timebound.checkpoints = GL.milestones(g).map(function (m) { return { key: m.id, id: m.id, text: m.text, due: m.due, requirement: m.requirement, priority: m.priority, dependsOn: m.dependsOn, steps: m.steps }; });
       c.statement = text(g.framework.statement, 1600); c.statementEdited = !!g.framework.statementEdited; c.approvedAt = g.framework.approvedAt || 0;
       return c;
     }
     const sm = isObj(g.smart) ? g.smart : {};
     fw.basics.name = str(g.name, MAX.name); fw.basics.category = str(g.category, 40); fw.basics.startDate = GL.startOf(g) || fw.basics.startDate; fw.basics.targetDate = isDate(g.targetDate) ? g.targetDate : ""; fw.basics.priority = GL.priorityOf(g);
-    fw.basics.duration = durationKey(fw.basics.startDate, fw.basics.targetDate); fw.basics.situation = text(sm.startingPoint, 600);
+    fw.basics.duration = durationKey(fw.basics.startDate, fw.basics.targetDate); fw.basics.situation = text(sm.startingPoint, 600); fw.basics.imageIds = ids(g.imageIds);
     fw.specific.what = text(sm.specific || g.description, 400); fw.measurable.how = text(sm.measurable, 400); fw.measurable.startingPoint = text(sm.startingPoint, 600);
     fw.achievable.realistic = text(sm.achievable, 400); fw.achievable.obstacles = list(sm.obstacles); fw.achievable.resources = list(sm.resources); fw.relevant.why = text(sm.relevant, 400);
     const md = GL.mode(g);
     if (md === "numeric") fw.measurable.metrics = [{ key: "m1", id: "", name: str(g.name, 60), kind: g.unit === "$" ? "money" : "number", unit: g.unit === "$" ? "$" : str(g.unit, 20), start: sm.needsStart ? "" : Number(g.startValue) || 0, target: Number(g.targetValue) || 0, weight: 1, current: isFinite(Number(g.currentValue)) ? Number(g.currentValue) : undefined }];
-    else if (md === "metrics") fw.measurable.metrics = GL.metrics(g).map(function (m) { return { key: m.id, id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.startKnown ? m.start : "", target: m.target, weight: m.weight }; });
+    else if (md === "metrics") fw.measurable.metrics = GL.metrics(g).map(function (m) { return { key: m.id, id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.startKnown ? m.start : "", current: m.startKnown ? m.current : undefined, target: m.target, weight: m.weight, source: m.source || undefined }; });
     fw.timebound.checkpoints = GL.milestones(g).map(function (m) { return { key: m.id, id: m.id, text: m.text, due: m.due, requirement: m.requirement, priority: m.priority, dependsOn: m.dependsOn, steps: m.steps }; });
+    return clean(fw);
+  }
+
+  // A goal that JARVIS AI drafted from a sentence (one goal.create op, see ai-schemas.js), as the answers of the steps, for the person to read, change and approve.
+  // Nothing in it is added: a field the AI left empty stays empty (and is asked for). Checkpoints arrive without a "done when": that is asked, not guessed.
+  function fromAiGoal(op, today) {
+    const fw = blank(today), o = isObj(op) ? op : {};
+    fw.basics.name = str(o.name, MAX.name); fw.basics.category = str(o.category, 40); fw.basics.priority = GL.PRIORITIES.indexOf(o.priority) !== -1 ? o.priority : "medium";
+    fw.basics.targetDate = isDate(o.due) ? o.due : ""; fw.basics.duration = durationKey(fw.basics.startDate, fw.basics.targetDate); fw.basics.situation = text(o.startingPoint, 600);
+    fw.specific.what = text(o.specific, 400); fw.specific.success = text(o.description, 400);
+    fw.measurable.how = text(o.measurable, 400); fw.measurable.startingPoint = text(o.startingPoint, 600);
+    if (o.trackMode === "numeric" && o.targetValue !== null && o.targetValue !== undefined && isFinite(Number(o.targetValue))) {
+      fw.measurable.metrics = [{ key: "m1", id: "", name: str(o.name, 60), kind: o.unit === "$" ? "money" : "number", unit: o.unit === "$" ? "$" : str(o.unit, 20), start: o.startValue === null || o.startValue === undefined || !isFinite(Number(o.startValue)) ? "" : Number(o.startValue), target: Number(o.targetValue), weight: 1 }];
+    }
+    fw.achievable.realistic = text(o.achievable, 400); fw.achievable.obstacles = list(o.obstacles); fw.achievable.resources = list(o.resources);
+    fw.relevant.why = text(o.relevant || o.why, 400);
+    fw.timebound.checkpoints = (Array.isArray(o.milestones) ? o.milestones : []).filter(isObj).slice(0, MAX.checkpoints).map(function (m, i) { return { key: "k" + (i + 1), id: "", text: str(m.text, GL.MS_MAX), due: isDate(m.due) ? m.due : "", requirement: "", priority: "", dependsOn: [], steps: [] }; });
     return clean(fw);
   }
 
@@ -321,13 +344,19 @@
       if (m.start !== "") { rec.start = m.start; if (rec.current === undefined) rec.current = m.current !== undefined ? m.current : m.start; } else if (base.start === undefined) delete rec.start;
       if (m.kind === "recurring") { delete rec.start; if (rec.current === undefined) rec.current = 0; }
       if (m.habitId) rec.habitId = m.habitId; else delete rec.habitId;
+      if (m.current !== undefined && !m.source && m.start !== "") rec.current = m.current;                 // "where I am now", typed in the steps
+      if (m.source) {
+        rec.source = m.source.type === "tasks" ? { type: "tasks", auto: m.target === "" } : m.source;
+        if (m.source.type === "tasks") { rec.kind = "number"; rec.unit = rec.unit || "points"; rec.start = 0; if (rec.current === undefined) rec.current = 0; if (m.target === "") rec.target = 0; }
+        if (m.source.type === "reading") { rec.kind = "number"; rec.unit = rec.unit || "pages"; if (m.target === "") rec.target = 0; }
+      } else delete rec.source;
       return rec;
     });
     const category = f.basics.category;
     const longTerm = f.basics.startDate && f.basics.targetDate ? GL.diffDays(f.basics.startDate, f.basics.targetDate) >= 330 : false;
     const framework = { v: 1, basics: f.basics, specific: f.specific, measurable: { how: f.measurable.how, startingPoint: f.measurable.startingPoint }, achievable: f.achievable, relevant: f.relevant, timebound: { reviewEvery: f.timebound.reviewEvery }, statement: f.statement, statementEdited: f.statementEdited, approvedAt: f.approvedAt || now };
     delete framework.basics.duration;
-    const fields = { name: f.basics.name, category: category, targetDate: f.basics.targetDate, startDate: f.basics.startDate, priority: f.basics.priority, description: f.specific.what.slice(0, 500),
+    const fields = { imageIds: f.basics.imageIds, name: f.basics.name, category: category, targetDate: f.basics.targetDate, startDate: f.basics.startDate, priority: f.basics.priority, description: f.specific.what.slice(0, 500),
       trackMode: metrics.length ? "metrics" : "milestones", hasNumericTarget: false, metrics: metrics, milestones: milestones, framework: framework, smart: legacySmart(f, cur && cur.smart), longTerm: longTerm, horizon: longTerm ? "long" : "short", updatedAt: now };
     let goal;
     if (cur) { goal = Object.assign({}, cur, fields); if (GL.priorityOf(cur) !== GL.priorityOf(goal)) goal.priorityShift = { from: GL.priorityOf(cur), to: GL.priorityOf(goal), at: now }; }
@@ -350,7 +379,7 @@
 
   return {
     STEPS: STEPS, SMART_STEPS: SMART_STEPS, DURATIONS: DURATIONS, REVIEW_EVERY: REVIEW_EVERY, METRIC_KINDS: METRIC_KINDS, GUIDE: GUIDE, MAX: MAX,
-    blank: blank, clean: clean, validate: validate, validateAll: validateAll, statement: statement, followUps: followUps, fromGoal: fromGoal, save: save, changes: changes,
+    blank: blank, fromAiGoal: fromAiGoal, clean: clean, validate: validate, validateAll: validateAll, statement: statement, followUps: followUps, fromGoal: fromGoal, save: save, changes: changes,
     durationLabel: durationLabel, targetFromDuration: targetFromDuration, durationKey: durationKey, addMonths: addMonths, hasCycle: hasCycle, longDate: longDate, fmtNum: fmtNum
   };
 });

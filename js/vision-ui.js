@@ -374,6 +374,8 @@
   document.addEventListener("jarvis-ready-to-start", init);
   window.JarvisVision = {
     init: init, open: openBoard, view: function () { const p = V.primary(board, images); openViewer(p ? p.id : ""); },
+    // The pictures on the board, for goals to pick from: [{ id, label, src }] (src is the small copy; empty while a picture is still syncing to this device).
+    pictures: function () { return list().map(function (r) { return { id: r.id, label: label(r), src: srcOf(r, true) }; }); },
     summary: function () { return { statement: board.statement, targetDate: board.targetDate, pictures: list().length }; },
     refresh: function () { load(); render(); renderHome(); }
   };

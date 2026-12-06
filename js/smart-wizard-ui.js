@@ -66,7 +66,21 @@
       '<div class="form-row two-col"><div>' + text("wz_start", "Starting date", b.startDate, { type: "date", key: "startDate" }) + '</div><div>' + select("wz_duration", "Goal duration", SG.DURATIONS.map(function (d) { return [d.key, d.label]; }).concat([["custom", "Another length (set the date)"]]), dur, "") + '</div></div>' +
       text("wz_target", "Target date", b.targetDate, { type: "date", key: "targetDate", hint: label ? "That is " + label + " from the start." : "The day you want it finished by." }) +
       select("wz_priority", "Priority", [["high", "High"], ["medium", "Medium"], ["low", "Low"]], b.priority, "") +
-      area("wz_situation", "Current situation or starting point", b.situation, { rows: 3, placeholder: "e.g. No product yet, $1,200 saved, weekends free", hint: "Where are you now? Say it in your own words." });
+      area("wz_situation", "Current situation or starting point", b.situation, { rows: 3, placeholder: "e.g. No product yet, $1,200 saved, weekends free", hint: "Where are you now? Say it in your own words." }) + picturesHtml(b.imageIds || []);
+  }
+  // Pictures from the Vision Board that stand for this goal (up to four). Nothing is uploaded here: the board is where pictures are added.
+  function picturesHtml(selected) {
+    const V = window.JarvisVision, pics = V && V.pictures ? V.pictures() : [];
+    if (!pics.length) return "";
+    return '<fieldset class="wz-pics"><legend>Pictures from your Vision Board (optional)</legend><p class="field-hint">Pick up to four that stand for this goal. They are shown with it.</p><div class="wz-pic-grid">' + pics.map(function (p) {
+      return '<label class="wz-pic"><input type="checkbox" class="visually-hidden" name="wz_img" value="' + esc(p.id) + '"' + (selected.indexOf(p.id) !== -1 ? " checked" : "") + '><span class="wz-pic-img">' + (p.src ? '<img src="' + esc(p.src) + '" alt="' + esc(p.label) + '" loading="lazy">' : '<span class="wz-pic-none">' + esc(p.label) + '</span>') + '</span></label>';
+    }).join("") + '</div></fieldset>';
+  }
+  // New goal, first page, nothing typed yet: JARVIS AI can draft the answers from a sentence (when it is on). The draft opens in these same steps, to read, change and approve.
+  function aiStartHtml() {
+    const U = window.JarvisAIUI;
+    if (wz.step !== "basics" || wz.goalId || wz.note || wz.fw.basics.name || !U || !U.available || !U.available() || !U.draftGoal) return "";
+    return '<div class="wz-ai"><button type="button" class="btn btn-secondary" data-sheet-act="wz-ai">Describe it in a sentence: JARVIS AI drafts the steps</button><p class="field-hint">You read and change every answer before anything is saved.</p></div>';
   }
   function guideFields(step) {
     return SG.GUIDE[step].fields.map(function (q) {
@@ -81,15 +95,30 @@
     const s = wz.fw.specific, g = SG.GUIDE.specific;
     return '<p class="wz-intro">' + esc(g.intro) + '</p>' + qArea("specific", g.fields[0], s.what) + qArea("specific", g.fields[1], s.success) + qArea("specific", g.fields[2], lines(s.outcomes), { hint: "One per line." });
   }
+  // The exercises and books a metric can read its number from (JARVIS's own records: nothing to copy in).
+  function exerciseChoices() {
+    const E = window.JarvisExercises; let all = [];
+    try { all = E && E.getExercises ? E.getExercises() : []; } catch (e) { all = []; }
+    return [["", "Choose an exercise…"]].concat(all.map(function (x) { return [x.id, x.name]; }).sort(function (a, b) { return a[1] < b[1] ? -1 : 1; }));
+  }
+  function bookChoices() {
+    const L = window.JarvisLearning; let all = [];
+    try { if (L && L.store && L.store.init) { L.store.init(); all = L.store.list("books"); } } catch (e) { all = []; }
+    return [["", "Choose a book…"]].concat(all.filter(function (b) { return b && b.id && b.status !== "completed"; }).map(function (b) { return [b.id, b.title + (b.totalPages ? " (" + b.totalPages + " pages)" : "")]; }));
+  }
   function metricRow(m, i) {
-    const k = m.kind, kinds = SG.METRIC_KINDS, habits = H() && H().getHabits ? H().getHabits().filter(function (h) { return h && h.id && !h.archivedAt && !h.archived; }) : [];
-    const isRec = k === "recurring", unitless = k === "money" || k === "percent" || isRec;
+    const GS = window.JarvisGoalSources, k = m.kind, kinds = SG.METRIC_KINDS, habits = H() && H().getHabits ? H().getHabits().filter(function (h) { return h && h.id && !h.archivedAt && !h.archived; }) : [];
+    const src = m.source ? m.source.type : "manual", sourced = src !== "manual", isRec = k === "recurring" && !sourced, unitless = k === "money" || k === "percent" || isRec;
     return '<fieldset class="wz-row" data-row="metric" data-i="' + i + '"><legend>Metric ' + (i + 1) + '</legend>' +
       text("wz_m" + i + "_name", "What do you track?", m.name, { max: 60, placeholder: "e.g. Total sales", key: "metric_" + i + "_name" }) +
-      select("wz_m" + i + "_kind", "What kind of number?", kinds, k, "") +
-      (k === "number" ? text("wz_m" + i + "_unit", "Unit (optional)", m.unit, { max: 20, placeholder: "e.g. orders, lb, followers" }) : "") +
-      '<div class="form-row two-col">' + (isRec ? "" : '<div>' + text("wz_m" + i + "_start", k === "percent" ? "Starts at (%)" : "Where I am now", m.start, { mode: "decimal", placeholder: unitless && k === "money" ? "e.g. 1200" : "", key: "metric_" + i + "_start" }) + '</div>') +
-        '<div>' + text("wz_m" + i + "_target", isRec ? "How many times in total?" : "Target", m.target, { mode: "decimal", placeholder: isRec ? "e.g. 48" : "", key: "metric_" + i + "_target" }) + '</div></div>' +
+      (GS ? select("wz_m" + i + "_src", "Where does the number come from?", GS.TYPES, src, src === "tasks" ? "Each task you assign to this goal counts for points (small tasks 1, big ones more). Progress is the points done." : src === "workout" ? "Read from your workout records: you never type it." : src === "reading" ? "Read from the page you are on in a book." : "") : "") +
+      (src === "workout" ? select("wz_m" + i + "_ex", "Which exercise?", exerciseChoices(), m.source.exerciseId || "", "", "metric_" + i + "_source") + select("wz_m" + i + "_measure", "Which number?", GS.MEASURES, m.source.measure || "heaviest", "") : "") +
+      (src === "reading" ? select("wz_m" + i + "_book", "Which book?", bookChoices(), m.source.bookId || "", "Its total pages is the target unless you give one.", "metric_" + i + "_source") : "") +
+      (sourced ? "" : select("wz_m" + i + "_kind", "What kind of number?", kinds, k, "")) +
+      ((k === "number" || sourced) && src !== "tasks" ? text("wz_m" + i + "_unit", "Unit (optional)", m.unit, { max: 20, placeholder: src === "workout" ? "lb" : src === "reading" ? "pages" : "e.g. orders, lb, followers" }) : "") +
+      '<div class="form-row two-col">' + (isRec || src === "tasks" || src === "reading" ? "" : '<div>' + text("wz_m" + i + "_start", k === "percent" ? "Starts at (%)" : "Starting point", m.start, { mode: "decimal", placeholder: k === "money" ? "e.g. 1200" : src === "workout" ? "your best now (optional)" : "", key: "metric_" + i + "_start" }) + '</div>') +
+        '<div>' + text("wz_m" + i + "_target", isRec ? "How many times in total?" : src === "tasks" ? "Target points (optional)" : src === "reading" ? "Target page (optional)" : "Target", m.target, { mode: "decimal", placeholder: isRec ? "e.g. 48" : src === "tasks" ? "all the points assigned so far" : src === "reading" ? "the book's total pages" : "", key: "metric_" + i + "_target" }) + '</div></div>' +
+      (!sourced && !isRec ? text("wz_m" + i + "_now", "Where I am now (optional)", m.current === undefined || m.current === m.start ? "" : m.current, { mode: "decimal", placeholder: "same as the starting point" }) : "") +
       (isRec && habits.length ? select("wz_m" + i + "_habit", "Count a habit's done days (optional)", [["", "No: I will log it myself"]].concat(habits.map(function (h) { return [h.id, h.name]; })), m.habitId || "", "The days that habit is ticked since the goal started are counted for you.") : "") +
       '<button type="button" class="btn btn-secondary" data-sheet-act="wz-del-metric" data-i="' + i + '" aria-label="Remove metric ' + (i + 1) + '">Remove this metric</button></fieldset>';
   }
@@ -154,14 +183,22 @@
       else if (changed === "wz_start" && oldDur !== "custom") b.targetDate = SG.targetFromDuration(start, oldDur) || typed;
       else b.targetDate = typed;
       b.duration = SG.durationKey(b.startDate, b.targetDate);
+      if (root.querySelector('input[name="wz_img"]')) b.imageIds = Array.prototype.map.call(root.querySelectorAll('input[name="wz_img"]:checked'), function (e) { return e.value; }).slice(0, 4);
     } else if (wz.step === "specific") {
       fw.specific.what = val(root, "wz_specific_what"); fw.specific.success = val(root, "wz_specific_success"); fw.specific.outcomes = val(root, "wz_specific_outcomes").split(/\r?\n/);
     } else if (wz.step === "measurable") {
       fw.measurable.how = val(root, "wz_measurable_how"); fw.measurable.startingPoint = val(root, "wz_measurable_startingPoint");
       fw.measurable.metrics.forEach(function (m, i) {
         m.name = val(root, "wz_m" + i + "_name"); m.kind = val(root, "wz_m" + i + "_kind") || m.kind;
+        const sr = root.querySelector("#wz_m" + i + "_src"), st = sr ? sr.value : (m.source ? m.source.type : "manual");
+        if (st === "tasks") m.source = { type: "tasks" };
+        else if (st === "workout") m.source = { type: "workout", exerciseId: val(root, "wz_m" + i + "_ex"), measure: val(root, "wz_m" + i + "_measure") || "heaviest" };
+        else if (st === "reading") m.source = { type: "reading", bookId: val(root, "wz_m" + i + "_book") };
+        else delete m.source;
+        if (m.source) m.kind = "number";
         const u = root.querySelector("#wz_m" + i + "_unit"); if (u) m.unit = u.value; else if (m.kind === "money") m.unit = "$"; else if (m.kind === "percent") m.unit = "%";
-        const s = root.querySelector("#wz_m" + i + "_start"); if (s) m.start = s.value.trim(); else if (m.kind === "recurring") m.start = "";
+        const s = root.querySelector("#wz_m" + i + "_start"); if (s) m.start = s.value.trim(); else if (m.kind === "recurring" || (m.source && m.source.type !== "workout")) m.start = "";
+        const nw = root.querySelector("#wz_m" + i + "_now"); if (nw) { const v = nw.value.trim(); if (v !== "") m.current = v; else delete m.current; }
         m.target = val(root, "wz_m" + i + "_target").trim();
         const h = root.querySelector("#wz_m" + i + "_habit"); if (h) m.habitId = h.value || undefined;
       });
@@ -204,7 +241,7 @@
   function draw(root) {
     const body = root.querySelector("[data-wz-body]");
     if (!body) return;
-    body.innerHTML = steps() + '<div class="wz-page">' + pageHtml() + '</div>' + warnings() + navHtml();
+    body.innerHTML = steps() + (wz.note ? '<p class="wz-note" role="status">' + esc(wz.note) + '</p>' : "") + '<div class="wz-page">' + pageHtml() + aiStartHtml() + '</div>' + warnings() + navHtml();
     const t = root.querySelector("#spSheetTitle"); if (t) t.textContent = titleFor();
     const custom = root.querySelector("[data-wz-custom]"), sel = root.querySelector("#wz_category");
     if (custom && sel) custom.classList.toggle("hidden", sel.value !== "__custom");
@@ -254,8 +291,8 @@
     if (!a || !h) return;
     const g = o && o.goalId ? h.getGoals().filter(function (x) { return x.id === o.goalId; })[0] : null;
     if (o && o.goalId && !g) { core().showToast("That goal isn't there any more."); return; }
-    const fw = g ? SG.fromGoal(g, today()) : SG.blank(today());
-    wz = { fw: fw, step: o && SG.STEPS.indexOf(o.step) !== -1 ? o.step : "basics", goalId: g ? g.id : "", errors: {}, warnings: [], cpN: 0, warned: "" };
+    const fw = g ? SG.fromGoal(g, today()) : (o && o.draft ? o.draft : SG.blank(today()));
+    wz = { fw: fw, step: o && SG.STEPS.indexOf(o.step) !== -1 ? o.step : "basics", goalId: g ? g.id : "", errors: {}, warnings: [], cpN: 0, warned: "", note: o && o.note ? String(o.note) : "" };
     fw.timebound.checkpoints.forEach(function (c, i) { c.key = c.key || "k" + (++wz.cpN); });
     fw.measurable.metrics.forEach(function (m) { m.key = m.key || "m" + (++wz.cpN); });
     rememberKeys();
@@ -269,7 +306,7 @@
         if (!wz) return;
         if (el.id === "wz_category") { const c = root.querySelector("[data-wz-custom]"); if (c) c.classList.toggle("hidden", el.value !== "__custom"); if (el.value === "__custom") { const f = root.querySelector("#wz_custom"); if (f) f.focus(); } return; }
         if (el.id === "wz_duration" || el.id === "wz_start" || el.id === "wz_target") { collect(root, el.id); draw(root); const f = root.querySelector("#" + el.id); if (f) f.focus(); return; }
-        if (/^wz_m\d+_kind$/.test(el.id)) { collect(root); draw(root); const f = root.querySelector("#" + el.id); if (f) f.focus(); }
+        if (/^wz_m\d+_(kind|src)$/.test(el.id)) { collect(root); draw(root); const f = root.querySelector("#" + el.id); if (f) f.focus(); }
       },
       onAct: function (act, el, root) {
         if (!wz) return;
@@ -277,6 +314,7 @@
         else if (act === "wz-back") back(root);
         else if (act === "wz-goto") go(root, el.getAttribute("data-step"));
         else if (act === "wz-approve") approve(root);
+        else if (act === "wz-ai") { const U = window.JarvisAIUI; if (U && U.draftGoal) U.draftGoal(""); }
         else if (act === "wz-rebuild") { collect(root); wz.fw.statement = SG.statement(wz.fw); wz.fw.statementEdited = false; draw(root); }
         else if (act === "wz-add-metric") { collect(root); wz.fw.measurable.metrics.push({ key: "m" + (++wz.cpN), name: "", kind: "number", unit: "", start: "", target: "", weight: 1 }); rememberKeys(); draw(root); const f = root.querySelector("#wz_m" + (wz.fw.measurable.metrics.length - 1) + "_name"); if (f) f.focus(); }
         else if (act === "wz-del-metric") { collect(root); wz.fw.measurable.metrics.splice(Number(el.getAttribute("data-i")), 1); rememberKeys(); draw(root); }

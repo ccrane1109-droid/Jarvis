@@ -228,3 +228,18 @@ test("an older numeric goal read into the steps keeps where you are now, its che
   assert.deepEqual(r.goal.milestones.map((x) => [x.id, x.done, x.taskId]), [["ml1", true, undefined], ["ml2", undefined, "t1"]]);
   assert.equal(r.goal.priority, "high");
 });
+
+test("a goal drafted by the AI becomes the answers of the steps, with nothing added and the unknowns left empty", () => {
+  const SGx = require("../../js/smart-goal-logic.js");
+  const op = { op: "goal.create", name: "Reach $100k in revenue", description: null, category: "business", priority: "high", due: "2028-12-01", trackMode: "numeric", unit: "$", startValue: null, targetValue: 100000,
+    specific: "Reach $100,000 in total sales", measurable: "Total sales revenue", achievable: "Grow through four drops", relevant: "Funds the five-year vision", startingPoint: null, obstacles: ["Limited time"], resources: ["Inventory budget"],
+    milestones: [{ text: "First $1,000", due: "2027-03-01" }, { text: "No date", due: null }] };
+  const fw = SGx.fromAiGoal(op, "2026-12-06");
+  assert.deepEqual([fw.basics.name, fw.basics.category, fw.basics.priority, fw.basics.targetDate, fw.basics.startDate], ["Reach $100k in revenue", "business", "high", "2028-12-01", "2026-12-06"]);
+  assert.deepEqual([fw.specific.what, fw.specific.success, fw.measurable.how, fw.relevant.why], ["Reach $100,000 in total sales", "", "Total sales revenue", "Funds the five-year vision"], "no success statement was made up");
+  assert.deepEqual(fw.measurable.metrics.map((m) => [m.name, m.kind, m.unit, m.start, m.target]), [["Reach $100k in revenue", "money", "$", "", 100000]], "no starting number was made up");
+  assert.deepEqual(fw.timebound.checkpoints.map((c) => [c.text, c.due, c.requirement]), [["First $1,000", "2027-03-01", ""], ["No date", "", ""]], "no 'done when' was made up");
+  const v = SGx.validateAll(fw, "2026-12-06");
+  assert.equal(v.ok, false, "it can't be approved as it is: what is missing is asked for");
+  assert.ok(SGx.followUps(fw).some((q) => q.id === "metric_0_start"), "the starting number is asked for");
+});

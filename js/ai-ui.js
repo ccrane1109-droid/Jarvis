@@ -210,7 +210,8 @@
   /* ---------------- New goal with JARVIS ---------------- */
 
   function speech() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
-  function goalSheet(prefill, answers) {
+  // draft: true -> the answer is not saved as a goal: it opens in the SMART steps (smart-wizard-ui.js) as a draft to read, change and approve.
+  function goalSheet(prefill, answers, draft) {
     const P = app(); if (!P) return;
     const notice = setupNotice(), SR = speech();
     let rec = null, listening = false;
@@ -247,6 +248,13 @@
           if (res.questions && res.questions.length) {
             root.querySelector("[data-ai-q]").innerHTML = '<h3 class="ai-h">A few quick questions</h3>' + res.questions.map(function (q, i) { return '<label class="ai-label" for="aiQ' + i + '">' + esc(q) + '</label><input type="text" id="aiQ' + i + '" class="ai-input" data-ai-answer data-q="' + esc(q) + '" maxlength="300">'; }).join("");
             btn.textContent = "Continue"; const f = root.querySelector("[data-ai-answer]"); if (f) f.focus();
+            return;
+          }
+          const gop = draft && res.ops ? res.ops.filter(function (o) { return o.op === "goal.create"; })[0] : null, W = window.JarvisSmartWizard, SGx = window.JarvisSmartGoal;
+          if (gop && W && SGx && SGx.fromAiGoal) {
+            AI().dismiss(r.run.id);
+            P.closeSheet(true);
+            W.open({ draft: SGx.fromAiGoal(gop, core().todayISODate()), note: "Drafted by JARVIS AI from your sentence. It is a draft: read every answer, change what is wrong and fill what is empty. Nothing is saved until you approve it on the last step." });
             return;
           }
           review().open(r.run, { onApplied: function (g) { planGoal(g); } });
@@ -393,5 +401,5 @@
   }
   document.addEventListener("jarvis-ready-to-start", init, { once: true });
 
-  window.JarvisAIUI = { buttonHtml: buttonHtml, openMenu: openMenu, available: available, dayStripHtml: dayStripHtml, dayShown: noteDayShown, paceMap: paceMap, assistant: assistant, goalSheet: goalSheet, planGoal: planGoal, settings: settingsSheet, refresh: refresh };
+  window.JarvisAIUI = { buttonHtml: buttonHtml, openMenu: openMenu, available: available, dayStripHtml: dayStripHtml, dayShown: noteDayShown, paceMap: paceMap, assistant: assistant, goalSheet: goalSheet, draftGoal: function (t) { goalSheet(t, undefined, true); }, planGoal: planGoal, settings: settingsSheet, refresh: refresh };
 })();

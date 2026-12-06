@@ -69,6 +69,7 @@ const APP_SHELL = [
   "./js/habit-schedule-logic.js?v=107",
   "./js/planning-core-logic.js?v=107",
   "./js/goals-logic.js?v=107",
+  "./js/goal-sources-logic.js?v=107",
   "./js/dayplan-logic.js?v=107",
   "./js/habits.js?v=107",
   "./js/dayplan-ui.js?v=107",

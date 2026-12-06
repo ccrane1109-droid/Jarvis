@@ -80,6 +80,20 @@
     if (r.changed && h) h.commitGoals(r.goals);
     // a repeated-action metric that follows a habit counts the days that habit was done
     if (h && h.getHabits) { const x = GL.syncFromHabits(goals(), h.getHabits(), today(), ctx(), tasks()); if (x.changed) h.commitGoals(x.goals); }
+    // numbers that come from other sections: the tasks assigned to a goal (points), your workout records, the page you are on in a book
+    const GS = window.JarvisGoalSources;
+    if (h && GS) { const y = GS.sync(goals(), sourceData(), today(), ctx()); if (y.changed) h.commitGoals(y.goals); }
+  }
+  // What the sourced numbers are read from. Nothing is copied: these are the records of the other sections.
+  function sourceData() {
+    let workouts = [], books = [];
+    try { const w = window.JarvisCore.loadJSON("jarvisWorkouts", []); workouts = Array.isArray(w) ? w : []; } catch (e) { workouts = []; }
+    try {
+      const L = window.JarvisLearning;
+      if (L && L.store && L.store.init) { L.store.init(); books = L.store.all("books"); }
+      else { const b = window.JarvisCore.loadJSON("jarvisLearnBooks", []); books = Array.isArray(b) ? b : []; }
+    } catch (e) { books = []; }
+    return { tasks: tasks(), workouts: workouts, books: books };
   }
 
   /* ---------------- drawing ---------------- */
@@ -205,7 +219,8 @@
   function smartLineHtml(g) {
     const SP = window.JarvisSmartProgress, P = GPl(); if (!SP || g.completed) return "";
     const st = SP.status(g, tasks(), today()), offers = P && P.offers ? P.offers(g.id) : [], AD = window.JarvisSmartAdapt, sug = AD && AD.count ? AD.count(g) : 0;
-    return '<p class="gd-pace is-' + esc(st.state) + '"><span class="gd-state">' + esc(st.label) + '</span> ' + esc(st.reasons[0] || "") + '</p>' +
+    const V = window.JarvisVision, pics = (g.imageIds || []).length && V && V.pictures ? V.pictures().filter(function (p) { return g.imageIds.indexOf(p.id) !== -1 && p.src; }) : [];
+    return (pics.length ? '<div class="sd-picrow">' + pics.map(function (p) { return '<img class="sd-pic sd-pic-sm" src="' + esc(p.src) + '" alt="' + esc(p.label) + '">'; }).join("") + '</div>' : "") + '<p class="gd-pace is-' + esc(st.state) + '"><span class="gd-state">' + esc(st.label) + '</span> ' + esc(st.reasons[0] || "") + '</p>' +
       (sug ? '<p class="gd-plan-note is-extend" role="status"><span>' + sug + (sug === 1 ? " adjustment is" : " adjustments are") + ' suggested for your approval.</span> <button type="button" class="gd-link" data-gd="dash" data-id="' + esc(g.id) + '">Review</button></p>' : "") +
       (offers.length ? '<p class="gd-plan-note is-extend" role="status"><span>' + esc(offers.slice(0, 3).map(function (o) { return o.label; }).join(", ")) + (offers.length > 3 ? " +" + (offers.length - 3) : "") + ' ' + (offers.length === 1 ? "is" : "are") + ' ready to be planned.</span> <button type="button" class="gd-link" data-gd="plan" data-id="' + esc(g.id) + '">Plan it</button></p>' : "");
   }
@@ -804,6 +819,9 @@
     document.addEventListener("jarvis-tasks-changed", function () { reconcile(); if (panelActive()) render(); });
     document.addEventListener("jarvis-goals-changed", function () { if (panelActive()) render(); });
     document.addEventListener("jarvis-habits-changed", function () { reconcile(); if (panelActive()) render(); });
+    document.addEventListener("jarvis-workout-changed", function () { reconcile(); if (panelActive()) render(); });
+    try { const L = window.JarvisLearning; if (L && L.store && L.store.subscribe) L.store.subscribe(function (kind) { if (!kind || kind === "books") { reconcile(); if (panelActive()) render(); } }); } catch (e) { /* the reading hub is not loaded: nothing to follow */ }
+    reconcile();
     render();
   }
 

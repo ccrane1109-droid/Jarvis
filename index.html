@@ -1889,6 +1889,11 @@ npx firebase-tools deploy --only firestore:rules</pre>
               <select id="taskGoalSelect"><option value="">None</option></select>
             </div>
           </div>
+          <div class="form-row hidden" id="taskPointsRow">
+            <label for="taskPoints">How much it counts toward the goal</label>
+            <select id="taskPoints"><option value="">By importance (low 1, medium 2, high 3 points)</option><option value="1">Small (1 point)</option><option value="2">Normal (2 points)</option><option value="3">Big (3 points)</option><option value="5">Major (5 points)</option><option value="8">Huge (8 points)</option></select>
+            <p class="field-hint">Used by goals that track progress by the tasks you assign. Other goals ignore it.</p>
+          </div>
           <div class="checklist-item">
             <input type="checkbox" id="taskDeadline" checked>
             <label for="taskDeadline">It&rsquo;s a deadline: show it as overdue if it isn&rsquo;t done by its day</label>
@@ -3238,6 +3243,7 @@ npx firebase-tools deploy --only firestore:rules</pre>
 <script src="js/habit-schedule-logic.js?v=107"></script>
 <script src="js/planning-core-logic.js?v=107"></script>
 <script src="js/goals-logic.js?v=107"></script>
+<script src="js/goal-sources-logic.js?v=107"></script>
 <script src="js/dayplan-logic.js?v=107"></script>
 <script src="js/habits.js?v=107"></script>
 <script src="js/dayplan-ui.js?v=107"></script>
