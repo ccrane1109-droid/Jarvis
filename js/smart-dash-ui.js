@@ -56,11 +56,19 @@
       (st.expected !== null && st.expected !== undefined ? '<span>' + st.expected + '% expected by now</span>' : "") + '</div></div>' + bar(p.pct, g.name + " progress");
   }
   // The tasks assigned to a goal, as the "tasks" metric counts them: a short list and a way to assign one more without leaving the dashboard.
+  // The plan the goal's number is read from: what sits under its quarterly, monthly and weekly goals counts too.
+  function planCtx() { const S = store(); return S ? { nodes: S.all("nodes"), links: S.all("links"), weeks: S.all("weeks") } : {}; }
   function assignHtml(g) {
     const GS = window.JarvisGoalSources; if (!GS) return "";
-    const mine = GS.trackedTasks(g, tasks()), open = mine.filter(function (t) { return !t.completed; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }), pts = GS.points(g, tasks());
-    return '<div class="sd-assign"><p class="sd-dim">' + pts.count + (pts.count === 1 ? " task" : " tasks") + " assigned · " + pts.earned + " of " + pts.total + " points done.</p>" +
-      (open.length ? '<ul class="sd-assigned">' + open.slice(0, 6).map(function (t) { return '<li><span class="sd-tt">' + esc(t.text) + '</span><span class="sd-m">' + esc(fs(t.date)) + ' · ' + GS.taskPoints(t) + (GS.taskPoints(t) === 1 ? " point" : " points") + '</span></li>'; }).join("") + (open.length > 6 ? '<li class="sd-dim">and ' + (open.length - 6) + ' more</li>' : "") + '</ul>' : "") +
+    const ctx = planCtx(), t = GS.tracked(g, tasks(), ctx), pts = GS.points(g, tasks(), ctx);
+    const open = t.tasks.filter(function (x) { return !x.completed; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    const wgs = t.weekGoals.filter(function (x) { return !x.done; });
+    const items = open.map(function (x) { return { text: x.text, meta: fs(x.date) + " · " + GS.taskPoints(x) + (GS.taskPoints(x) === 1 ? " point" : " points") }; })
+      .concat(wgs.map(function (x) { return { text: x.title, meta: "Weekly goal · " + GS.taskPoints(x) + (GS.taskPoints(x) === 1 ? " point" : " points") }; }));
+    const plural = function (n, one, many) { return n + " " + (n === 1 ? one : many); };
+    return '<div class="sd-assign"><p class="sd-dim">' + plural(pts.count, "piece of work", "pieces of work") + " · " + pts.earned + " of " + pts.total + " points done." + "</p>" +
+      '<p class="sd-dim">Counted: the tasks you assign here, and the work under this goal\u2019s quarterly, monthly and weekly goals (a weekly goal with no tasks counts as one piece).</p>' +
+      (items.length ? '<ul class="sd-assigned">' + items.slice(0, 6).map(function (x) { return '<li><span class="sd-tt">' + esc(x.text) + '</span><span class="sd-m">' + esc(x.meta) + '</span></li>'; }).join("") + (items.length > 6 ? '<li class="sd-dim">and ' + (items.length - 6) + ' more</li>' : "") + '</ul>' : "") +
       '<div class="sd-add sd-add-task"><label class="visually-hidden" for="sdTaskText">A task that counts toward this goal</label><input id="sdTaskText" type="text" maxlength="140" placeholder="A task that counts toward this goal" data-sd-in="assign" autocomplete="off">' +
       '<label class="visually-hidden" for="sdTaskPts">How much it counts</label><select id="sdTaskPts" aria-label="How much it counts">' + GS.POINT_CHOICES.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === 2 ? " selected" : "") + '>' + esc(c[1]) + '</option>'; }).join("") + '</select>' +
       '<label class="visually-hidden" for="sdTaskDate">Day</label><input id="sdTaskDate" type="date" value="' + esc(today()) + '"><button type="button" class="btn btn-secondary" data-sd="task-assign">Assign</button></div></div>';

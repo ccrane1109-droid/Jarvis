@@ -80,5 +80,17 @@
     if (g.framework && window.JarvisSmartDash) window.JarvisSmartDash.open(id); else if (window.JarvisGoals && window.JarvisGoals.show) window.JarvisGoals.show(id);
   };
 
+  // The dashboard follows your goals, tasks, habits and workouts: when one changes while Goals is on screen, the page is drawn again (once, shortly after).
+  let timer = 0;
+  function soon() {
+    if (timer) return;
+    timer = window.setTimeout(function () {
+      timer = 0;
+      const p = document.getElementById("panel-goals");
+      if (p && p.classList.contains("active") && !document.querySelector(".sp-sheet-overlay") && A.render) A.render();
+    }, 250);
+  }
+  ["jarvis-goals-changed", "jarvis-tasks-changed", "jarvis-habits-changed", "jarvis-workout-changed"].forEach(function (ev) { document.addEventListener(ev, soon); });
+
   window.JarvisGoalDashboard = { sectionHtml: sectionHtml, dayHtml: dayHtml };
 })();

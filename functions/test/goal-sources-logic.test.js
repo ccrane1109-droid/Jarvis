@@ -81,3 +81,41 @@ test("sources are read by GL.metrics, bad ones are ignored, goals without source
   assert.strictEqual(r.goals[0], plain);
   assert.equal(S.describe({ source: { type: "workout" } }), "Updates from your workouts");
 });
+
+test("work under a goal's quarterly, monthly and weekly goals counts toward it: linked tasks, tasks under its weekly goals, and a weekly goal with no tasks", () => {
+  const g = goal([{ id: "m1", name: "Work done", kind: "number", unit: "points", source: { type: "tasks" } }]);
+  const nodes = [
+    { id: "q1", type: "priority", title: "Quarter", smartGoalId: "g" },
+    { id: "mo1", type: "milestone", title: "Month", parentId: "q1" },
+    { id: "other", type: "priority", title: "Another goal's quarter", smartGoalId: "x" },
+    { id: "gone", type: "milestone", title: "Dropped", parentId: "q1", status: "dropped" },
+  ];
+  const weeks = [{ id: "w1", weekStart: "2026-11-30", goals: [
+    { id: "wg1", title: "serves via the month", parentId: "mo1", done: true },
+    { id: "wg2", title: "has a task", parentId: "mo1", done: false },
+    { id: "wg3", title: "follows the goal directly", goalId: "g", done: false, priority: "high" },
+    { id: "wg4", title: "somebody else's", parentId: "other", done: true },
+    { id: "wg5", title: "no goal at all", done: true },
+  ] }];
+  const links = [{ id: "t2", nodeId: "mo1" }, { id: "t5", nodeId: "mo1", deletedAt: 1 }, { id: "t6", nodeId: "other" }];
+  const tasks = [
+    { id: "t1", text: "assigned to the goal", goalId: "g", completed: true, points: 4 },
+    { id: "t2", text: "linked to the month", completed: true, priority: "high" },
+    { id: "t3", text: "under weekly goal two", weekGoalId: "wg2", completed: false, points: 2 },
+    { id: "t4", text: "under somebody else's", weekGoalId: "wg4", completed: true },
+    { id: "t5", text: "link removed", completed: true },
+    { id: "t6", text: "linked elsewhere", completed: true },
+    { id: "t7", text: "checkpoint task", weekGoalId: "wg2", milestoneId: "c1", completed: true },
+  ];
+  const ctx = { nodes: nodes, weeks: weeks, links: links };
+  // t1 (4) + t2 (3, high) + t3 (2) + wg1 (no tasks, done, normal 2) + wg3 (no tasks, open, high 3); wg2 has a task so it is not counted by itself
+  assert.deepEqual(S.points(g, tasks, ctx), { earned: 4 + 3 + 2, total: 4 + 3 + 2 + 2 + 3, done: 3, count: 5 });
+  assert.deepEqual(S.points(g, tasks), { earned: 4, total: 4, done: 1, count: 1 }, "without the plan only the tasks assigned to the goal count");
+  const r = S.sync([g], { tasks: tasks, nodes: nodes, weeks: weeks, links: links }, TODAY, { now: 1 });
+  const m = GL.metrics(r.goals[0])[0];
+  assert.deepEqual([m.current, m.target], [9, 14]);
+  // ticking the weekly goal's work moves the goal
+  const done = tasks.map((t) => t.id === "t3" ? Object.assign({}, t, { completed: true }) : t);
+  const r2 = S.sync(r.goals, { tasks: done, nodes: nodes, weeks: weeks, links: links }, TODAY, { now: 2 });
+  assert.equal(GL.metrics(r2.goals[0])[0].current, 11);
+});

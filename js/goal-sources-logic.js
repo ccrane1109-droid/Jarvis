@@ -6,6 +6,7 @@
      tasks     the points earned by the tasks you assigned to the goal. Each task counts for points: its own `points` (1 to 20) when you set one,
                otherwise by how important it is (high 3, medium 2, low 1). The target is the points you set, or, when you set none, all the points
                assigned so far ("of the tasks you have assigned so far": a goal planned a period at a time has no tasks for later periods yet).
+               Tasks under the goal's quarterly, monthly and weekly goals count too, and so does a weekly goal with no tasks (finishing it moves the goal).
                A checkpoint's own task, and a task that stands for one day of a habit, are not counted here: checkpoints count by themselves.
      workout   your best set of one exercise in your workout records: the heaviest working set, or the estimated one-rep max (Epley). Warm-ups are not counted.
      reading   the current page of one book; its total pages is the target when you gave none.
@@ -38,14 +39,39 @@
     if (own >= 1 && own <= 20) return own;
     return t && t.priority === "high" ? 3 : t && t.priority === "low" ? 1 : 2;
   }
-  // The tasks that count as points for a goal.
-  function trackedTasks(g, tasks) {
-    return list(tasks).filter(function (t) { return isObj(t) && !t.deletedAt && t.goalId === g.id && !t.milestoneId && !t.habitId && typeof t.text === "string"; });
+  // Everything planned under a goal counts toward it, so finishing a linked weekly, monthly or quarterly goal's work moves the goal:
+  //   the tasks assigned to the goal itself, the tasks under its plan items (a task linked to a plan item that serves the goal, or in one of its weekly goals),
+  //   and a weekly goal that serves the goal and has no tasks of its own (it is the smallest piece there is, so it counts as one).
+  // A checkpoint's own task and a task that stands for a habit day are not counted here: checkpoints and habits count by themselves.
+  // ctx: { nodes, links, weeks } (the plan; without it only the tasks assigned to the goal are counted).
+  function servingNodes(g, nodes) {
+    const by = {}; list(nodes).forEach(function (n) { if (isObj(n) && n.id && !n.deletedAt && n.status !== "dropped") by[n.id] = n; });
+    const out = {};
+    Object.keys(by).forEach(function (id) { let cur = by[id], guard = 0; while (cur && guard++ < 6) { if (cur.smartGoalId === g.id || (cur.goalId === g.id && cur.measure === "goal")) { out[id] = true; break; } cur = cur.parentId ? by[cur.parentId] : null; } });
+    return out;
   }
-  // -> { earned, total, done, count }
-  function points(g, tasks) {
-    const out = { earned: 0, total: 0, done: 0, count: 0 };
-    trackedTasks(g, tasks).forEach(function (t) { const p = taskPoints(t); out.total += p; out.count++; if (t.completed) { out.earned += p; out.done++; } });
+  function servingWeekGoals(g, weeks, serves) {
+    const out = [];
+    list(weeks).forEach(function (w) { if (isObj(w) && !w.deletedAt) list(w.goals).forEach(function (x) { if (isObj(x) && x.id && (x.goalId === g.id || (x.parentId && serves[x.parentId]))) out.push(x); }); });
+    return out;
+  }
+  // -> { tasks: [task], weekGoals: [weekly goal with no tasks] }
+  function tracked(g, tasks, ctx) {
+    const c = ctx || {}, serves = servingNodes(g, c.nodes), wgs = servingWeekGoals(g, c.weeks, serves), wgIds = {}; wgs.forEach(function (x) { wgIds[x.id] = true; });
+    const linkNode = {}; list(c.links).forEach(function (l) { if (isObj(l) && l.id && l.nodeId && !l.deletedAt) linkNode[l.id] = l.nodeId; });
+    const mine = list(tasks).filter(function (t) {
+      if (!isObj(t) || t.deletedAt || t.milestoneId || t.habitId || typeof t.text !== "string") return false;
+      return t.goalId === g.id || (linkNode[t.id] && serves[linkNode[t.id]]) || (t.weekGoalId && wgIds[t.weekGoalId]);
+    });
+    const withTasks = {}; list(tasks).forEach(function (t) { if (isObj(t) && !t.deletedAt && t.weekGoalId) withTasks[t.weekGoalId] = true; });
+    return { tasks: mine, weekGoals: wgs.filter(function (x) { return !withTasks[x.id]; }) };
+  }
+  function trackedTasks(g, tasks, ctx) { return tracked(g, tasks, ctx).tasks; }
+  // -> { earned, total, done, count } (count: the tasks and the task-less weekly goals that count)
+  function points(g, tasks, ctx) {
+    const out = { earned: 0, total: 0, done: 0, count: 0 }, t = tracked(g, tasks, ctx);
+    t.tasks.forEach(function (x) { const p = taskPoints(x); out.total += p; out.count++; if (x.completed) { out.earned += p; out.done++; } });
+    t.weekGoals.forEach(function (x) { const p = taskPoints(x); out.total += p; out.count++; if (x.done) { out.earned += p; out.done++; } });
     return out;
   }
 
@@ -57,7 +83,7 @@
   function read(g, m, data) {
     const s = m.source, d = data || {};
     if (!s) return null;
-    if (s.type === "tasks") { const p = points(g, d.tasks); return { value: p.earned, target: p.total, start: 0, label: p.done + " of " + p.count + (p.count === 1 ? " task" : " tasks") }; }
+    if (s.type === "tasks") { const p = points(g, d.tasks, d); return { value: p.earned, target: p.total, start: 0, label: p.done + " of " + p.count + (p.count === 1 ? " task" : " tasks") }; }
     if (s.type === "workout") {
       const b = WL && WL.bestSets ? WL.bestSets(list(d.workouts), s.exerciseId) : { heaviest: null, e1rm: null };
       if (!b.heaviest) return null;
@@ -123,5 +149,5 @@
     return { goals: changed ? out : l, changed: changed, changes: changes };
   }
 
-  return { TYPES: TYPES, MEASURES: MEASURES, POINT_CHOICES: POINT_CHOICES, taskPoints: taskPoints, trackedTasks: trackedTasks, points: points, read: read, describe: describe, sync: sync };
+  return { TYPES: TYPES, MEASURES: MEASURES, POINT_CHOICES: POINT_CHOICES, taskPoints: taskPoints, trackedTasks: trackedTasks, tracked: tracked, points: points, read: read, describe: describe, sync: sync };
 });

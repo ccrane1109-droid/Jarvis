@@ -100,7 +100,10 @@
       if (L && L.store && L.store.init) { L.store.init(); books = L.store.all("books"); }
       else { const b = window.JarvisCore.loadJSON("jarvisLearnBooks", []); books = Array.isArray(b) ? b : []; }
     } catch (e) { books = []; }
-    return { tasks: tasks(), workouts: workouts, books: books };
+    // the plan (a task under a quarterly, monthly or weekly goal that serves a goal counts toward it)
+    let nodes = [], links = [], weeks = [];
+    try { const S = window.JarvisPlanStore; if (S) { S.init(); nodes = S.all("nodes"); links = S.all("links"); weeks = S.all("weeks"); } } catch (e) { nodes = []; links = []; weeks = []; }
+    return { tasks: tasks(), workouts: workouts, books: books, nodes: nodes, links: links, weeks: weeks };
   }
 
   /* ---------------- drawing ---------------- */
@@ -828,6 +831,8 @@
     document.addEventListener("jarvis-habits-changed", function () { reconcile(); if (panelActive()) render(); });
     document.addEventListener("jarvis-workout-changed", function () { reconcile(); if (panelActive()) render(); });
     try { const L = window.JarvisLearning; if (L && L.store && L.store.subscribe) L.store.subscribe(function (kind) { if (!kind || kind === "books") { reconcile(); if (panelActive()) render(); } }); } catch (e) { /* the reading hub is not loaded: nothing to follow */ }
+    // a weekly goal ticked, or a task linked to a plan item: the work under a goal's plan counts toward it
+    try { const S = window.JarvisPlanStore; if (S && S.subscribe) { S.init(); S.subscribe(function (kind) { if (kind === "weeks" || kind === "nodes" || kind === "links") { reconcile(); if (panelActive()) render(); } }); } } catch (e) { /* the plan is optional here */ }
     reconcile();
     render();
   }

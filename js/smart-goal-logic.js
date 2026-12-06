@@ -114,7 +114,11 @@
     const kind = GL.METRIC_KINDS.indexOf(m.kind) !== -1 ? m.kind : "number", st = numOrNull(m.start), tg = numOrNull(m.target);
     const out = { key: str(m.key || m.id, 40), id: typeof m.id === "string" ? m.id : "", name: str(m.name, 60), kind: kind, unit: str(m.unit, 20), start: st === null || isNaN(st) ? "" : st, target: tg === null || isNaN(tg) ? "" : tg, weight: Math.max(1, Math.min(5, Math.round(Number(m.weight) || 1))) };
     if (typeof m.habitId === "string" && m.habitId) out.habitId = m.habitId;
-    const src = GL.readSource(m.source); if (src) out.source = src;
+    // While the steps are being filled in the source may be half chosen (an exercise not picked yet): it is kept as typed, and validate() asks for the rest.
+    const rs = isObj(m.source) ? m.source : null;
+    if (rs && rs.type === "tasks") out.source = { type: "tasks" };
+    else if (rs && rs.type === "workout") out.source = { type: "workout", exerciseId: str(rs.exerciseId, 80), measure: rs.measure === "e1rm" ? "e1rm" : "heaviest" };
+    else if (rs && rs.type === "reading") out.source = { type: "reading", bookId: str(rs.bookId, 80) };
     const cu = numOrNull(m.current); if (cu !== null && !isNaN(cu)) out.current = cu;           // only set when an older goal's number is read into the steps
     if (st !== null && isNaN(st)) out.badStart = true;
     if (tg !== null && isNaN(tg)) out.badTarget = true;
@@ -214,6 +218,7 @@
   }
   function metricPhrase(m) {
     if (m.source && m.source.type === "tasks") return m.name + ": the tasks I assign (" + (m.target === "" ? "all the points assigned so far" : fmtNum(m.target, "", "number") + " points") + ")";
+    if (m.source && m.source.type === "reading" && m.target === "") return m.name + ": my progress through the book I am reading";
     if (m.kind === "recurring") return m.name + ": " + fmtNum(m.target, "", "recurring") + " " + (m.unit || "times") + " in total";
     return m.name + (m.start === "" ? " up to " : " from ") + (m.start === "" ? "" : fmtNum(m.start, m.kind === "number" ? "" : m.unit, m.kind) + " to ") + fmtNum(m.target, m.unit, m.kind);
   }
@@ -223,7 +228,7 @@
     if (f.specific.what) out.push("I will " + lowerFirst(noDot(f.specific.what), true) + ".");
     if (f.specific.success) out.push("Success means " + lowerFirst(noDot(f.specific.success), true) + ".");
     if (f.specific.outcomes.length) out.push("The main outcomes are: " + f.specific.outcomes.map(function (x) { return lowerFirst(noDot(x)); }).join("; ") + ".");
-    const mp = f.measurable.metrics.filter(function (m) { return m.name && m.target !== ""; }).map(metricPhrase);
+    const mp = f.measurable.metrics.filter(function (m) { return m.name && (m.target !== "" || m.source); }).map(metricPhrase);
     if (mp.length || f.measurable.how) out.push("I will measure it by " + (mp.length ? mp.join("; ") : "") + (mp.length && f.measurable.how ? " (" + lowerFirst(noDot(f.measurable.how), true) + ")" : !mp.length ? lowerFirst(noDot(f.measurable.how), true) : "") + ".");
     const start = f.measurable.startingPoint || b.situation;
     if (start) out.push("I am starting from: " + lowerFirst(noDot(start), true) + ".");
@@ -309,7 +314,7 @@
   /* ---------------- saving ---------------- */
 
   function legacySmart(f, existing) {
-    const mp = f.measurable.metrics.filter(function (m) { return m.name && m.target !== ""; }).map(metricPhrase);
+    const mp = f.measurable.metrics.filter(function (m) { return m.name && (m.target !== "" || m.source); }).map(metricPhrase);
     const sm = { specific: [f.specific.what, f.specific.success].filter(Boolean).join(" ").slice(0, 300), measurable: (mp.join("; ") || f.measurable.how).slice(0, 300), achievable: (f.achievable.realistic || joinList(f.achievable.resources)).slice(0, 300),
       relevant: f.relevant.why.slice(0, 300), timeBound: f.basics.targetDate, startingPoint: (f.measurable.startingPoint || f.basics.situation).slice(0, 300), obstacles: f.achievable.obstacles.slice(0, 6), resources: f.achievable.resources.slice(0, 8) };
     if (existing && existing.needsStart === true && f.measurable.metrics.some(function (m) { return m.kind !== "recurring" && m.kind !== "percent" && m.start === ""; })) sm.needsStart = true;

@@ -1,6 +1,6 @@
 # Strategic Planning Center
 
-> **Update:** there is no Strategy tab any more. Its page is now **Goals** (Vision Board, 1–5 Year SMART Goals, Quarterly, Monthly, Weekly), and its daily and weekly reviews are in **Planning** (Daily and Weekly tabs). The old Overview, Goals, Yearly, Quarterly, Monthly and Weekly sub-pages were folded into it. The records below are unchanged. See [planner-and-strategy.md](planner-and-strategy.md).
+> **Update:** there is no Strategy tab any more. Its page is now **Goals** (Vision Board, Ultimate Goals (1–5 Years), Quarterly, Monthly, Weekly), and its daily and weekly reviews are in **Planning** (Daily and Weekly tabs). The old Overview, Goals, Yearly, Quarterly, Monthly and Weekly sub-pages were folded into it. The records below are unchanged. See [planner-and-strategy.md](planner-and-strategy.md).
 
 The **Strategy** tab joins your goals, your tasks and your calendar into one chain:
 
