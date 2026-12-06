@@ -375,6 +375,8 @@
   window.JarvisVision = {
     init: init, open: openBoard, view: function () { const p = V.primary(board, images); openViewer(p ? p.id : ""); },
     // The pictures on the board, for goals to pick from: [{ id, label, src }] (src is the small copy; empty while a picture is still syncing to this device).
+    // The picture the board puts first (the one Home previews): { id, label, src } or null.
+    primary: function () { const p = V.primary(board, images); return p ? { id: p.id, label: label(p), src: srcOf(p, true) } : null; },
     pictures: function () { return list().map(function (r) { return { id: r.id, label: label(r), src: srcOf(r, true) }; }); },
     summary: function () { return { statement: board.statement, targetDate: board.targetDate, pictures: list().length }; },
     refresh: function () { load(); render(); renderHome(); }

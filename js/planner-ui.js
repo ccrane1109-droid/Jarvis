@@ -277,7 +277,7 @@
   function itemsOfRange(a, b) { const calx = cal(); return calx ? calx.planItems(a, b) : []; }
   function reviewCard(g) {
     const P = cp();
-    return card("review", "Daily review", '<p class="ov-meta">Saved as you type.</p>' + P.reviewPanelHtml(g.date) + pastReviewsHtml("daily", g.date), { cls: "pl-review" });
+    return card("review", "Daily review", '<p class="ov-meta">Saved as you type.</p>' + P.reviewPanelHtml(g.date) + (window.JarvisGoalDashboard ? window.JarvisGoalDashboard.dayHtml(g.date) : "") + pastReviewsHtml("daily", g.date), { cls: "pl-review" });
   }
 
   tabViews.daily = {

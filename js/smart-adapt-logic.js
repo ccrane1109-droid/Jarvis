@@ -21,6 +21,8 @@
                                                                               are respected through the free minutes of each day, when they are given)
      sync      a task no longer matches its checkpoint's date              -> the task follows the checkpoint
      review    a review said something needs adjusting                     -> you pick the checkpoint and the date
+     repace    a number is behind, and at its pace so far it would arrive    -> a new target date at that estimate (flagged as a guess)
+               after the target date
      pace      well behind where the time says it should be, nothing       -> no automatic change: open the SMART steps to review dates and targets
                overdue
 
@@ -117,6 +119,33 @@
     return out;
   }
 
+  function fmtMetric(m, v) {
+    const n = Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+    return m.kind === "money" ? (m.unit || "$") + n : m.kind === "percent" ? n + "%" : n + (m.unit && m.kind !== "recurring" ? " " + m.unit : "");
+  }
+  // The number furthest behind where the time says it should be, with the pace it has had and the day it would arrive at that pace.
+  // -> { m, days, perWeek, needWeek, projected } | null. Needs a known start, two weeks of time, and some movement toward the target.
+  function laggingMetric(g, p, tl, today) {
+    const start = GL.startOf(g);
+    if (!start || tl.share === null || !isDate(g.targetDate) || tl.days <= 0) return null;
+    const days = diff(start, today);
+    if (days < 14) return null;
+    let best = null;
+    GL.metrics(g).forEach(function (m) {
+      if (!m.startKnown || m.waiting || m.target === m.start) return;
+      const pm = (p.metrics || []).filter(function (x) { return x.id === m.id; })[0];
+      if (!pm || pm.pct === null) return;
+      const gap = pm.pct - Math.round(100 * tl.share);
+      if (gap > -10 || (best && gap >= best.gap)) return;
+      const moved = m.current - m.start, span = m.target - m.start;
+      const perDay = moved * span > 0 ? moved / days : 0, remaining = m.target - m.current;
+      let projected = "";
+      if (perDay !== 0 && remaining * perDay > 0) { const need = Math.ceil(remaining / perDay); if (need > 0 && need <= 1826) projected = GL.addDays(today, need); }
+      best = { gap: gap, m: m, days: days, perWeek: Math.abs(perDay) * 7, needWeek: Math.abs(remaining) / (tl.days / 7), projected: projected };
+    });
+    return best;
+  }
+
   // The suggestions for a goal now, most pressing first. o: { free: { date: minutes }, days: [weekday numbers], all: true (include dismissed ones) }.
   // -> [ { id, kind, tone, title, why, assumed, effects: [text], fields: [{ name, label, type, value, options, required, hint }], applyLabel, open } ]
   function suggest(g, state, today, o) {
@@ -203,8 +232,20 @@
         applyLabel: open.length ? "Move it" : "Open the SMART steps", open: open.length ? "" : "timebound" });
     }
 
+    // a number is behind where the time says it should be: what pace it needs, what pace it has had, and when it would arrive at that pace (an estimate)
+    const lag = laggingMetric(g, p, tl, today);
+    if (lag && stat.state === "behind" && !cps.overdue.length && isDate(g.targetDate) && !tl.over && !out.some(function (s) { return s.kind === "overdue" || s.kind === "target"; })) {
+      const m = lag.m, when = lag.projected, fmt = function (v) { return fmtMetric(m, v); };
+      if (when && when > g.targetDate) {
+        add({ id: "repace:" + today.slice(0, 7) + ":" + m.id, kind: "repace", tone: "warn", title: "“" + m.name + "” is behind the pace",
+          why: "You moved it from " + fmt(m.start) + " to " + fmt(m.current) + " in " + plural(lag.days, "day", "days") + " (about " + fmt(Math.round(lag.perWeek * 10) / 10) + " a week). To reach " + fmt(m.target) + " by " + longDate(g.targetDate) + " it needs about " + fmt(Math.round(lag.needWeek * 10) / 10) + " a week from now. At your pace so far it would arrive around " + longDate(when) + ".",
+          assumed: "The date filled in is that estimate. It assumes your pace stays the same, so it is a guess to change, not a promise. You can also keep the date and put in more effort: open the steps to change the target or the dates.",
+          effects: ["The target date moves to the day you choose. Nothing else changes: checkpoints, the plan and the numbers stay as they are."],
+          fields: [{ name: "targetDate", label: "New target date", type: "date", value: when, required: true, hint: "Today or later." }], applyLabel: "Move the target date" });
+      }
+    }
     // well behind, nothing overdue: the rules can't say what to change
-    if (stat.state === "behind" && !cps.overdue.length && !out.some(function (s) { return s.kind === "overdue" || s.kind === "target"; })) {
+    if (stat.state === "behind" && !cps.overdue.length && !out.some(function (s) { return s.kind === "overdue" || s.kind === "target" || s.kind === "repace"; })) {
       add({ id: "pace:" + today.slice(0, 7), kind: "pace", tone: "warn", title: "Behind the pace", why: stat.reasons.join(" ") + " There is no automatic fix: the right change depends on whether the target, the date or the effort should move.",
         effects: ["Nothing changes until you edit the goal."], applyLabel: "Review dates and targets", open: "timebound" });
     }
@@ -275,7 +316,7 @@
       r.moves = moves; return r;
     }
 
-    if (sug.kind === "target") {
+    if (sug.kind === "target" || sug.kind === "repace") {
       const d = dateOf("targetDate", GL.startOf(g) && GL.startOf(g) > today ? GL.startOf(g) : today); if (d.error) return fail(d.error);
       if (d.date === g.targetDate) return fail("That is already the target date.");
       return done(Object.assign({}, g, { targetDate: d.date }), "Target date changed from " + longDate(g.targetDate) + " to " + longDate(d.date) + " (you approved it)", null, "Target date is now " + longDate(d.date) + ".");

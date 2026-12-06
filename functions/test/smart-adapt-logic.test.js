@@ -215,3 +215,23 @@ test("every suggestion explains itself and approving changes nothing silently", 
   A.apply([g], "g", one(all, "overdue").id, { due: "2026-12-20" }, st, TODAY, ctx);
   assert.equal(JSON.stringify([g, st]), before, "apply returns new lists; the inputs are never changed in place");
 });
+
+test("repace: a number that is behind gets the pace it needs, the pace it has had and an estimated new date (a guess to change); an absurd estimate is not offered", () => {
+  const g = goal({ trackMode: "metrics", milestones: [], startDate: "2026-09-01", targetDate: "2027-03-01", metrics: [{ id: "m1", name: "Pushups", kind: "number", unit: "reps", start: 0, current: 400, target: 1000 }] });
+  const s = one(A.suggest(g, empty, TODAY), "repace");
+  assert.ok(s, "offered: " + ids(A.suggest(g, empty, TODAY)).join(","));
+  assert.match(s.title, /“Pushups” is behind the pace/);
+  assert.match(s.why, /400 reps in 95 days/);
+  assert.match(s.why, /it needs about 48\.8 reps a week from now/);
+  assert.equal(s.fields[0].value, "2027-04-27", "600 left at 4.2 a day is 143 days from today");
+  assert.match(s.assumed, /assumes your pace stays the same/);
+  const r = A.apply([g], "g", s.id, { targetDate: "2027-05-15" }, empty, TODAY, ctx);
+  assert.equal(r.goal.targetDate, "2027-05-15");
+  assert.deepEqual(r.goal.metrics, g.metrics, "only the date moved");
+  assert.equal(A.apply([g], "g", s.id, { targetDate: "2026-12-01" }, empty, TODAY, ctx).ok, false);
+  const flat = goal({ trackMode: "metrics", milestones: [], startDate: "2026-09-01", targetDate: "2027-03-01", metrics: [{ id: "m1", name: "Pushups", kind: "number", start: 0, current: 0, target: 1000 }] });
+  assert.equal(one(A.suggest(flat, empty, TODAY), "repace"), undefined, "no movement: no projection");
+  assert.ok(one(A.suggest(flat, empty, TODAY), "pace"), "it falls back to pointing at the steps");
+  const ok = goal({ trackMode: "metrics", milestones: [], startDate: "2026-09-01", targetDate: "2027-03-01", metrics: [{ id: "m1", name: "Pushups", kind: "number", start: 0, current: 800, target: 1000 }] });
+  assert.equal(one(A.suggest(ok, empty, TODAY), "repace"), undefined, "ahead of the pace: nothing to move");
+});

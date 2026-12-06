@@ -263,11 +263,14 @@
     });
   }
   // After a SMART goal is approved: prepare its roadmap (when that is switched on).
-  function planGoal(g) {
-    if (!R.enabled(AI().settings(), "breakdown")) { toast("Planning a goal is turned off in Automation Settings. You can add quarterly, monthly and weekly goals yourself."); return; }
+  // onFail: what to do instead when the AI can't plan it (the planner that follows your own checkpoints, for a goal made in the steps).
+  function planGoal(g, onFail) {
+    if (!R.enabled(AI().settings(), "breakdown")) { toast("Planning a goal is turned off in Automation Settings. You can add quarterly, monthly and weekly goals yourself."); if (onFail) onFail(); return; }
     toast("JARVIS is planning “" + g.name + "”…");
-    AI().request("breakdown", { goalId: g.id }, {}).then(function (r) { if (!r.ok) { toast(r.error.message); return; } review().open(r.run); });
+    AI().request("breakdown", { goalId: g.id }, {}).then(function (r) { if (!r.ok) { toast(r.error.message + (onFail ? " Planning it with your own checkpoints instead." : "")); if (onFail) onFail(); return; } review().open(r.run); });
   }
+  // Is JARVIS AI on, signed in, and allowed to plan goals? (A new goal is then planned by it automatically, for your approval.)
+  function canPlan() { try { return available() && R.enabled(AI().settings(), "breakdown"); } catch (e) { return false; } }
 
   /* ---------------- the assistant ---------------- */
 
@@ -401,5 +404,5 @@
   }
   document.addEventListener("jarvis-ready-to-start", init, { once: true });
 
-  window.JarvisAIUI = { buttonHtml: buttonHtml, openMenu: openMenu, available: available, dayStripHtml: dayStripHtml, dayShown: noteDayShown, paceMap: paceMap, assistant: assistant, goalSheet: goalSheet, draftGoal: function (t) { goalSheet(t, undefined, true); }, planGoal: planGoal, settings: settingsSheet, refresh: refresh };
+  window.JarvisAIUI = { buttonHtml: buttonHtml, openMenu: openMenu, available: available, dayStripHtml: dayStripHtml, dayShown: noteDayShown, paceMap: paceMap, assistant: assistant, goalSheet: goalSheet, draftGoal: function (t) { goalSheet(t, undefined, true); }, planGoal: planGoal, canPlan: canPlan, settings: settingsSheet, refresh: refresh };
 })();

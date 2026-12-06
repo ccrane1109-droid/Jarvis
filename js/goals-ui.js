@@ -82,8 +82,15 @@
     if (h && h.getHabits) { const x = GL.syncFromHabits(goals(), h.getHabits(), today(), ctx(), tasks()); if (x.changed) h.commitGoals(x.goals); }
     // numbers that come from other sections: the tasks assigned to a goal (points), your workout records, the page you are on in a book
     const GS = window.JarvisGoalSources;
-    if (h && GS) { const y = GS.sync(goals(), sourceData(), today(), ctx()); if (y.changed) h.commitGoals(y.goals); }
+    if (h && GS) {
+      const y = GS.sync(goals(), sourceData(), today(), ctx());
+      if (y.changed) h.commitGoals(y.goals);
+      // a number that moved because of your workouts or your reading is said once (not on the first read after the app opens, and not for task points: you just ticked those)
+      if (sourcesRead) y.changes.filter(function (x) { return !/ tasks?$/.test(x.label); }).slice(0, 2).forEach(function (x) { window.JarvisCore.showToast("Goal “" + x.goalName + "”: " + x.name + " is now " + x.to + (x.unit && x.unit !== "$" ? " " + x.unit : "") + "."); });
+      sourcesRead = true;
+    }
   }
+  let sourcesRead = false;
   // What the sourced numbers are read from. Nothing is copied: these are the records of the other sections.
   function sourceData() {
     let workouts = [], books = [];
@@ -587,7 +594,7 @@
       const S = window.JarvisPlanStore, nodes = S && S.all ? S.all("nodes").filter(function (n) { return n && !n.deletedAt && n.status !== "dropped" && n.smartGoalId === id; }).length : 0;
       const weeks = S && S.all ? S.all("weeks").reduce(function (n, w) { return n + (w && !w.deletedAt && Array.isArray(w.goals) ? w.goals.filter(function (x) { return x && x.goalId === id; }).length : 0); }, 0) : 0;
       const open = tasks().filter(function (t) { return t.goalId === id && !t.completed; }).length;
-      text = "“" + g.name + "”, its checkpoints, numbers, notes and review history will be removed." + (nodes + weeks + open ? " Its " + [nodes && nodes + (nodes === 1 ? " yearly, quarterly or monthly goal" : " yearly, quarterly or monthly goals"), weeks && weeks + (weeks === 1 ? " weekly goal" : " weekly goals"), open && open + (open === 1 ? " open task" : " open tasks")].filter(Boolean).join(", ") + " stay as independent goals and tasks: nothing planned under it is deleted." : "") + " You can undo this.";
+      text = "“" + g.name + "”, its checkpoints, numbers, notes and review history will be removed." + (nodes + weeks + open ? " Its " + [nodes && nodes + (nodes === 1 ? " yearly, quarterly or monthly goal" : " yearly, quarterly or monthly goals"), weeks && weeks + (weeks === 1 ? " weekly goal" : " weekly goals"), open && open + (open === 1 ? " open task" : " open tasks")].filter(Boolean).join(", ") + " stay as individual goals and tasks: nothing planned under it is deleted." : "") + " You can undo this.";
     }
     if (a && a.confirmSheet) a.confirmSheet({ title: "Delete this goal?", text: text, yes: "Delete", onYes: go });
     else go();
