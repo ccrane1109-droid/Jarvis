@@ -6936,3 +6936,6 @@ textarea.ai-input { resize: vertical; line-height: 1.4; }
 .ci-hist-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 180px; }
 .ci-hist-b { display: flex; gap: 8px; }
 @media (prefers-reduced-motion: reduce) { .ci-bar > span { transition: none; } }
+/* touch targets: buttons in the check-in are at least 44px tall */
+#hmCheckinBtn, .ci-strip .btn, .ci .btn { min-height: 44px; }
+.ci-link { display: inline-block; min-height: 32px; padding: 6px 2px; }
