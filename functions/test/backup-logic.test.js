@@ -22,6 +22,7 @@ const DEVICE_ONLY = ["jarvisNutritionMigrated", "jarvisCalReminderLog", "jarvisP
   "jarvisPlanSnapshot",    // one copy of the tasks and habits as they were before the first task and habit were linked: a safety net kept on this phone
   "jarvisFoodDrafts", // what you were typing in Add Food (Create form, a pasted recipe, a scanned label), kept on this phone until it is saved: unfinished work, not data to sync
   "jarvisVisionUi",   // whether the Vision Board is folded on this phone: a screen preference
+  "jarvisCheckinDraft", // an unfinished after-school check-in, kept for this browser session only (sessionStorage): unfinished typing, not data to sync
   "jarvisAiChat",     // the JARVIS assistant conversation: this phone only
   "jarvisAiState",    // what this phone last learned about the AI server (set up or not, when it was last checked): a cache, not data
   "jarvisPlanUi", // which Strategy sections are open or closed on this phone; a screen preference, not plan data
@@ -323,7 +324,7 @@ test("learning hub: books, research, notes, actions and reviews are backed up an
 
 
 test("strategic planning: nodes, money, links, ingredients, blocks and weeks merge by record; the settings by newest", () => {
-  const keys = ["jarvisPlanNodes", "jarvisPlanPeriods", "jarvisPlanLinks", "jarvisPlanIngredients", "jarvisPlanBlocks", "jarvisPlanWeeks", "jarvisPlanTemplates", "jarvisPlanReviews", "jarvisPlanIntentions", "jarvisPlanDays"];
+  const keys = ["jarvisPlanNodes", "jarvisPlanPeriods", "jarvisPlanLinks", "jarvisPlanIngredients", "jarvisPlanBlocks", "jarvisPlanWeeks", "jarvisPlanTemplates", "jarvisPlanReviews", "jarvisPlanIntentions", "jarvisPlanDays", "jarvisPlanCheckins"];
   ["jarvisPlanSettings"].concat(keys).forEach((k) => assert.ok(B.BACKUP_KEYS.includes(k), k + " is in the backup list"));
   const rec = (o) => Object.assign({ id: "r1", title: "Launch", createdAt: 100, updatedAt: 100 }, o);
   keys.forEach((k) => {

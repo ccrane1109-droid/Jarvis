@@ -291,7 +291,7 @@
       const g = { c: c, date: st.date, items: items };
       const ai = aiui();
       if (ai && ai.dayShown) ai.dayShown();
-      return (ai && ai.dayStripHtml ? ai.dayStripHtml(st.date) : "") + headsCard(g) + topCard(g) + scheduleCard(g) + tasksCard(g) + habitsCard(g) + reviewCard(g);
+      return (ai && ai.dayStripHtml ? ai.dayStripHtml(st.date) : "") + (window.JarvisCheckin ? window.JarvisCheckin.stripHtml(st.date) : "") + headsCard(g) + topCard(g) + scheduleCard(g) + tasksCard(g) + habitsCard(g) + reviewCard(g);
     },
     after: function () {}
   };
@@ -361,6 +361,7 @@
   function openMore(opener) {
     const n = earlierCount();
     const rows = [{ key: "search", label: "Search", sub: "Find a task, event or goal" }];
+    if (window.JarvisCheckin) rows.push({ key: "checkin", label: "After-school check-in", sub: "Five minutes, seven questions, then a simple plan for the afternoon" });
     if (n) rows.push({ key: "earlier", label: "Earlier tasks (" + n + ")", sub: "Open tasks from days that have passed: move, finish or put away" });
     rows.push({ key: "routines", label: "Routines", sub: "Put a routine on your days" });
     rows.push({ key: "hours", label: "Planner hours", sub: "The hours your day is planned inside, and the break left around things" });
@@ -371,6 +372,7 @@
       onPick: function (key) {
         const Q = window.JarvisPlanQuick, P = cp();
         if (key === "search") { if (Q) Q.openSearch({ opener: opener }); }
+        else if (key === "checkin") { if (window.JarvisCheckin) window.JarvisCheckin.open({ opener: opener }); }
         else if (key === "earlier") openEarlier();
         else if (key === "routines") { if (window.JarvisPlanRoutines) window.JarvisPlanRoutines.openList(opener); }
         else if (key === "hours") { if (P) P.openHours(); }

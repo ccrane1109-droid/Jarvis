@@ -53,7 +53,7 @@
     "jarvisLearnBookNotes",
     // The Strategic Planning Center: yearly objectives / quarterly priorities / monthly milestones, money by month, task links,
     // the plan's settings, and the weekly planner's ingredients, time blocks and weekly records.
-    "jarvisFocusLog", "jarvisPlanOverview", "jarvisPlanRoutines", "jarvisPlanNodes", "jarvisPlanPeriods", "jarvisPlanLinks", "jarvisPlanSettings", "jarvisPlanIngredients", "jarvisPlanBlocks", "jarvisPlanWeeks", "jarvisPlanTemplates", "jarvisPlanReviews", "jarvisPlanIntentions", "jarvisPlanDays",
+    "jarvisFocusLog", "jarvisPlanOverview", "jarvisPlanRoutines", "jarvisPlanNodes", "jarvisPlanPeriods", "jarvisPlanLinks", "jarvisPlanSettings", "jarvisPlanIngredients", "jarvisPlanBlocks", "jarvisPlanWeeks", "jarvisPlanTemplates", "jarvisPlanReviews", "jarvisPlanIntentions", "jarvisPlanDays", "jarvisPlanCheckins",
     // The Vision Board (statement, target date, pictures and their data) and the AI planning settings and run history. The pictures'
     // data is a separate key from the list, so a caption change never uploads the pictures again.
     "jarvisVisionBoard", "jarvisVisionImages", "jarvisVisionImageData", "jarvisAiSettings", "jarvisAiRuns",
@@ -326,7 +326,7 @@
     jarvisLearnCards: mergeById, jarvisLearnGoals: mergeById, jarvisLearnSessions: mergeById, jarvisLearnCollections: mergeById,
     jarvisLearnBookNotes: mergeById,
     // plan records carry updatedAt (the newer wins) and deletedAt tombstones for 30 days; the settings are one record
-    jarvisPlanNodes: mergeById, jarvisPlanPeriods: mergeById, jarvisPlanLinks: mergeById, jarvisPlanIngredients: mergeById, jarvisPlanBlocks: mergeById, jarvisPlanWeeks: mergeById, jarvisPlanTemplates: mergeById, jarvisPlanReviews: mergeById, jarvisPlanIntentions: mergeById, jarvisPlanDays: mergeById,
+    jarvisPlanNodes: mergeById, jarvisPlanPeriods: mergeById, jarvisPlanLinks: mergeById, jarvisPlanIngredients: mergeById, jarvisPlanBlocks: mergeById, jarvisPlanWeeks: mergeById, jarvisPlanTemplates: mergeById, jarvisPlanReviews: mergeById, jarvisPlanIntentions: mergeById, jarvisPlanDays: mergeById, jarvisPlanCheckins: mergeById,
     jarvisPlanSettings: mergeNewest,
     // focus sessions and routine templates are lists of records with ids (the newer edit wins, deletions kept as tombstones); the Overview layout is one record
     jarvisFocusLog: mergeById, jarvisPlanRoutines: mergeById, jarvisPlanOverview: mergeNewest,
