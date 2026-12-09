@@ -269,7 +269,7 @@
       if (node.status !== "dropped" && same.length >= MAX_PER_SLOT) {
         errors.title = type === "objective"
           ? "A year holds " + MAX_PER_SLOT + " objectives. Drop or delete one first, or put this in another year."
-          : "A quarter holds " + MAX_PER_SLOT + " " + (linked ? "SMART-linked" : "independent") + " goals. Drop or delete one first, or put this in another quarter.";
+          : "A quarter holds " + MAX_PER_SLOT + " " + (linked ? "SMART-linked" : "individual") + " goals. Drop or delete one first, or put this in another quarter.";
       }
     }
     return { ok: Object.keys(errors).length === 0, errors: errors, node: node };

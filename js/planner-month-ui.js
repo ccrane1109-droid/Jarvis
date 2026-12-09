@@ -42,9 +42,9 @@
     return '<div class="sp-cats"><section class="sp-cat"><h3 class="sp-h4 sp-cat-h">SMART-linked <span class="sp-dim">(' + s.linked.length + ')</span></h3>' +
       (s.linked.length ? '<ul class="pl-mglist">' + s.linked.map(function (x) { return goalRow(m, x.item, name(x.smartId)); }).join("") + '</ul>' : '<p class="sp-dim">' + (c.canLink ? "Nothing here is linked to a SMART goal yet." : "You have no goals yet. Add one in Goals.") + '</p>') +
       (c.canLink && addAct ? '<button type="button" class="btn btn-secondary sp-cat-add" data-act="' + addAct + '" data-linked="1">+ Add SMART-linked ' + word + '</button>' : "") + '</section>' +
-      '<section class="sp-cat"><h3 class="sp-h4 sp-cat-h">Independent <span class="sp-dim">(' + s.independent.length + ')</span></h3>' +
-      (s.independent.length ? '<ul class="pl-mglist">' + s.independent.map(function (n) { return goalRow(m, n, ""); }).join("") + '</ul>' : '<p class="sp-dim">No independent ' + word + 's yet.</p>') +
-      (addAct ? '<button type="button" class="btn btn-secondary sp-cat-add" data-act="' + addAct + '" data-linked="0">+ Add independent ' + word + '</button>' : "") + '</section></div>';
+      '<section class="sp-cat"><h3 class="sp-h4 sp-cat-h">Individual <span class="sp-dim">(' + s.independent.length + ')</span></h3>' +
+      (s.independent.length ? '<ul class="pl-mglist">' + s.independent.map(function (n) { return goalRow(m, n, ""); }).join("") + '</ul>' : '<p class="sp-dim">No individual ' + word + 's yet.</p>') +
+      (addAct ? '<button type="button" class="btn btn-secondary sp-cat-add" data-act="' + addAct + '" data-linked="0">+ Add individual ' + word + '</button>' : "") + '</section></div>';
   }
 
   /* ---------------- the weeks and the days ---------------- */

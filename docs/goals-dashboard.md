@@ -1,6 +1,6 @@
 # Goals dashboard
 
-> **Update:** this dashboard is now the **1–5 Year SMART Goals** section of **Planning → Goals** (it is no longer in Habits). Each card also shows the plan under it (quarterly, monthly, weekly goals and tasks), **Plan it for me** and **Adjust plan**; see [planner-and-strategy.md](planner-and-strategy.md).
+> **Update:** this dashboard is now the **Ultimate Goals (1–5 Years)** section of **Planning → Goals** (it is no longer in Habits). Each card also shows the plan under it (quarterly, monthly, weekly goals and tasks), **Plan it for me** and **Adjust plan**; see [planner-and-strategy.md](planner-and-strategy.md).
 
 Planning → Progress → Goals answers three questions at a glance:
 

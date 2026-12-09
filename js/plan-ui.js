@@ -424,9 +424,9 @@
     return ys.sort().map(function (y) { return [String(y), String(y)]; });
   }
 
-  // The SMART goals a quarterly or monthly goal can be linked to: [["", "Not linked (independent)"], [id, name]...]. A finished goal is offered only while it is the current link.
+  // The SMART goals a quarterly or monthly goal can be linked to: [["", "Not linked (individual)"], [id, name]...]. A finished goal is offered only while it is the current link.
   A.smartChoices = function (currentId) {
-    const PX = window.JarvisPlannerLogic, out = [["", "Not linked (independent)"]];
+    const PX = window.JarvisPlannerLogic, out = [["", "Not linked (individual)"]];
     A.goals().filter(function (g) { return PX && PX.isSmartGoal(g) && (!g.completed || g.id === currentId); }).forEach(function (g) { out.push([g.id, g.name]); });
     return out;
   };

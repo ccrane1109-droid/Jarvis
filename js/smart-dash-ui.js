@@ -55,20 +55,41 @@
       '<div class="sd-big"><div class="sd-pct" aria-label="' + p.pct + ' percent done">' + p.pct + '<small>%</small></div><div class="sd-left"><strong>' + esc(tl.text) + '</strong><span>' + (GL.isDate(g.targetDate) ? "Target " + esc(fd(g.targetDate)) : "No target date") + '</span>' +
       (st.expected !== null && st.expected !== undefined ? '<span>' + st.expected + '% expected by now</span>' : "") + '</div></div>' + bar(p.pct, g.name + " progress");
   }
+  // The tasks assigned to a goal, as the "tasks" metric counts them: a short list and a way to assign one more without leaving the dashboard.
+  // The plan the goal's number is read from: what sits under its quarterly, monthly and weekly goals counts too.
+  function planCtx() { const S = store(); return S ? { nodes: S.all("nodes"), links: S.all("links"), weeks: S.all("weeks") } : {}; }
+  function assignHtml(g) {
+    const GS = window.JarvisGoalSources; if (!GS) return "";
+    const ctx = planCtx(), t = GS.tracked(g, tasks(), ctx), pts = GS.points(g, tasks(), ctx);
+    const open = t.tasks.filter(function (x) { return !x.completed; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+    const wgs = t.weekGoals.filter(function (x) { return !x.done; });
+    const items = open.map(function (x) { return { text: x.text, meta: fs(x.date) + " · " + GS.taskPoints(x) + (GS.taskPoints(x) === 1 ? " point" : " points") }; })
+      .concat(wgs.map(function (x) { return { text: x.title, meta: "Weekly goal · " + GS.taskPoints(x) + (GS.taskPoints(x) === 1 ? " point" : " points") }; }));
+    const plural = function (n, one, many) { return n + " " + (n === 1 ? one : many); };
+    return '<div class="sd-assign"><p class="sd-dim">' + plural(pts.count, "piece of work", "pieces of work") + " · " + pts.earned + " of " + pts.total + " points done." + "</p>" +
+      '<p class="sd-dim">Counted: the tasks you assign here, and the work under this goal\u2019s quarterly, monthly and weekly goals (a weekly goal with no tasks counts as one piece).</p>' +
+      (items.length ? '<ul class="sd-assigned">' + items.slice(0, 6).map(function (x) { return '<li><span class="sd-tt">' + esc(x.text) + '</span><span class="sd-m">' + esc(x.meta) + '</span></li>'; }).join("") + (items.length > 6 ? '<li class="sd-dim">and ' + (items.length - 6) + ' more</li>' : "") + '</ul>' : "") +
+      '<div class="sd-add sd-add-task"><label class="visually-hidden" for="sdTaskText">A task that counts toward this goal</label><input id="sdTaskText" type="text" maxlength="140" placeholder="A task that counts toward this goal" data-sd-in="assign" autocomplete="off">' +
+      '<label class="visually-hidden" for="sdTaskPts">How much it counts</label><select id="sdTaskPts" aria-label="How much it counts">' + GS.POINT_CHOICES.map(function (c) { return '<option value="' + c[0] + '"' + (c[0] === 2 ? " selected" : "") + '>' + esc(c[1]) + '</option>'; }).join("") + '</select>' +
+      '<label class="visually-hidden" for="sdTaskDate">Day</label><input id="sdTaskDate" type="date" value="' + esc(today()) + '"><button type="button" class="btn btn-secondary" data-sd="task-assign">Assign</button></div></div>';
+  }
   function numbersCard(g, p) {
-    const ms = p.metrics || [], cps = p.total;
+    const ms = p.metrics || [], cps = p.total, GS = window.JarvisGoalSources;
     let h = "";
     if (ms.length) h += '<ul class="sd-metrics">' + ms.map(function (m) {
-      const full = GL.metrics(g).filter(function (x) { return x.id === m.id; })[0] || m, hist = (full.history || []).slice(-3).map(function (x) { return fs(x.date) + ": " + nf(x.value); }).join(" · ");
-      return '<li class="sd-metric"><div class="sd-mtop"><strong>' + esc(m.name) + '</strong><span>' + (m.needsStart ? "No starting number yet" : m.pct + "%") + '</span></div>' +
-        (m.needsStart ? "" : bar(m.pct, m.name + " progress")) +
-        '<div class="sd-mnums">' + (m.needsStart ? "Target " + esc(tgt(m)) : "Now " + esc(val(m)) + " · target " + esc(tgt(m))) + (full.habitId ? " · counts a habit" : "") + '</div>' +
+      const full = GL.metrics(g).filter(function (x) { return x.id === m.id; })[0] || m, hist = (full.history || []).slice(-3).map(function (x) { return fs(x.date) + ": " + nf(x.value); }).join(" · "), note = GS ? GS.describe(full) : "";
+      const tasksSrc = m.source && m.source.type === "tasks";
+      return '<li class="sd-metric"><div class="sd-mtop"><strong>' + esc(m.name) + '</strong><span>' + (m.waiting ? "Waiting" : m.needsStart ? "No starting number yet" : m.pct + "%") + '</span></div>' +
+        (m.needsStart || m.waiting ? "" : bar(m.pct, m.name + " progress")) +
+        '<div class="sd-mnums">' + (m.waiting ? (tasksSrc ? "Assign a task below to start" : "Waiting for the book's total pages, or give a target") : m.needsStart ? "Target " + esc(tgt(m)) : "Now " + esc(val(m)) + " · target " + esc(tgt(m))) + (full.habitId ? " · counts a habit" : "") + '</div>' +
+        (note ? '<div class="sd-mnote">' + esc(note) + '</div>' : "") +
         (hist ? '<div class="sd-mhist">' + esc(hist) + '</div>' : "") +
-        '<div class="sd-mset"><label class="visually-hidden" for="sdm_' + esc(m.id) + '">' + esc(m.needsStart ? "Where you are now on " + m.name : "New number for " + m.name) + '</label><input id="sdm_' + esc(m.id) + '" type="text" inputmode="decimal" data-sd-metric="' + esc(m.id) + '" placeholder="' + (m.needsStart ? "Where I am now" : "New number") + '" autocomplete="off">' +
-        '<button type="button" class="btn btn-secondary" data-sd="' + (m.needsStart ? "metric-start" : "metric-save") + '" data-id="' + esc(m.id) + '">' + (m.needsStart ? "Set start" : "Update") + '</button></div></li>';
+        (tasksSrc ? assignHtml(g) : "") +
+        (m.source && !m.needsStart ? "" : '<div class="sd-mset"><label class="visually-hidden" for="sdm_' + esc(m.id) + '">' + esc(m.needsStart ? "Where you are now on " + m.name : "New number for " + m.name) + '</label><input id="sdm_' + esc(m.id) + '" type="text" inputmode="decimal" data-sd-metric="' + esc(m.id) + '" placeholder="' + (m.needsStart ? "Where I am now" : "New number") + '" autocomplete="off">' +
+        '<button type="button" class="btn btn-secondary" data-sd="' + (m.needsStart ? "metric-start" : "metric-save") + '" data-id="' + esc(m.id) + '">' + (m.needsStart ? "Set start" : "Update") + '</button></div>') + '</li>';
     }).join("") + '</ul>';
     else h += '<p class="sd-dim">No numbers are tracked. Progress comes from the checkpoints.</p>';
-    h += '<p class="sd-dim">' + (cps ? p.done + " of " + cps + (cps === 1 ? " checkpoint" : " checkpoints") + " reached. " : "") + 'Progress counts these numbers and the checkpoints; finished tasks count only through the checkpoint they belong to.</p>' +
+    h += '<p class="sd-dim">' + (cps ? p.done + " of " + cps + (cps === 1 ? " checkpoint" : " checkpoints") + " reached. " : "") + 'Progress counts these numbers and the checkpoints; finished tasks count only through the checkpoint they belong to' + (ms.some(function (m) { return m.source && m.source.type === "tasks"; }) ? ", or as points where you chose to track by tasks" : "") + '.</p>' +
       '<button type="button" class="btn btn-secondary" data-sd="edit-step" data-step="measurable">Add or change metrics</button>';
     return h;
   }
@@ -179,6 +200,31 @@
     return h;
   }
 
+  /* ---------------- pictures from the Vision Board ---------------- */
+
+  function boardPictures() { const V = window.JarvisVision; try { return V && V.pictures ? V.pictures() : []; } catch (e) { return []; } }
+  function picsHtml(g) {
+    const have = (g.imageIds || []), pics = boardPictures(), mine = pics.filter(function (p) { return have.indexOf(p.id) !== -1 && p.src; });
+    return '<div class="sd-picrow">' + mine.map(function (p) { return '<img class="sd-pic" src="' + esc(p.src) + '" alt="' + esc(p.label) + '">'; }).join("") + (pics.length ? '<button type="button" class="gd-link" data-sd="pictures">' + (mine.length ? "Change pictures" : "Add Vision Board pictures") + '</button>' : "") + '</div>';
+  }
+  function choosePictures(g) {
+    const a = A(), pics = boardPictures(); if (!a || !pics.length) return;
+    a.openSheet({
+      title: "Pictures for this goal", submit: "Save", focus: 'input[name="img"]',
+      body: '<p class="field-hint">Pick up to four from your Vision Board. They show with the goal.</p><div class="wz-pic-grid">' + pics.map(function (p) {
+        return '<label class="wz-pic"><input type="checkbox" class="visually-hidden" name="img" value="' + esc(p.id) + '"' + ((g.imageIds || []).indexOf(p.id) !== -1 ? " checked" : "") + '><span class="wz-pic-img">' + (p.src ? '<img src="' + esc(p.src) + '" alt="' + esc(p.label) + '">' : '<span class="wz-pic-none">' + esc(p.label) + '</span>') + '</span></label>';
+      }).join("") + '</div>',
+      onSubmit: function (v, form) {
+        const ids = Array.prototype.map.call(form.querySelectorAll('input[name="img"]:checked'), function (e) { return e.value; });
+        if (ids.length > 4) return { ok: false, message: "Pick up to four pictures." };
+        const prev = goals(), r = GL.setImages(prev, g.id, ids, ctx());
+        if (!r.ok || !save(r.goals)) return { ok: false, message: "The browser would not save that." };
+        redraw(); say("Pictures saved.");
+        return { ok: true };
+      }
+    });
+  }
+
   /* ---------------- the page ---------------- */
 
   function suggestionsHtml(g, st) {
@@ -191,7 +237,7 @@
     const sug = suggestionsHtml(g, st);
     const cat = GL.categoryLabel(g.category);
     return '<div class="sd" data-sd-goal="' + esc(g.id) + '">' +
-      '<div class="sd-top"><button type="button" class="btn btn-secondary" data-sd="back">‹ All goals</button><div class="sd-title"><h2 class="sd-name" id="sdTitle" tabindex="-1">' + esc(g.name) + '</h2><div class="sd-chips">' + (cat ? chip(cat) : "") + chip(PRI[GL.priorityOf(g)]) + (g.completed ? chip("Completed", "is-ok") : "") + '</div></div></div>' +
+      '<div class="sd-top"><button type="button" class="btn btn-secondary" data-sd="back">‹ All goals</button><div class="sd-title"><h2 class="sd-name" id="sdTitle" tabindex="-1">' + esc(g.name) + '</h2><div class="sd-chips">' + (cat ? chip(cat) : "") + chip(PRI[GL.priorityOf(g)]) + (g.completed ? chip("Completed", "is-ok") : "") + '</div>' + picsHtml(g) + '</div></div>' +
       card("status", "How it is going", statusCard(g, tl, s, p), { meta: esc(s.label) + " · " + p.pct + "%" }) +
       card("numbers", "Numbers and progress", numbersCard(g, p), { meta: (p.metrics && p.metrics.length ? p.metrics.length + (p.metrics.length === 1 ? " metric" : " metrics") : "checkpoints") }) +
       card("next", "Next recommended actions", nextCard(g, tl, acts, offers), { meta: acts.length ? acts.length + "" : "" }) +
@@ -239,6 +285,7 @@
     const gid = box ? box.getAttribute("data-sd-goal") : "", g = gid ? goalById(gid) : null, id = el.getAttribute("data-id");
     if (act === "back") { const x = G(); if (x && x.setDash) x.setDash(""); return; }
     if (!g) return;
+    if (act === "pictures") { choosePictures(g); return; }
     if (act === "edit-step") { if (window.JarvisSmartWizard) window.JarvisSmartWizard.open({ goalId: g.id, step: el.getAttribute("data-step") }); return; }
     if (act === "plan") { const P = window.JarvisGoalPlan; if (P) P.plan(g.id, {}); return; }
     if (act === "plan-ai") { if (window.JarvisAIUI && window.JarvisAIUI.planGoal) window.JarvisAIUI.planGoal(g); return; }
@@ -252,6 +299,16 @@
       redraw(); say(act === "metric-start" ? "Starting number saved." : "Progress updated to " + GL.progress(r.goal, tasks()).pct + " percent.");
       notice(act === "metric-start" ? "Saved your starting number." : "Updated.", "Undo", function () { if (save(prev)) { redraw(); say("Undone."); } });
       const P = window.JarvisGoalPlan; if (P && P.afterProgress) P.afterProgress(g.id);
+      return;
+    }
+    if (act === "task-assign") {
+      const inp = root.querySelector('[data-sd-in="assign"]'), txt = inp ? inp.value.trim() : "", h = H();
+      if (!txt) { notice("Write the task first.", ""); if (inp) inp.focus(); return; }
+      const pts = root.querySelector("#sdTaskPts"), day = root.querySelector("#sdTaskDate"), prevTasks = tasks();
+      const made = h && h.addTask ? h.addTask({ text: txt, date: day && GL.isDate(day.value) ? day.value : today(), priority: "medium", goalId: g.id, points: pts ? Number(pts.value) : undefined, kind: "deadline" }) : null;
+      if (!made) { notice("That task couldn't be added.", ""); return; }
+      redraw(); say("Task assigned to this goal.");
+      notice("Assigned “" + txt + "” (" + (pts ? pts.value : 2) + " points).", "Undo", function () { if (h) { h.commitTasks(prevTasks); redraw(); say("Undone."); } });
       return;
     }
     if (act === "note-add" || act === "obstacle-add") {
@@ -279,7 +336,7 @@
   function onKey(e) {
     if (e.key !== "Enter") return;
     const t = e.target, k = t && t.getAttribute ? t.getAttribute("data-sd-in") : null;
-    if (k) { e.preventDefault(); const b = document.querySelector('#gdRoot [data-sd="' + (k === "note" ? "note-add" : "obstacle-add") + '"]'); if (b) b.click(); }
+    if (k) { e.preventDefault(); const b = document.querySelector('#gdRoot [data-sd="' + (k === "note" ? "note-add" : k === "assign" ? "task-assign" : "obstacle-add") + '"]'); if (b) b.click(); }
     else if (t && t.hasAttribute && t.hasAttribute("data-sd-metric")) { e.preventDefault(); const b = document.querySelector('#gdRoot [data-sd="metric-save"][data-id="' + t.getAttribute("data-sd-metric") + '"], #gdRoot [data-sd="metric-start"][data-id="' + t.getAttribute("data-sd-metric") + '"]'); if (b) b.click(); }
   }
 

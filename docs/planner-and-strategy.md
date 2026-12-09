@@ -16,7 +16,7 @@ second copy: there is no Strategy page, no "Planner" tab and no second Goals scr
 | Planner (Daily, Weekly, Monthly) | **Planning**, same three tabs, named **Daily / Weekly / Monthly**, with the sections listed below |
 | Strategy: Vision board, SMART goals, Quarterly, Monthly, Weekly | **Goals**, same order |
 | Strategy: Daily and weekly reviews | Planning: **Daily review** (Daily tab) and **Weekly review** (Weekly tab). A month has no review |
-| Habits > Progress > Goals dashboard | **Goals**, under *1–5 Year SMART Goals* (one goals list, not two) |
+| Habits > Progress > Goals dashboard | **Goals**, under *Ultimate Goals (1–5 Years)* (one goals list, not two) |
 | Strategy insights, yearly objectives, themes, money | Goals: a collapsed *Yearly objectives, themes and money* block under the SMART goals |
 
 Nothing was moved, rewritten or deleted in your data. Goals, plan items, weekly goals, tasks, habits, calendar events, day and week records are in the
@@ -47,15 +47,15 @@ time.
 One page, in this order, each section a level of the hierarchy (how a SMART goal is made, tracked and adjusted is in [smart-goals.md](smart-goals.md)):
 
 1. **Vision Board** (your picture, five-year vision and date; see [vision-board.md](vision-board.md))
-2. **1–5 Year SMART Goals**: the goals list. Each card shows progress, the next step, and **the plan under it**: quarterly, monthly and weekly goals with their
+2. **Ultimate Goals (1–5 Years)**: the goals list. Each card shows progress, the next step, and **the plan under it**: quarterly, monthly and weekly goals with their
    progress, deadlines and a *Locked* mark, and its tasks with how much concentration they need
-3. **Yearly Goals** (a year at a time)
+3. **Annual Milestones** (a year at a time)
 4. **Quarterly Goals**
 5. **Monthly Goals**
 6. **Weekly Goals**
 
 Yearly, quarterly, monthly and weekly goals each have **two categories**: *SMART-linked* (they contribute to a larger goal: they name it, or sit under a goal
-that does) and *Independent* (they stand on their own). You choose when you add one, and can change it later; the grouping is worked out from the links, so
+that does) and *Individual* (they stand on their own). You choose when you add one, and can change it later; the grouping is worked out from the links, so
 a goal whose SMART goal was deleted simply becomes independent. Connections are shown both ways: a card says what it is part of, and a SMART goal's card
 lists what is under it with its progress.
 

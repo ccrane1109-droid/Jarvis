@@ -1,6 +1,9 @@
 # SMART goals
 
-**Planning › Goals › 1–5 Year SMART Goals.** A goal is made in three guided steps, planned a period at a time from checkpoints you wrote, tracked by
+> **Update:** the section is now **Ultimate Goals (1–5 Years)**, with a **Goal Dashboard** above it, numbers that can be read from your workouts, your reading and your
+> weighted tasks, and an automatic breakdown on creation. That is described in [ultimate-goals.md](ultimate-goals.md); this page still describes how a goal is made, tracked and adjusted.
+
+**Planning › Goals › Ultimate Goals (1–5 Years).** A goal is made in three guided steps, planned a period at a time from checkpoints you wrote, tracked by
 numbers and checkpoints (never by how many tasks are ticked), and adjusted only with your approval.
 
 ## Rule-based or AI?
@@ -92,10 +95,10 @@ goal's history. A locked task or plan item is never touched.
 
 ## 7. Where it shows
 
-* **Goals page**: six sections. *Yearly Goals*, *Quarterly Goals*, *Monthly Goals* and *Weekly Goals* each have **SMART-linked** and **Independent**.
+* **Goals page**: the **Goal Dashboard**, then *Ultimate Goals (1–5 Years)*, *Annual Milestones*, *Quarterly Goals*, *Monthly Goals* and *Weekly Goals* (the last four each have **SMART-linked** and **Individual**).
 * **Calendar, Planning (Daily), Home**: tasks on their dates, once. A checkpoint with a task shows as that task, not twice. Finishing the task reaches the checkpoint and
   moves the goal; moving a task keeps its goal, weekly goal and checkpoint.
-* **Deleting a SMART goal** removes its checkpoints, numbers, notes and reviews. Plan items under it become independent and its tasks stay; the confirmation
+* **Deleting a SMART goal** removes its checkpoints, numbers, notes and reviews. Plan items under it become individual goals and its tasks stay; the confirmation
   says how many. Undo restores everything.
 
 ## Data

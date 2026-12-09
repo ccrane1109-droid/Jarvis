@@ -25,8 +25,8 @@
 
   const GOALS_SECTIONS = [
     { id: "vision", title: "Vision Board" },
-    { id: "smart", title: "1–5 Year SMART Goals" },
-    { id: "yearly", title: "Yearly Goals" },
+    { id: "smart", title: "Ultimate Goals (1–5 Years)" },
+    { id: "yearly", title: "Annual Milestones" },
     { id: "quarterly", title: "Quarterly Goals" },
     { id: "monthly", title: "Monthly Goals" },
     { id: "weekly", title: "Weekly Goals" }

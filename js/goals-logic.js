@@ -79,24 +79,37 @@
 
   /* ---------------- metrics (a goal can have several) ---------------- */
 
+  // Where a metric's number comes from, when JARVIS reads it from another section instead of you typing it:
+  //   tasks     points earned by the tasks you assigned to the goal (goal-sources-logic.js)
+  //   workout   your best set of one exercise in your workout records ("heaviest" working set, or "e1rm" the estimated one-rep max)
+  //   reading   the current page of one book (its total pages is the target when you gave none)
+  // -> { type, exerciseId?, measure?, bookId?, auto? } or null (you enter it yourself; a recurring metric may follow a habit instead: habitId)
+  function readSource(s) {
+    if (!isObj(s)) return null;
+    if (s.type === "tasks") return { type: "tasks", auto: s.auto !== false };
+    if (s.type === "workout" && typeof s.exerciseId === "string" && s.exerciseId) return { type: "workout", exerciseId: s.exerciseId.slice(0, 80), measure: s.measure === "e1rm" ? "e1rm" : "heaviest" };
+    if (s.type === "reading" && typeof s.bookId === "string" && s.bookId) return { type: "reading", bookId: s.bookId.slice(0, 80) };
+    return null;
+  }
   function metrics(g) {
     return (g && Array.isArray(g.metrics) ? g.metrics : []).filter(function (m) { return isObj(m) && typeof m.id === "string" && m.id; }).slice(0, METRIC_LIMIT).map(function (m) {
       const kind = METRIC_KINDS.indexOf(m.kind) !== -1 ? m.kind : "number", known = !(m.start === undefined || m.start === null || m.start === "") || kind === "recurring" || kind === "percent";
-      const start = kind === "recurring" ? 0 : num(m.start, 0), target = num(m.target, 0);
-      return { id: m.id, name: str(m.name, 60), kind: kind, unit: kind === "money" ? (str(m.unit, 4) || "$") : kind === "percent" ? "%" : kind === "recurring" ? str(m.unit, 20) || "times" : str(m.unit, 20),
-        start: start, current: m.current === undefined || m.current === null || m.current === "" ? start : num(m.current, start), target: target, startKnown: known,
+      const start = kind === "recurring" ? 0 : num(m.start, 0), target = num(m.target, 0), src = readSource(m.source);
+      const known2 = known || !!(src && src.type === "tasks");
+      return { source: src, waiting: !!src && (src.type === "tasks" || src.type === "reading") && target <= 0, id: m.id, name: str(m.name, 60), kind: kind, unit: kind === "money" ? (str(m.unit, 4) || "$") : kind === "percent" ? "%" : kind === "recurring" ? str(m.unit, 20) || "times" : str(m.unit, 20),
+        start: start, current: m.current === undefined || m.current === null || m.current === "" ? start : num(m.current, start), target: target, startKnown: known2,
         weight: clamp(Math.round(num(m.weight, 1)), 1, 5), habitId: typeof m.habitId === "string" ? m.habitId : "", period: m.period === "week" || m.period === "month" ? m.period : "", perPeriod: Math.max(0, num(m.perPeriod, 0)),
         history: Array.isArray(m.history) ? m.history.filter(function (h) { return isObj(h) && isDate(h.date) && isFinite(Number(h.value)); }).slice(-METRIC_HISTORY).map(function (h) { return { date: h.date, value: Number(h.value) }; }) : [] };
     });
   }
   // 0..100, or null while the starting number is not known (a progress made from a guessed start would be a made-up figure).
   function metricPct(m) {
-    if (!m.startKnown) return null;
+    if (!m.startKnown || m.waiting) return null;
     const span = m.target - m.start;
     if (span === 0) return m.current === m.target ? 100 : 0;
     return clamp(Math.round(100 * (m.current - m.start) / span), 0, 100);
   }
-  function metricReached(m) { const span = m.target - m.start; return m.startKnown && (span === 0 ? m.current === m.target : span > 0 ? m.current >= m.target : m.current <= m.target); }
+  function metricReached(m) { const span = m.target - m.start; return m.startKnown && !m.waiting && (span === 0 ? m.current === m.target : span > 0 ? m.current >= m.target : m.current <= m.target); }
   function taskOf(tasks, id) { if (!id || !Array.isArray(tasks)) return null; for (let i = 0; i < tasks.length; i++) if (tasks[i] && tasks[i].id === id) return tasks[i]; return null; }
   // A milestone with a live task is done when that task is; otherwise it is done when it was ticked.
   function milestoneDone(m, tasks) { const t = taskOf(tasks, m.taskId); return t ? !!t.completed : !!m.done; }
@@ -106,12 +119,12 @@
     const md = mode(g), out = { mode: md, pct: 0, done: 0, total: 0, start: 0, current: 0, target: 0, remaining: 0, unit: str(g && g.unit, 20), reached: false };
     if (md === "metrics") {
       const ms = metrics(g), cps = milestones(g), comps = [];
-      out.metrics = ms.map(function (m) { const pct = metricPct(m); if (pct !== null) comps.push({ w: m.weight, pct: pct }); return { id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.start, current: m.current, target: m.target, pct: pct, reached: metricReached(m), needsStart: !m.startKnown, weight: m.weight }; });
+      out.metrics = ms.map(function (m) { const pct = metricPct(m); if (pct !== null) comps.push({ w: m.weight, pct: pct }); return { id: m.id, name: m.name, kind: m.kind, unit: m.unit, start: m.start, current: m.current, target: m.target, pct: pct, reached: metricReached(m), needsStart: !m.startKnown, waiting: m.waiting, source: m.source, weight: m.weight }; });
       out.total = cps.length; out.done = cps.filter(function (m) { return milestoneDone(m, tasks); }).length;
       if (cps.length) comps.push({ w: CHECKPOINT_WEIGHT, pct: Math.round(100 * out.done / cps.length) });
       const wsum = comps.reduce(function (a, c) { return a + c.w; }, 0);
       out.pct = wsum ? clamp(Math.round(comps.reduce(function (a, c) { return a + c.w * c.pct; }, 0) / wsum), 0, 100) : 0;
-      out.reached = comps.length > 0 && out.metrics.every(function (m) { return m.needsStart || m.reached; }) && (!cps.length || out.done === cps.length) && !out.metrics.some(function (m) { return m.needsStart; });
+      out.reached = comps.length > 0 && out.metrics.every(function (m) { return m.needsStart || m.waiting || m.reached; }) && (!cps.length || out.done === cps.length) && !out.metrics.some(function (m) { return m.needsStart; });
       out.needsStart = out.metrics.filter(function (m) { return m.needsStart; }).length;
     } else if (md === "milestones") {
       const ms = milestones(g);
@@ -328,6 +341,11 @@
     const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now();
     return patch(goals, id, function (g) { return mode(g) === "manual" ? Object.assign({}, g, { manualProgressPct: clamp(Math.round(num(g.manualProgressPct, 0)) + delta, 0, 100), updatedAt: now }) : null; });
   }
+  // The Vision Board pictures that stand for a goal (up to four ids).
+  function setImages(goals, id, ids, ctx) {
+    const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now(), list = (Array.isArray(ids) ? ids : []).filter(function (x) { return typeof x === "string" && x; }).slice(0, 4);
+    return patch(goals, id, function (g) { return Object.assign({}, g, { imageIds: list, updatedAt: now }); });
+  }
   function setPriority(goals, id, p, ctx) {
     const now = ctx && typeof ctx.now === "number" ? ctx.now : Date.now();
     return patch(goals, id, function (g) { if (PRIORITIES.indexOf(p) === -1) return null; const n = Object.assign({}, g, { priority: p, updatedAt: now }); if (priorityOf(g) !== p) n.priorityShift = { from: priorityOf(g), to: p, at: now }; return n; });
@@ -543,9 +561,9 @@
   }
 
   return {
-    CATEGORIES: CATEGORIES, CATEGORY_ALIAS: CATEGORY_ALIAS, METRIC_KINDS: METRIC_KINDS, METRIC_LIMIT: METRIC_LIMIT, CHECKPOINT_WEIGHT: CHECKPOINT_WEIGHT, MODES: MODES, PRIORITIES: PRIORITIES, NAME_MAX: NAME_MAX, MS_MAX: MS_MAX, MS_LIMIT: MS_LIMIT, SOON_DAYS: SOON_DAYS,
+    CATEGORIES: CATEGORIES, CATEGORY_ALIAS: CATEGORY_ALIAS, METRIC_KINDS: METRIC_KINDS, readSource: readSource, METRIC_LIMIT: METRIC_LIMIT, CHECKPOINT_WEIGHT: CHECKPOINT_WEIGHT, MODES: MODES, PRIORITIES: PRIORITIES, NAME_MAX: NAME_MAX, MS_MAX: MS_MAX, MS_LIMIT: MS_LIMIT, SOON_DAYS: SOON_DAYS,
     mode: mode, milestones: milestones, milestoneDone: milestoneDone, progress: progress, dueInfo: dueInfo, categoryKey: categoryKey, chips: chips, filter: filter, order: order,
-    stats: stats, steps: steps, nextFor: nextFor, create: create, update: update, setCompleted: setCompleted, setCurrent: setCurrent, stepManual: stepManual, setPriority: setPriority,
+    stats: stats, steps: steps, nextFor: nextFor, create: create, update: update, setCompleted: setCompleted, setImages: setImages, setCurrent: setCurrent, stepManual: stepManual, setPriority: setPriority,
     addMilestone: addMilestone, editMilestone: editMilestone, removeMilestone: removeMilestone, setMilestoneDone: setMilestoneDone, linkTask: linkTask, syncFromTasks: syncFromTasks,
     startOf: startOf, metrics: metrics, metricPct: metricPct, metricReached: metricReached, categoryLabel: categoryLabel, withHistory: withHistory, setMetric: setMetric, setMetricStart: setMetricStart, addMetric: addMetric, removeMetric: removeMetric, syncFromHabits: syncFromHabits,
     taskDraft: taskDraft, calendarItems: calendarItems, priorityOf: priorityOf, isDate: isDate, addDays: addDays, diffDays: diffDays

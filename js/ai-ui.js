@@ -210,7 +210,8 @@
   /* ---------------- New goal with JARVIS ---------------- */
 
   function speech() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
-  function goalSheet(prefill, answers) {
+  // draft: true -> the answer is not saved as a goal: it opens in the SMART steps (smart-wizard-ui.js) as a draft to read, change and approve.
+  function goalSheet(prefill, answers, draft) {
     const P = app(); if (!P) return;
     const notice = setupNotice(), SR = speech();
     let rec = null, listening = false;
@@ -249,17 +250,27 @@
             btn.textContent = "Continue"; const f = root.querySelector("[data-ai-answer]"); if (f) f.focus();
             return;
           }
+          const gop = draft && res.ops ? res.ops.filter(function (o) { return o.op === "goal.create"; })[0] : null, W = window.JarvisSmartWizard, SGx = window.JarvisSmartGoal;
+          if (gop && W && SGx && SGx.fromAiGoal) {
+            AI().dismiss(r.run.id);
+            P.closeSheet(true);
+            W.open({ draft: SGx.fromAiGoal(gop, core().todayISODate()), note: "Drafted by JARVIS AI from your sentence. It is a draft: read every answer, change what is wrong and fill what is empty. Nothing is saved until you approve it on the last step." });
+            return;
+          }
           review().open(r.run, { onApplied: function (g) { planGoal(g); } });
         });
       }
     });
   }
   // After a SMART goal is approved: prepare its roadmap (when that is switched on).
-  function planGoal(g) {
-    if (!R.enabled(AI().settings(), "breakdown")) { toast("Planning a goal is turned off in Automation Settings. You can add quarterly, monthly and weekly goals yourself."); return; }
+  // onFail: what to do instead when the AI can't plan it (the planner that follows your own checkpoints, for a goal made in the steps).
+  function planGoal(g, onFail) {
+    if (!R.enabled(AI().settings(), "breakdown")) { toast("Planning a goal is turned off in Automation Settings. You can add quarterly, monthly and weekly goals yourself."); if (onFail) onFail(); return; }
     toast("JARVIS is planning “" + g.name + "”…");
-    AI().request("breakdown", { goalId: g.id }, {}).then(function (r) { if (!r.ok) { toast(r.error.message); return; } review().open(r.run); });
+    AI().request("breakdown", { goalId: g.id }, {}).then(function (r) { if (!r.ok) { toast(r.error.message + (onFail ? " Planning it with your own checkpoints instead." : "")); if (onFail) onFail(); return; } review().open(r.run); });
   }
+  // Is JARVIS AI on, signed in, and allowed to plan goals? (A new goal is then planned by it automatically, for your approval.)
+  function canPlan() { try { return available() && R.enabled(AI().settings(), "breakdown"); } catch (e) { return false; } }
 
   /* ---------------- the assistant ---------------- */
 
@@ -393,5 +404,5 @@
   }
   document.addEventListener("jarvis-ready-to-start", init, { once: true });
 
-  window.JarvisAIUI = { buttonHtml: buttonHtml, openMenu: openMenu, available: available, dayStripHtml: dayStripHtml, dayShown: noteDayShown, paceMap: paceMap, assistant: assistant, goalSheet: goalSheet, planGoal: planGoal, settings: settingsSheet, refresh: refresh };
+  window.JarvisAIUI = { buttonHtml: buttonHtml, openMenu: openMenu, available: available, dayStripHtml: dayStripHtml, dayShown: noteDayShown, paceMap: paceMap, assistant: assistant, goalSheet: goalSheet, draftGoal: function (t) { goalSheet(t, undefined, true); }, planGoal: planGoal, canPlan: canPlan, settings: settingsSheet, refresh: refresh };
 })();

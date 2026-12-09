@@ -3,9 +3,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const P = require("../../js/planner-logic.js");
 
-test("Goals has six sections, in order: the SMART goals, then yearly, quarterly, monthly and weekly goals (each in two categories)", () => {
+test("Goals has six sections, in order: Ultimate Goals, Annual Milestones, then quarterly, monthly and weekly goals (each in two categories)", () => {
   assert.deepEqual(P.GOALS_SECTIONS.map((s) => s.title), [
-    "Vision Board", "1–5 Year SMART Goals", "Yearly Goals", "Quarterly Goals", "Monthly Goals", "Weekly Goals"
+    "Vision Board", "Ultimate Goals (1–5 Years)", "Annual Milestones", "Quarterly Goals", "Monthly Goals", "Weekly Goals"
   ]);
   assert.deepEqual(P.GOALS_SECTIONS.map((s) => s.id), ["vision", "smart", "yearly", "quarterly", "monthly", "weekly"]);
 });
@@ -253,7 +253,7 @@ test("an item whose goal was deleted can still be edited", () => {
   assert.equal(r.node.smartGoalId, "");
 });
 
-test("a quarter holds three SMART-linked goals and three independent ones", () => {
+test("a quarter holds three SMART-linked goals and three individual ones", () => {
   let nodes = [], n = 0;
   const add = (smart) => { const r = PL.addNode(nodes, Object.assign({ type: "priority", title: "G" + (++n), year: 2026, quarter: 4 }, smart ? { smartGoalId: "s1" } : {}), { goals: GOALS, now: n, makeId: () => "pn_" + n }); if (r.ok) nodes = r.nodes; return r; };
   for (let i = 0; i < 3; i++) { assert.equal(add(true).ok, true); assert.equal(add(false).ok, true); }
@@ -261,7 +261,7 @@ test("a quarter holds three SMART-linked goals and three independent ones", () =
   assert.equal(linked.ok, false);
   assert.match(linked.errors.title, /holds 3 SMART-linked goals/);
   assert.equal(indep.ok, false);
-  assert.match(indep.errors.title, /holds 3 independent goals/);
+  assert.match(indep.errors.title, /holds 3 individual goals/);
   assert.equal(PL.liveNodes(nodes).length, 6);
 });
 

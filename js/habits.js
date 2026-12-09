@@ -211,6 +211,8 @@
     $("taskTime").value = "";
     $("taskCategory").value = "";
     $("taskGoalSelect").value = "";
+    if ($("taskPoints")) $("taskPoints").value = "";
+    syncTaskPointsRow();
     taskDupFound = [];
     if ($("taskDupRow")) { $("taskDupRow").classList.add("hidden"); $("taskDupSelect").innerHTML = ""; }
     if ($("taskDeadline")) $("taskDeadline").checked = true;
@@ -271,6 +273,9 @@
   // An older task with no saved kind counts as a deadline only when it is tied to a plan item.
   function taskKindOpts() { return { linked: function (id) { const p = planApi(); return !!(p && p.nodeIdOfTask && p.nodeIdOfTask(id)); } }; }
 
+  // "How much it counts" only matters once the task is linked to a goal.
+  function syncTaskPointsRow() { const r = $("taskPointsRow"), g = $("taskGoalSelect"); if (r && g) r.classList.toggle("hidden", !g.value); }
+
   function handleTaskFormSubmit(e) {
     e.preventDefault();
     const core = window.JarvisCore;
@@ -282,7 +287,8 @@
       energy: $("taskEnergy").value,
       time: $("taskTime").value,
       category: $("taskCategory").value.trim(),
-      goalId: $("taskGoalSelect").value || null
+      goalId: $("taskGoalSelect").value || null,
+      points: $("taskGoalSelect").value && $("taskPoints") && $("taskPoints").value ? Number($("taskPoints").value) : undefined
     };
     const wantDeadline = !$("taskDeadline") || $("taskDeadline").checked;
     const madeIds = [];
@@ -411,6 +417,8 @@
     $("taskCategory").value = t.category || "";
     renderTaskGoalSelectOptions();
     $("taskGoalSelect").value = t.goalId || "";
+    if ($("taskPoints")) $("taskPoints").value = t.points ? String(t.points) : "";
+    syncTaskPointsRow();
     if ($("taskDeadline")) $("taskDeadline").checked = !TK || TK.isDeadline(t, taskKindOpts());
     renderTaskPlanSelect(planApi() ? planApi().nodeIdOfTask(t.id) : "");
     $("taskFormTitle").textContent = "Edit Task";
@@ -1301,6 +1309,7 @@
     // "scheduled" (an activity planned for that day, never overdue) or "deadline" (see task-kind-logic.js); a caller that does not say leaves it unmarked
     if (TK && TK.KINDS.indexOf(f.kind) !== -1) t.kind = f.kind;
     if (["deep", "moderate", "light"].indexOf(f.energy) !== -1) t.energy = f.energy;       // how much concentration it needs (energy-schedule-logic.js)
+    if (Number(f.points) >= 1 && Number(f.points) <= 20) t.points = Math.round(Number(f.points));             // how much it counts toward its goal (goal-sources-logic.js)
     if (typeof f.mealPrepId === "string" && f.mealPrepId) t.mealPrepId = f.mealPrepId.slice(0, 80);   // a Meal Prep session's task (the Calendar shows the session once, not the task too)
     tasks.push(t);
     saveTasks();
@@ -1324,6 +1333,7 @@
 
     $("taskAddToggleBtn").addEventListener("click", handleTaskAddToggle);
     $("taskForm").addEventListener("submit", handleTaskFormSubmit);
+    $("taskGoalSelect").addEventListener("change", syncTaskPointsRow);
     $("taskText").addEventListener("input", refreshTaskDup);
     $("taskTime").addEventListener("input", refreshTaskDup);
     $("taskFormCancelBtn").addEventListener("click", resetTaskForm);

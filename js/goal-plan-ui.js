@@ -86,15 +86,23 @@
     return Object.assign({ today: today(), days: plannerDays() }, o);
   }
   // goalId -> { ok, run } | { ok: false, error }
+  // A goal made in the steps has its numbers in metrics. The pacing planner reads one number (start, now, target), so it is given the first metric that has all three.
+  function pacingGoal(g) {
+    if (!isSmart(g) || !window.JarvisGoalsLogic) return g;
+    const m = window.JarvisGoalsLogic.metrics(g).filter(function (x) { return x.startKnown && !x.waiting && x.kind !== "recurring" && x.target !== x.start && !(x.source && x.source.type === "tasks"); })[0];
+    return m ? Object.assign({}, g, { trackMode: "numeric", hasNumericTarget: true, startValue: m.start, currentValue: m.current, targetValue: m.target, unit: m.unit, pacedBy: m.name }) : g;
+  }
+  function pacingNumber(g) { return pacingGoal(g) !== g; }
   function build(goalId, opts) {
     const g = goalById(goalId), ai = AIc();
     if (!g) return { ok: false, error: "That goal isn't there any more." };
     if (!ai) return { ok: false, error: "JARVIS planning isn't available right now." };
-    const o = optionsFor(g, opts);
-    const r = GP.generate(g, o);
+    const o = optionsFor(g, opts), pg = pacingGoal(g);
+    const r = GP.generate(pg, o);
     if (!r.ok) return { ok: false, error: r.error };
     const t = placeTasks(r.ops);
     const notes = r.notes.slice();
+    if (pg !== g) notes.unshift("This is a pacing plan for the number “" + pg.pacedBy + "”: the figures go in a straight line from where you are now to your target. It does not know what has to come first. Add checkpoints for a plan that follows your own steps.");
     if (t.placed) notes.push(t.placed + (t.placed === 1 ? " task was" : " tasks were") + " given a time: deep work first, around your calendar, protected times and planner hours.");
     if (t.habit) notes.push("The habit is set for " + E.clock(E.ENERGY ? Number(t.habit.slice(0, 2)) * 60 + Number(t.habit.slice(3)) : 0) + ", in a light-work stretch, so it shows in Planning, the Calendar and Home.");
     if (t.left) notes.push(t.left + (t.left === 1 ? " task" : " tasks") + " did not fit into your planner hours that day, so " + (t.left === 1 ? "it has" : "they have") + " no time yet.");
@@ -158,6 +166,10 @@
   function plan(goalId, o) {
     const opts = o || {}, g = goalById(goalId);
     if (isSmart(g) && !opts.even) {
+      // A new goal is planned for you: by JARVIS AI when it is on (proposed for your approval), else from your own checkpoints, else at an even pace from your numbers.
+      const U = window.JarvisAIUI;
+      if (opts.auto && !opts.noAi && U && U.canPlan && U.canPlan() && U.planGoal) { U.planGoal(g, function () { plan(goalId, Object.assign({}, opts, { noAi: true })); }); return true; }
+      if (opts.auto && !window.JarvisGoalsLogic.milestones(g).length && pacingNumber(g)) return planEven(goalId);
       const r = buildSmart(goalId, Object.assign({}, opts.options || {}, { only: opts.only }));
       if (!r.ok) { if (r.needs === "checkpoints" && !opts.auto) needsCheckpoints(goalId); else if (r.needs === "checkpoints") say("Your goal is saved. Add checkpoints to plan it: what has to happen first, and by when.", "Add checkpoints", function () { needsCheckpoints(goalId); }); else say(r.error); return false; }
       openReview(r.run);
@@ -171,7 +183,7 @@
   // The coming periods that have no plan yet (a quarter within 21 days, a month within 10, a week within 2): offered, never made on their own.
   function offers(goalId) { const g = goalById(goalId); return isSmart(g) && SR ? SR.offers(g, stateOf(), today()) : []; }
   function stateOf() {
-    const s = S(); return s ? { nodes: s.all("nodes"), weeks: s.all("weeks"), tasks: H() ? H().getTasks() : [] } : { nodes: [], weeks: [], tasks: [] };
+    const s = S(), habits = H() && H().getHabits ? H().getHabits() : []; return s ? { nodes: s.all("nodes"), weeks: s.all("weeks"), tasks: H() ? H().getTasks() : [], habits: habits } : { nodes: [], weeks: [], tasks: [], habits: habits };
   }
   function adjust(goalId) {
     const g = goalById(goalId), ai = AIc();

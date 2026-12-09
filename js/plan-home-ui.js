@@ -47,9 +47,16 @@
     const gr = I.gratielMinutes(ic, ws, PL.addDays(ws, 6));
     const gratielTasks = dates.filter(function (t) { return /gratiel|business|brand|clothing/i.test(String(t.category || "")); });
     const counting = dates.filter(function (t) { return m.nodeOfTask(t.id); });
-    if (!money.length && mo.revenueActual === null && !gratielTasks.length && !(gr.plannedMin > 0)) { host.classList.add("hidden"); return; }
+    // your goals in the Business category, with how each is going (the same figures as Goals)
+    const GLx = window.JarvisGoalsLogic, SPx = window.JarvisSmartProgress;
+    const biz = GLx && SPx ? A.goals().filter(function (g) { return g && !g.completed && GLx.categoryKey(g.category) === "business"; }) : [];
+    if (!money.length && mo.revenueActual === null && !gratielTasks.length && !(gr.plannedMin > 0) && !biz.length) { host.classList.add("hidden"); return; }
     host.classList.remove("hidden");
     let h = '<div class="card-title-row"><h2 class="card-title" id="bzGoalsTitle">Business goals</h2><button type="button" class="btn btn-secondary" data-open-goals>Open Goals</button></div><p class="field-hint">From your plan in Goals: only the money you entered there and the tasks and time you logged.</p>';
+    if (biz.length) h += '<h3 class="sp-h4">Your business goals</h3><ul class="bz-goal-list" data-bz-goals>' + biz.map(function (g) {
+      const p = GLx.progress(g, ic.tasks), st = SPx.status(g, ic.tasks, today), nx = SPx.nextActions(g, ic.tasks, today, 1)[0];
+      return '<li><span class="bz-goal-t">' + esc(g.name) + '</span><span class="bz-goal-p">' + p.pct + '%</span>' + A.bar(p.pct, g.name, "") + '<span class="bz-goal-n">' + esc(st.label + (nx ? " · Next: " + nx.text : "")) + '</span></li>';
+    }).join("") + '</ul>';
     h += '<ul class="bz-goal-list">' + money.map(function (n) {
       const p = m.progress(n.id);
       return '<li><span class="bz-goal-t">' + esc(n.title) + '</span><span class="bz-goal-p">' + esc(A.pctText(p.pct)) + '</span>' + A.bar(p.pct, n.title, m.health(n.id)) + '<span class="bz-goal-n">' + esc(p.note) + '</span></li>';
@@ -72,6 +79,7 @@
     refresh();
   });
   document.addEventListener("jarvis-tasks-changed", refresh);
+  document.addEventListener("jarvis-goals-changed", refresh);
   document.addEventListener("jarvis-habits-day-changed", refresh);
   store.subscribe(function () { A.bump(); refresh(); });
   ["navBtnHome", "navBtnBusiness"].forEach(function (id) { const b = $(id); if (b) b.addEventListener("click", function () { window.setTimeout(refresh, 0); }); });

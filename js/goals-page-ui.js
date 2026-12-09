@@ -53,11 +53,14 @@
   function categoriesHtml(key, lists, draw, o) {
     const canLink = o.canLink;
     const linked = lists.linked.length ? '<div class="sp-stack">' + lists.linked.map(function (x) { return draw(x.item, x.smartId); }).join("") + '</div>' : '<p class="sp-dim">' + (canLink ? "Nothing here is linked to a SMART goal yet." : "You have no goals yet. Add one above, then link goals to it.") + '</p>';
-    const indep = lists.independent.length ? '<div class="sp-stack">' + lists.independent.map(function (x) { return draw(x, ""); }).join("") + '</div>' : '<p class="sp-dim">No independent ' + esc(o.word) + ' yet.</p>';
+    const indep = lists.independent.length ? '<div class="sp-stack">' + lists.independent.map(function (x) { return draw(x, ""); }).join("") + '</div>' : '<p class="sp-dim">No individual ' + esc(o.word) + ' yet.</p>';
     return '<div class="sp-cats">' +
       catHtml("spc_" + key + "_l", "SMART-linked", lists.linked.length, linked, canLink ? '<button type="button" class="btn btn-secondary sp-cat-add" data-act="' + o.addAct + '" data-linked="1">+ Add SMART-linked ' + esc(o.word) + '</button>' : "", 4) +
-      catHtml("spc_" + key + "_i", "Independent", lists.independent.length, indep, '<button type="button" class="btn btn-secondary sp-cat-add" data-act="' + o.addAct + '" data-linked="0">+ Add independent ' + esc(o.word) + '</button>', 4) + '</div>';
+      catHtml("spc_" + key + "_i", "Individual", lists.independent.length, indep, '<button type="button" class="btn btn-secondary sp-cat-add" data-act="' + o.addAct + '" data-linked="0">+ Add individual ' + esc(o.word) + '</button>', 4) + '</div>';
   }
+
+  // The Goal Dashboard: where everything stands (goal-overview-ui.js).
+  function overviewSection() { return window.JarvisGoalDashboard ? window.JarvisGoalDashboard.sectionHtml() : ""; }
 
   /* ---------------- 2 · 1–5 Year SMART Goals ---------------- */
 
@@ -68,7 +71,7 @@
     let b = '<div id="gdRoot"></div>';
     const yrs = A.yearViews ? A.yearViews.sections() : "";
     if (yrs) b += A.section("s-years", "Yearly objectives, themes and money", yrs, { open: false, summary: A.yearViews.summary() });
-    return A.section("s-smart", "1–5 Year SMART Goals", b, { open: true, summary: A.plural(open.length, "goal") + (done.length ? " · " + done.length + " finished" : "") });
+    return A.section("s-smart", "Ultimate Goals (1–5 Years)", b, { open: true, summary: A.plural(open.length, "goal") + (done.length ? " · " + done.length + " finished" : "") });
   }
 
   /* ---------------- 3 · yearly goals ---------------- */
@@ -82,7 +85,7 @@
     const lists = PX.splitBySmart(list, function (n) { return nodeSmartId(c, n); });
     let b = stepper(String(y), "y-nav", "Previous year", "Next year", y === thisYear ? "" : '<div class="sp-head-btns"><button type="button" class="btn btn-secondary" data-act="y-now">This year</button></div>');
     b += categoriesHtml("y", lists, function (n, sid) { return A.nodeCard(n, { parentLine: true, smartName: smartNameOf(c, sid) }); }, { canLink: c.smartList.some(function (x) { return !x.done; }), word: "yearly goal", addAct: "y-add" });
-    return A.section("s-yearly", "Yearly Goals", b, { open: true, summary: y + " · " + A.plural(live.length, "goal") });
+    return A.section("s-yearly", "Annual Milestones", b, { open: true, summary: y + " · " + A.plural(live.length, "goal") });
   }
 
   /* ---------------- 4 · quarterly goals ---------------- */
@@ -137,10 +140,10 @@
     const lists = PX.splitBySmart(list, function (g) { return PX.smartIdOfWeekGoal(g, c.nmap, c.smartSet, c.wmap); });
     const canLink = c.smartList.some(function (x) { return !x.done; });
     const linked = lists.linked.length ? '<ul class="sp-wglist">' + lists.linked.map(function (x) { return weekGoalHtml(c, x.item, x.smartId); }).join("") + '</ul>' : '<p class="sp-dim">' + (c.smartList.length ? "Nothing here is linked to a SMART goal yet." : "You have no goals yet. Add one in Goals, then link goals to it.") + '</p>';
-    const indep = lists.independent.length ? '<ul class="sp-wglist">' + lists.independent.map(function (g) { return weekGoalHtml(c, g, ""); }).join("") + '</ul>' : '<p class="sp-dim">No independent weekly goals yet.</p>';
+    const indep = lists.independent.length ? '<ul class="sp-wglist">' + lists.independent.map(function (g) { return weekGoalHtml(c, g, ""); }).join("") + '</ul>' : '<p class="sp-dim">No individual weekly goals yet.</p>';
     return '<div class="sp-cats">' +
       catHtml("spc_w_l", "SMART-linked", lists.linked.length, linked, canLink ? '<button type="button" class="btn btn-secondary sp-cat-add" data-act="wg-add" data-linked="1">+ Add SMART-linked weekly goal</button>' : "", lv || 4) +
-      catHtml("spc_w_i", "Independent", lists.independent.length, indep, '<button type="button" class="btn btn-secondary sp-cat-add" data-act="wg-add" data-linked="0">+ Add independent weekly goal</button>', lv || 4) + '</div>';
+      catHtml("spc_w_i", "Individual", lists.independent.length, indep, '<button type="button" class="btn btn-secondary sp-cat-add" data-act="wg-add" data-linked="0">+ Add individual weekly goal</button>', lv || 4) + '</div>';
   }
   A.weekGoalsBlock = function (lv) { return weekGoalsBlock(gather(), lv); };
   function weekSection(c) {
@@ -156,7 +159,7 @@
   A.register("goals", {
     html: function () {
       const c = gather();
-      return '<h2 class="visually-hidden" data-focus-top>Goals</h2>' + smartSection(c) + yearSection(c) + quarterSection(c) + monthSection(c) + weekSection(c);
+      return '<h2 class="visually-hidden" data-focus-top>Goals</h2>' + overviewSection() + smartSection(c) + yearSection(c) + quarterSection(c) + monthSection(c) + weekSection(c);
     },
     after: function () {
       if (window.JarvisGoals && window.JarvisGoals.render) window.JarvisGoals.render();

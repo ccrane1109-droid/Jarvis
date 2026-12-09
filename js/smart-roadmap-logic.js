@@ -256,6 +256,15 @@
       if (existingTexts[d + "|checkpoint: " + c.text.toLowerCase()]) return;
       ops.push({ op: "task.create", ref: ref("t"), text: oneLine("Checkpoint: " + c.text, 140), date: d, priority: c.priority || GL.priorityOf(g), goal: gref, checkpoint: c.id, why: c.due < today ? "It was due " + shortDate(c.due) + ". Finishing this task reaches the checkpoint." : "Its due date. Finishing this task reaches the checkpoint." });
     });
+    // a supporting habit for each repeated-action metric that follows no habit yet: how often is arithmetic on your own count and date (what is left, over the weeks left)
+    const haveHabit = {}; list(st.habits).forEach(function (h) { if (isObj(h) && h.name) haveHabit[oneLine(h.name, 60).toLowerCase()] = true; });
+    GL.metrics(g).filter(function (m) { return m.kind === "recurring" && !m.habitId; }).slice(0, 2).forEach(function (m) {
+      const name = oneLine(m.name, 60), left = Math.max(0, m.target - m.current), weeksLeft = Math.max(1, Math.round(GL.diffDays(today, g.targetDate) / 7));
+      if (!name || haveHabit[name.toLowerCase()] || !(left > 0)) return;
+      const perWeek = Math.min(7, Math.max(1, Math.ceil(left / weeksLeft))), pool = days.slice().sort(function (a, b) { return a - b; }), pick = [];
+      for (let i = 0; i < perWeek && pool.length; i++) { const k = Math.min(pool.length - 1, Math.floor(i * pool.length / perWeek)); if (pick.indexOf(pool[k]) === -1) pick.push(pool[k]); }
+      ops.push({ op: "habit.create", ref: ref("h"), name: name, durationMin: 15, days: pick.length >= 7 ? null : pick.sort(function (a, b) { return a - b; }), goal: gref, why: "“" + name + "” counts " + left + " more " + (m.unit || "times") + " by " + shortDate(g.targetDate) + ": about " + perWeek + " a week (what is left over the weeks left). Link it to the metric in the goal's steps to count it automatically." });
+    });
     if (skippedDays > 0 && free) notes.push(skippedDays + (skippedDays === 1 ? " day was" : " days were") + " left out because there was not enough free time around your calendar, or another task of this plan was already there.");
 
     /* what was assumed, and what is still missing */
@@ -268,11 +277,11 @@
     if (list(g.metrics).length) notes.push("Yearly and quarterly numbers are not set. The planner does not split your target evenly or guess figures; write them into a checkpoint’s requirement, or ask JARVIS AI to propose them (they will be flagged as assumptions).");
     if (ops.some(function (op) { return op.op === "task.create" && op.durationMin && op.energy === "deep"; })) notes.push("“Work session” tasks reserve time for a checkpoint; they are not a list of steps. They are treated as deep work (change it on the row if it is lighter).");
     notes.unshift("Rule-based plan from your " + all.length + (all.length === 1 ? " checkpoint" : " checkpoints") + ", not an AI: every date, requirement and step here is yours, arranged by period. Nothing is made until you approve it.");
-    const counts = { year: 0, quarter: 0, month: 0, week: 0, task: 0 };
-    ops.forEach(function (op) { if (op.op === "node.create") counts[{ objective: "year", priority: "quarter", milestone: "month" }[op.nodeType]]++; else if (op.op === "weekgoal.create") counts.week++; else if (op.op === "task.create") counts.task++; });
+    const counts = { year: 0, quarter: 0, month: 0, week: 0, task: 0, habit: 0 };
+    ops.forEach(function (op) { if (op.op === "node.create") counts[{ objective: "year", priority: "quarter", milestone: "month" }[op.nodeType]]++; else if (op.op === "weekgoal.create") counts.week++; else if (op.op === "task.create") counts.task++; else if (op.op === "habit.create") counts.habit++; });
     if (!ops.length) return { ok: false, error: "There is nothing new to plan right now: every coming period already has its plan.", needs: "nothing", notes: notes, questions: questions };
     const summary = "Plan for “" + oneLine(g.name, 60) + "”: " + [counts.year && counts.year + (counts.year === 1 ? " yearly objective" : " yearly objectives"), counts.quarter && counts.quarter + (counts.quarter === 1 ? " quarterly goal" : " quarterly goals"), counts.month && counts.month + (counts.month === 1 ? " monthly goal" : " monthly goals"),
-      counts.week && counts.week + (counts.week === 1 ? " weekly goal" : " weekly goals"), counts.task && counts.task + (counts.task === 1 ? " task" : " tasks")].filter(Boolean).join(", ") + ".";
+      counts.week && counts.week + (counts.week === 1 ? " weekly goal" : " weekly goals"), counts.task && counts.task + (counts.task === 1 ? " task" : " tasks"), counts.habit && counts.habit + (counts.habit === 1 ? " habit" : " habits")].filter(Boolean).join(", ") + ".";
     return { ok: true, summary: oneLine(summary, 500), notes: notes.slice(0, 6), questions: questions.slice(0, 4), ops: ops.map(strip), roadmap: roadmapOf(all), counts: counts, source: "rules" };
   }
   function strip(op) { const o = {}; Object.keys(op).forEach(function (k) { if (op[k] !== undefined) o[k] = op[k]; }); return o; }
